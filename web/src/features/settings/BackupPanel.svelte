@@ -3,7 +3,7 @@
   import { Download, Upload, RefreshCw } from "lucide-svelte";
   import { t } from "@lib/i18n";
   import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import {
     getCurrentPlaylists,
     refreshPlaylists,

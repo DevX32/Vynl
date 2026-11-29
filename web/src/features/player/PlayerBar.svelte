@@ -42,7 +42,7 @@
     saveStreamToPlaylist,
   } from "@state/playlists.svelte";
   import PlaylistPicker from "@components/PlaylistPicker.svelte";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
 
   let {
     onOpenPlayer,

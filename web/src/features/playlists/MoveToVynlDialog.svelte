@@ -22,7 +22,7 @@
   import { vynl } from "@lib/vynl";
   import { friendlyVaultError } from "@lib/errors";
   import { t } from "@lib/i18n";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import { focusTrap } from "@lib/actions/focus-trap";
   import Button from "@components/Button.svelte";
   import {

@@ -12,7 +12,7 @@ import { playTrack } from "./playback.svelte";
 import { handleGlobalKey } from "@state/shortcuts.svelte";
 import { wasOnboarded } from "./onboarding.svelte";
 import { initAppUpdate } from "@state/app-update.svelte";
-import { toasts } from "./toast";
+import { toasts } from "./notch";
 import { refreshPlaylists } from "@state/playlists.svelte";
 
 const SPLASH_MIN_MS = 2500;

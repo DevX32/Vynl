@@ -6,7 +6,7 @@
     saveStreamToPlaylist,
   } from "@state/playlists.svelte";
   import { t, tp } from "@lib/i18n";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import ContextMenu, { type CtxEntry } from "@components/ContextMenu.svelte";
   import PlaylistPicker from "@components/PlaylistPicker.svelte";
 

@@ -1,6 +1,6 @@
 import { vynl } from "@lib/vynl";
 import { t } from "@lib/i18n";
-import { toasts } from "@lib/toast";
+import { toasts } from "@lib/notch";
 import { getErrorMessage } from "@lib/errors";
 import type { UpdateStatus } from "@lib/types";
 

@@ -20,7 +20,7 @@
   } from "@state/catalogue.svelte";
   import { fmtTime, stripAlbumSuffix } from "@lib/format";
   import { t, tp } from "@lib/i18n";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import { vynl } from "@lib/vynl";
   import type { Snippet } from "svelte";
   import TrackCover from "@components/TrackCover.svelte";

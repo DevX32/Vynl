@@ -11,7 +11,7 @@
   import MiniPlayer from "./features/player/MiniPlayer.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { t } from "@lib/i18n";
-  import { toasts } from "./lib/toast";
+  import { toasts } from "./lib/notch";
   import { toggleShortcutsOverlay } from "@state/shortcuts.svelte";
   import Onboarding from "./features/onboarding/Onboarding.svelte";
   import {

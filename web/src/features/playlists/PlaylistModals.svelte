@@ -5,7 +5,7 @@
 	import { Disc3, Image, ImageOff, Trash2, X } from "lucide-svelte";
 	import { vynl } from "@lib/vynl";
 	import { t } from "@lib/i18n";
-	import { toasts } from "@lib/toast";
+	import { toasts } from "@lib/notch";
 	import { blobSrc } from "@lib/format";
 	import { focusTrap } from "@lib/actions/focus-trap";
 	import { normalizeCoverImage } from "@lib/cover-image";

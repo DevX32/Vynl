@@ -29,7 +29,7 @@
     setSyncStatus,
   } from "@state/sync.svelte";
   import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import { resolveDisplayName } from "@lib/nickname.svelte";
   import { useDragList } from "@lib/drag-list.svelte";
   import { getLikedTracks } from "@state/taste.svelte";

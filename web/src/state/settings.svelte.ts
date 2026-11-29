@@ -3,7 +3,7 @@ import { BITRATES } from "@lib/constants";
 import { evictOldest } from "@lib/cache";
 import { eqFlat, loadEqDesign } from "@lib/eq-engine.svelte";
 import { vynl } from "@lib/vynl";
-import { toasts } from "@lib/toast";
+import { toasts } from "@lib/notch";
 import { t } from "@lib/i18n";
 import { DEFAULT_ACCENT_COLOR, applyAccentColor } from "@lib/color";
 import { DEFAULT_THEME, applyTheme, isThemeId } from "@lib/theme";

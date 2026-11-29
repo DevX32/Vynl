@@ -13,7 +13,7 @@
   import { Blobatar } from "@blobatar/svelte";
   import { t } from "@lib/i18n";
   import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import { refreshPlaylists } from "@state/playlists.svelte";
   import { hydrateTaste } from "@state/taste.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";

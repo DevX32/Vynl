@@ -32,7 +32,7 @@
   import { setShuffle } from "@state/player.svelte";
   import { t } from "@lib/i18n";
   import { friendlyError } from "@lib/errors";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import SearchInput from "@components/SearchInput.svelte";
   import CatalogueTrackList from "./CatalogueTrackList.svelte";
   import CatalogueSongCard from "./CatalogueSongCard.svelte";

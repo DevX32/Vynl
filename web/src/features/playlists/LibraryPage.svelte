@@ -38,7 +38,7 @@
     matchesQuery,
   } from "../../lib/format";
   import { t, tp } from "@lib/i18n";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import SearchInput from "../../components/SearchInput.svelte";
   import TrackCover from "../../components/TrackCover.svelte";
   import EqualizerBars from "../../components/EqualizerBars.svelte";

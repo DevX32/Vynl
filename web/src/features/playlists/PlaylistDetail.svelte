@@ -39,7 +39,8 @@
   import { blobSrc } from "../../lib/format";
   import { useDragList } from "@lib/drag-list.svelte";
   import { normalizeCoverImage } from "@lib/cover-image";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
+  import { setNotchProgress, clearNotchProgress } from "@lib/notchProgress";
   import { vynl } from "../../lib/vynl";
   import SearchInput from "../../components/SearchInput.svelte";
   import TrackCover from "../../components/TrackCover.svelte";
@@ -133,9 +134,6 @@
 
   let adding = $state(false);
   let downloadBusy = $state(false);
-  let bulkMode = $state<"add" | "download">("add");
-  let bulkDone = $state(0);
-  let bulkTotal = $state(0);
   let coverInput: HTMLInputElement | undefined = $state();
   let coverBusy = $state(false);
   let tracksEl: HTMLDivElement | undefined = $state();
@@ -161,9 +159,7 @@
   async function addPaths(paths: string[]): Promise<void> {
     if (!pl || downloadBusy || paths.length === 0) return;
     downloadBusy = true;
-    bulkMode = "add";
-    bulkTotal = paths.length;
-    bulkDone = paths.length;
+    setNotchProgress({ active: true, mode: "add", done: paths.length, total: paths.length });
     try {
       await addToPlaylist(pl.id, paths);
       adding = false;
@@ -178,8 +174,7 @@
       toasts.error(t("playlist.addFailed"));
     } finally {
       downloadBusy = false;
-      bulkDone = 0;
-      bulkTotal = 0;
+      clearNotchProgress();
     }
   }
 
@@ -197,9 +192,7 @@
   ): Promise<void> {
     if (!pl || downloadBusy || tracks.length === 0) return;
     downloadBusy = true;
-    bulkMode = "download";
-    bulkTotal = tracks.length;
-    bulkDone = 0;
+    setNotchProgress({ active: true, mode: "download", done: 0, total: tracks.length });
     let done = 0;
     let failed = 0;
     try {
@@ -211,7 +204,7 @@
           failed += 1;
           console.warn("download failed for", track.id, error);
         }
-        bulkDone = done;
+        setNotchProgress({ done });
       }
       try {
         await refreshAfterCatalogueSave();
@@ -228,8 +221,7 @@
       }
     } finally {
       downloadBusy = false;
-      bulkDone = 0;
-      bulkTotal = 0;
+      clearNotchProgress();
     }
   }
 

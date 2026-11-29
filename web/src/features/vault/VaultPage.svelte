@@ -12,7 +12,7 @@
   import { vynl } from "../../lib/vynl";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { blobSrc, fmtDuration, totalSeconds } from "../../lib/format";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import { friendlyVaultError } from "@lib/errors";
   import { t, tp } from "@lib/i18n";
   import {

@@ -12,7 +12,7 @@
   import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
   import { ACCENT_PRESETS, applyAccentColor } from "@lib/color";
   import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/toast";
+  import { toasts } from "@lib/notch";
   import { refreshLibrary } from "@state/library.svelte";
   import { refreshPlaylists } from "@state/playlists.svelte";
   import MobileSyncSettings from "./MobileSyncSettings.svelte";
