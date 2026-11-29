@@ -182,8 +182,11 @@ fn vynlmusic_client() -> &'static vynlmusic::YtMusic {
 }
 
 async fn search_via_vynlmusic(query: &str) -> Vec<SearchCandidate> {
-    let result =
-        tokio::time::timeout(VYNLMUSIC_SEARCH_TIMEOUT, vynlmusic_client().search_songs(query)).await;
+    let result = tokio::time::timeout(
+        VYNLMUSIC_SEARCH_TIMEOUT,
+        vynlmusic_client().search_songs(query),
+    )
+    .await;
     let Ok(Ok(tracks)) = result else {
         return vec![];
     };
