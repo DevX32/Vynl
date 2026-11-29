@@ -16,6 +16,7 @@
     LoaderCircle,
   } from "lucide-svelte";
   import { t } from "@lib/i18n";
+  import Notch from "./Notch.svelte";
   import {
     getUpdateAvailable,
     getUpdateInstalling,
@@ -133,6 +134,8 @@
       </span>
     </span>
   </div>
+
+  <Notch />
 
   <div class="controls">
     {#if showUpdateButton}
@@ -387,13 +390,23 @@
     background: rgba(255, 255, 255, 0.04);
   }
 
+  .close-btn {
+    transform: none;
+    background: transparent;
+    border: none;
+  }
+
+  .close-btn :global(svg) {
+    transform: none;
+  }
+
   .close-btn:hover {
-    background: color-mix(in srgb, var(--red) 14%, transparent);
+    background: rgba(255, 255, 255, 0.06);
     color: var(--red);
   }
 
   .close-btn:active {
-    background: color-mix(in srgb, var(--red) 22%, transparent);
+    background: rgba(255, 255, 255, 0.04);
     color: var(--red);
   }
 </style>

@@ -5,7 +5,6 @@
   import TagEditorModal from "../../components/TagEditorModal.svelte";
   import MobileSyncModal from "../settings/MobileSyncModal.svelte";
   import ContextMenu from "../../components/ContextMenu.svelte";
-  import Notch from "../../components/Notch.svelte";
   import PlaylistModals from "../playlists/PlaylistModals.svelte";
   import MoveToVynlDialog from "../playlists/MoveToVynlDialog.svelte";
   import { getShowShortcutsOverlay } from "@state/shortcuts.svelte";
@@ -73,5 +72,3 @@
 {#if moveToVynlOpen}
   <MoveToVynlDialog onClose={() => (moveToVynlOpen = false)} onImported={onMovedToVynl} />
 {/if}
-
-<Notch />
