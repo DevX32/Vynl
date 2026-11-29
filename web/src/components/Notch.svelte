@@ -30,6 +30,8 @@
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  let { right = 152 }: { right?: number } = $props();
+
   const toast = $derived($toasts.at(-1) ?? null);
   const Icon = $derived(toast ? (icons[toast.kind] ?? Info) : Info);
   const progress = $derived($notchProgress);
@@ -38,6 +40,7 @@
 <div
   class="notch-wrap"
   class:hit={progress.active && progress.hidden}
+  style:right={`${right}px`}
   aria-live="polite"
   aria-atomic="false"
 >
@@ -76,21 +79,20 @@
     </button>
   {:else if toast}
     {@const current = toast}
-    <div
+    <button
+      type="button"
       class="notch"
       style:--tone={tone[current.kind] ?? tone.info}
-      role={current.kind === "error" ? "alert" : "status"}
-      tabindex="0"
+      aria-label={current.message}
       in:fly={{ y: -12, duration: calm ? 0 : 200 }}
       out:fly={{ y: -8, duration: calm ? 0 : 140 }}
       onclick={() => toasts.dismiss(current.id)}
-      onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), toasts.dismiss(current.id))}
     >
       <span class="icon" aria-hidden="true">
         <Icon size={14} strokeWidth={2.2} />
       </span>
       <p class="msg">{current.message}</p>
-    </div>
+    </button>
   {/if}
 </div>
 
@@ -151,6 +153,8 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
     cursor: pointer;
     overflow: hidden;
+    font: inherit;
+    text-align: left;
   }
   .notch.notch-progress {
     flex-direction: column;

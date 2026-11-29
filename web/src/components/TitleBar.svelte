@@ -135,7 +135,7 @@
     </span>
   </div>
 
-  <Notch />
+  <Notch right={showUpdateButton ? 190 : 152} />
 
   <div class="controls">
     {#if showUpdateButton}
