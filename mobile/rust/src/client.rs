@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use ytmusic::{Album, AlbumKind, Playlist as YtPlaylist, Track, YtMusic};
+use vynlmusic::{Album, AlbumKind, Playlist as YtPlaylist, Track, YtMusic};
 
 use crate::types::{
     CatalogueAlbum, CatalogueAlbumDetail, CatalogueAlbumRef, CatalogueArtist, CatalogueArtistRef,
@@ -32,18 +32,18 @@ pub fn catalogue_error(context: &str, error: impl std::fmt::Display) -> String {
 }
 
 pub struct CatalogueClient {
-    ytmusic: Arc<YtMusic>,
+    vynlmusic: Arc<YtMusic>,
 }
 
 impl CatalogueClient {
     pub fn new() -> Self {
         Self {
-            ytmusic: Arc::new(YtMusic::anonymous()),
+            vynlmusic: Arc::new(YtMusic::anonymous()),
         }
     }
 
-    pub fn with_client(ytmusic: Arc<YtMusic>) -> Self {
-        Self { ytmusic }
+    pub fn with_client(vynlmusic: Arc<YtMusic>) -> Self {
+        Self { vynlmusic }
     }
 
     pub async fn search(&self, query: &str) -> Result<CatalogueSearchResults, String> {
@@ -56,7 +56,7 @@ impl CatalogueClient {
             });
         }
 
-        let songs = self.ytmusic.search_songs(query).await;
+        let songs = self.vynlmusic.search_songs(query).await;
 
         Ok(CatalogueSearchResults {
             songs: songs
@@ -72,7 +72,7 @@ impl CatalogueClient {
 
     pub async fn album(&self, browse_id: &str) -> Result<CatalogueAlbumDetail, String> {
         let detail = self
-            .ytmusic
+            .vynlmusic
             .album(browse_id)
             .await
             .map_err(|e| catalogue_error("album lookup", e))?;
@@ -86,7 +86,7 @@ impl CatalogueClient {
 
     pub async fn artist(&self, browse_id: &str) -> Result<CatalogueArtist, String> {
         let artist = self
-            .ytmusic
+            .vynlmusic
             .artist(browse_id)
             .await
             .map_err(|e| catalogue_error("artist lookup", e))?;
@@ -104,7 +104,7 @@ impl CatalogueClient {
 
     pub async fn playlist(&self, playlist_id: &str) -> Result<CataloguePlaylistDetail, String> {
         let detail = self
-            .ytmusic
+            .vynlmusic
             .playlist_page(playlist_id)
             .await
             .map_err(|e| catalogue_error("playlist lookup", e))?;
@@ -117,7 +117,7 @@ impl CatalogueClient {
 
     pub async fn playlist_page(&self, token: &str) -> Result<CataloguePlaylistPage, String> {
         let page = self
-            .ytmusic
+            .vynlmusic
             .playlist_continuation(token)
             .await
             .map_err(|e| catalogue_error("playlist page", e))?;
@@ -129,7 +129,7 @@ impl CatalogueClient {
 
     pub async fn stream(&self, video_id: &str) -> Result<CatalogueStream, String> {
         let format = self
-            .ytmusic
+            .vynlmusic
             .best_audio(video_id)
             .await
             .map_err(|e| catalogue_error("stream lookup", e))?;
@@ -153,7 +153,7 @@ impl CatalogueClient {
 
         let mut tasks = Vec::new();
         for seed in &seeds {
-            let client = self.ytmusic.clone();
+            let client = self.vynlmusic.clone();
             let seed = seed.clone();
             tasks.push(tokio::spawn(async move { client.track_radio(&seed).await }));
         }
@@ -207,8 +207,8 @@ impl Default for CatalogueClient {
     }
 }
 
-pub fn cover_of(thumbnails: &[ytmusic::Thumbnail]) -> Option<String> {
-    ytmusic::best_thumbnail(thumbnails).map(|thumbnail| normalize_cover_url(&thumbnail.url))
+pub fn cover_of(thumbnails: &[vynlmusic::Thumbnail]) -> Option<String> {
+    vynlmusic::best_thumbnail(thumbnails).map(|thumbnail| normalize_cover_url(&thumbnail.url))
 }
 
 pub fn normalize_cover_url(url: &str) -> String {
@@ -268,7 +268,7 @@ pub fn normalize_cover_url(url: &str) -> String {
     out
 }
 
-pub fn artist_names(artists: &[ytmusic::ArtistRef]) -> String {
+pub fn artist_names(artists: &[vynlmusic::ArtistRef]) -> String {
     artists
         .iter()
         .map(|artist| artist.name.trim())
@@ -277,7 +277,7 @@ pub fn artist_names(artists: &[ytmusic::ArtistRef]) -> String {
         .join(", ")
 }
 
-pub fn artist_refs(artists: &[ytmusic::ArtistRef]) -> Vec<CatalogueArtistRef> {
+pub fn artist_refs(artists: &[vynlmusic::ArtistRef]) -> Vec<CatalogueArtistRef> {
     artists
         .iter()
         .map(|artist| CatalogueArtistRef {

@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use reqwest::header::{ACCEPT, RANGE, USER_AGENT};
 use symphonia::core::io::MediaSource;
-use ytmusic::AudioFormat as YtAudioFormat;
+use vynlmusic::AudioFormat as YtAudioFormat;
 
 use super::cache::StreamCache;
 use super::resolver::UrlResolver;

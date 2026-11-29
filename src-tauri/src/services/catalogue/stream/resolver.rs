@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use ytmusic::{AudioFormat as YtAudioFormat, Client, YtMusic};
+use vynlmusic::{AudioFormat as YtAudioFormat, Client, YtMusic};
 
 use tokio::io::{AsyncSeekExt, AsyncWriteExt};
 
@@ -163,7 +163,7 @@ async fn download_range(
 }
 
 pub struct UrlResolver {
-    pub ytmusic: Arc<YtMusic>,
+    pub vynlmusic: Arc<YtMusic>,
     pub runtime: Arc<tokio::runtime::Runtime>,
     pub http: reqwest::Client,
     pub data_dir: PathBuf,
@@ -214,14 +214,14 @@ impl UrlResolver {
     ) -> Result<YtAudioFormat, String> {
         if let Some(itag) = itag {
             if itag == 251 {
-                let format = webm_format(&self.ytmusic, video_id).await?;
+                let format = webm_format(&self.vynlmusic, video_id).await?;
                 if format.itag != 251 {
                     return Err("YouTube no longer offers the WebM stream for this track".into());
                 }
                 self.remember_format(video_id, &format);
                 return Ok(format);
             }
-            let format = self.ytmusic.best_audio(video_id).await.map_err(|e| {
+            let format = self.vynlmusic.best_audio(video_id).await.map_err(|e| {
                 format!(
                     "stream url refresh failed: {}",
                     crate::services::catalogue::sanitize_error(&e.to_string())
@@ -238,10 +238,10 @@ impl UrlResolver {
             return Ok(format);
         }
 
-        let mut webm = webm_format(&self.ytmusic, video_id).await;
+        let mut webm = webm_format(&self.vynlmusic, video_id).await;
         if webm.is_err() {
             tokio::time::sleep(Duration::from_millis(400)).await;
-            webm = webm_format(&self.ytmusic, video_id).await;
+            webm = webm_format(&self.vynlmusic, video_id).await;
         }
         if let Ok(format) = &webm
             && url_serves(&self.http, format).await
@@ -250,10 +250,10 @@ impl UrlResolver {
             return Ok(format.clone());
         }
 
-        let mut best = self.ytmusic.best_audio(video_id).await;
+        let mut best = self.vynlmusic.best_audio(video_id).await;
         if best.is_err() {
             tokio::time::sleep(Duration::from_millis(400)).await;
-            best = self.ytmusic.best_audio(video_id).await;
+            best = self.vynlmusic.best_audio(video_id).await;
         }
         match best {
             Ok(format) if url_serves(&self.http, &format).await => {
@@ -365,8 +365,8 @@ impl UrlResolver {
     }
 }
 
-async fn webm_format(ytmusic: &YtMusic, video_id: &str) -> Result<YtAudioFormat, String> {
-    let response = ytmusic
+async fn webm_format(vynlmusic: &YtMusic, video_id: &str) -> Result<YtAudioFormat, String> {
+    let response = vynlmusic
         .player_response(video_id, Client::VisionOs)
         .await
         .map_err(|e| {

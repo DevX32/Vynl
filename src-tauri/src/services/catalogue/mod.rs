@@ -9,7 +9,7 @@ use futures_util::future::{FutureExt, Shared};
 
 use crate::catalogue::CatalogueClient;
 use tauri::{AppHandle, Manager};
-use ytmusic::YtMusic;
+use vynlmusic::YtMusic;
 
 use crate::commands::types::*;
 use crate::services::{downloader, playlists};
@@ -77,8 +77,8 @@ impl CatalogueService {
                 .build()
                 .map_err(|e| format!("could not start the catalogue runtime: {e}"))?,
         );
-        let ytmusic = Arc::new(YtMusic::anonymous());
-        let client = CatalogueClient::with_client(ytmusic.clone());
+        let vynlmusic = Arc::new(YtMusic::anonymous());
+        let client = CatalogueClient::with_client(vynlmusic.clone());
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(30))
             .build()
@@ -86,7 +86,7 @@ impl CatalogueService {
         let cache_dir = user_data.join(STREAM_CACHE_DIR).join(CACHE_TAG);
         let cache = StreamCache::open(cache_dir.clone());
         let resolver = Arc::new(UrlResolver {
-            ytmusic: ytmusic.clone(),
+            vynlmusic: vynlmusic.clone(),
             runtime: runtime.clone(),
             http,
             data_dir: user_data.to_path_buf(),

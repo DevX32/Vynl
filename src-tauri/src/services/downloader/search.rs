@@ -48,7 +48,7 @@ const MIN_SEARCH_CANDIDATES: usize = 5;
 
 const MATCH_WORKERS: usize = 6;
 
-const YTMUSIC_SEARCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12);
+const VYNLMUSIC_SEARCH_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(12);
 
 const SEARCH_QUERY_BUDGET: std::time::Duration = std::time::Duration::from_secs(20);
 
@@ -176,21 +176,21 @@ fn dedup_candidates(mut candidates: Vec<SearchCandidate>) -> Vec<SearchCandidate
     candidates
 }
 
-fn ytmusic_client() -> &'static ytmusic::YtMusic {
-    static CLIENT: std::sync::OnceLock<ytmusic::YtMusic> = std::sync::OnceLock::new();
-    CLIENT.get_or_init(ytmusic::YtMusic::anonymous)
+fn vynlmusic_client() -> &'static vynlmusic::YtMusic {
+    static CLIENT: std::sync::OnceLock<vynlmusic::YtMusic> = std::sync::OnceLock::new();
+    CLIENT.get_or_init(vynlmusic::YtMusic::anonymous)
 }
 
-async fn search_via_ytmusic(query: &str) -> Vec<SearchCandidate> {
+async fn search_via_vynlmusic(query: &str) -> Vec<SearchCandidate> {
     let result =
-        tokio::time::timeout(YTMUSIC_SEARCH_TIMEOUT, ytmusic_client().search_songs(query)).await;
+        tokio::time::timeout(VYNLMUSIC_SEARCH_TIMEOUT, vynlmusic_client().search_songs(query)).await;
     let Ok(Ok(tracks)) = result else {
         return vec![];
     };
 
     tracks
         .into_iter()
-        .filter(|t| t.video_id.is_some() && t.available && t.kind == ytmusic::TrackKind::Song)
+        .filter(|t| t.video_id.is_some() && t.available && t.kind == vynlmusic::TrackKind::Song)
         .map(|t| SearchCandidate {
             url: format!(
                 "https://www.youtube.com/watch?v={}",
@@ -222,7 +222,7 @@ async fn resolve_candidates(
     }
 
     let query = build_query(track);
-    let found = search_via_ytmusic(&query).await;
+    let found = search_via_vynlmusic(&query).await;
     if !found.is_empty() {
         match_cache_put(user_data_dir, &track.id, found.clone());
         return found;

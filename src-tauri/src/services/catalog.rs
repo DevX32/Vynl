@@ -9,7 +9,7 @@ use tokio::time::{Duration, sleep};
 
 use super::internal;
 use crate::commands::types::*;
-use ytmusic::YtMusic;
+use vynlmusic::YtMusic;
 
 const EMBED_BASE: &str = "https://open.spotify.com/embed";
 const TRACK_PAGE_BASE: &str = "https://open.spotify.com/track";
@@ -620,7 +620,7 @@ async fn try_internal_collection(
     }
 }
 
-async fn try_ytmusic_fallback(link: &CatalogLink) -> Option<Result<Collection, String>> {
+async fn try_vynlmusic_fallback(link: &CatalogLink) -> Option<Result<Collection, String>> {
     let client = build_client().ok()?;
     let kind_str = collection_kind_str(&link.kind);
     let url = format!("{EMBED_BASE}/{}/{}/", kind_str, link.id);
@@ -645,7 +645,7 @@ async fn try_ytmusic_fallback(link: &CatalogLink) -> Option<Result<Collection, S
                 id: first.id.clone(),
                 title: first.title.clone(),
                 owner: first.author.clone(),
-                cover: ytmusic::best_thumbnail(&first.thumbnails).map(|th| {
+                cover: vynlmusic::best_thumbnail(&first.thumbnails).map(|th| {
                     crate::services::cover_cache::normalize_cover_url(&th.url).into_owned()
                 }),
                 tracks: detail
@@ -685,7 +685,7 @@ async fn try_ytmusic_fallback(link: &CatalogLink) -> Option<Result<Collection, S
                 id: first.browse_id.clone(),
                 title: first.title.clone(),
                 owner: None,
-                cover: ytmusic::best_thumbnail(&first.thumbnails).map(|th| {
+                cover: vynlmusic::best_thumbnail(&first.thumbnails).map(|th| {
                     crate::services::cover_cache::normalize_cover_url(&th.url).into_owned()
                 }),
                 tracks: detail
@@ -709,7 +709,7 @@ async fn try_ytmusic_fallback(link: &CatalogLink) -> Option<Result<Collection, S
                             album: first.title.clone(),
                             year: first.year.map(|y| y as i64),
                             duration: t.duration.map(|d| d.as_secs_f64()),
-                            cover: ytmusic::best_thumbnail(&first.thumbnails).map(|th| {
+                            cover: vynlmusic::best_thumbnail(&first.thumbnails).map(|th| {
                                 crate::services::cover_cache::normalize_cover_url(&th.url)
                                     .into_owned()
                             }),
@@ -760,7 +760,7 @@ pub async fn fetch_collection(link: &CatalogLink) -> Result<Collection, String> 
             ));
         }
         Ok(EmbedResult::NoData) | Err(_) => {
-            if let Some(collection) = try_ytmusic_fallback(link).await {
+            if let Some(collection) = try_vynlmusic_fallback(link).await {
                 return collection;
             }
             return Err(format!(

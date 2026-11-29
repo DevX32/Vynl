@@ -11,7 +11,7 @@ use symphonia::core::formats::{FormatOptions, SeekMode, SeekTo, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::Time;
-use ytmusic::AudioFormat as YtAudioFormat;
+use vynlmusic::AudioFormat as YtAudioFormat;
 
 use crate::services::audio;
 
