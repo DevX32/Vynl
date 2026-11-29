@@ -455,17 +455,7 @@
           {:else}
             {t("playlist.zeroSongs")}
           {/if}
-          {#if downloadBusy}
-            · {bulkMode === "add"
-              ? t("catalogue.adding", {
-                  done: bulkDone,
-                  total: bulkTotal,
-                })
-              : t("catalogue.downloading", {
-                  done: bulkDone,
-                  total: bulkTotal,
-                })}
-          {/if}
+
         </div>
       </div>
 

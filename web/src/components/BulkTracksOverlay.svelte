@@ -106,6 +106,7 @@
   }
 
   function toggle(id: string): void {
+    if (busy) return;
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);
     else next.add(id);
@@ -113,6 +114,7 @@
   }
 
   function toggleAllShown(): void {
+    if (busy) return;
     if (allShownSelected) {
       setSelected(new Set());
       return;
@@ -373,9 +375,9 @@
     text-underline-offset: 2px;
   }
   .tool-count {
-    font-size: 10px;
-    color: var(--faint);
-    letter-spacing: 0.05em;
+    font-size: 11.5px;
+    color: var(--dim);
+    letter-spacing: 0.02em;
   }
   .dl-body {
     flex: 1;
@@ -422,6 +424,10 @@
     padding: 0;
     text-align: left;
     cursor: pointer;
+  }
+  .dl-row-main:disabled {
+    cursor: default;
+    opacity: 0.7;
   }
   .dl-row-title {
     width: 100%;
