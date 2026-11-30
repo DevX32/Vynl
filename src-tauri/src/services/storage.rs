@@ -18,6 +18,7 @@ pub fn clear_caches(user_data: &Path) -> u64 {
     }
     crate::services::lyrics::clear_memory_caches();
     crate::services::downloader::search::clear_memory_cache();
+    crate::services::artwork::clear_memory_cache();
 
     freed
 }

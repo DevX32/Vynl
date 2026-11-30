@@ -1,5 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { evictOldest } from "@lib/cache";
+import { evictOldest, lruGet, lruSet } from "@lib/cache";
 import { vynl } from "@lib/vynl";
 
 const MAX_CACHE_ENTRIES = 500;
@@ -51,7 +51,7 @@ function upsizeCover(url: string): string {
 }
 
 function cacheRemote(url: string): Promise<string> {
-  let pending = remote.get(url);
+  let pending = lruGet(remote, url);
   if (!pending) {
     pending = vynl
       .cacheCover(url)
@@ -115,7 +115,7 @@ export function blobSrc(
     }
 
     const url = upsizeCover(p);
-    const known = resolved.get(url);
+    const known = lruGet(resolved, url);
     if (known) {
       setSrc(convertFileSrc(known), mine);
       return;
@@ -126,8 +126,7 @@ export function blobSrc(
     let remoteLoaded = false;
     void cacheRemote(url).then(
       (local) => {
-        resolved.set(url, local);
-        evictIfNeeded(resolved);
+        lruSet(resolved, url, local, MAX_CACHE_ENTRIES);
         if (!remoteLoaded) setSrc(convertFileSrc(local), mine);
       },
       () => {

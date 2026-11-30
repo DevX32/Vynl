@@ -1,4 +1,5 @@
 use crate::commands::types::{LyricsKind, LyricsLookup, LyricsResult};
+use crate::services::lru::LruCache;
 use once_cell::sync::Lazy;
 use regex::Regex;
 use std::collections::HashMap;
@@ -18,11 +19,11 @@ static LRC_TIMESTAMP_RE: Lazy<Regex> = Lazy::new(|| {
 });
 static META_EXTRA_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\([^)]*\)|\[[^]]*\]").unwrap());
 
-static REMOTE_CACHE: OnceLock<tokio::sync::RwLock<HashMap<String, Option<LyricsResult>>>> =
+static REMOTE_CACHE: OnceLock<tokio::sync::RwLock<LruCache<Option<LyricsResult>>>> =
     OnceLock::new();
 
-fn remote_cache() -> &'static tokio::sync::RwLock<HashMap<String, Option<LyricsResult>>> {
-    REMOTE_CACHE.get_or_init(|| tokio::sync::RwLock::new(HashMap::new()))
+fn remote_cache() -> &'static tokio::sync::RwLock<LruCache<Option<LyricsResult>>> {
+    REMOTE_CACHE.get_or_init(|| tokio::sync::RwLock::new(LruCache::new(REMOTE_CACHE_MAX)))
 }
 
 static FAIL_CACHE: OnceLock<tokio::sync::RwLock<HashMap<String, u64>>> = OnceLock::new();
@@ -240,7 +241,7 @@ pub async fn fetch_lyrics_with_cache(
         disk_cache_remove(user_data_dir, &key);
     } else {
         {
-            let cache = remote_cache().read().await;
+            let mut cache = remote_cache().write().await;
             if let Some(cached) = cache.get(&key) {
                 return Ok(cached.clone());
             }
@@ -278,16 +279,6 @@ pub async fn fetch_lyrics_with_cache(
         let mut cache = remote_cache().write().await;
         if let Some(hit) = &result {
             cache.insert(key.clone(), Some(hit.clone()));
-            if cache.len() > REMOTE_CACHE_MAX {
-                let keys_to_remove: Vec<String> = cache
-                    .keys()
-                    .take(cache.len() - REMOTE_CACHE_MAX)
-                    .cloned()
-                    .collect();
-                for k in keys_to_remove {
-                    cache.remove(&k);
-                }
-            }
         } else {
             let mut fails = fail_cache().write().await;
             if fails.len() >= FAIL_CACHE_MAX {

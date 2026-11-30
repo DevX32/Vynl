@@ -178,6 +178,36 @@ pub fn unregister_global_media_keys(app: tauri::AppHandle) {
     let _ = app.global_shortcut().unregister_all();
 }
 
+fn show_main_window(app: &tauri::AppHandle) {
+    if let Some(win) = app.get_webview_window("main") {
+        let _ = win.show();
+        let _ = win.set_focus();
+        return;
+    }
+
+    let builder =
+        tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+            .title("Vynl")
+            .inner_size(1600.0, 900.0)
+            .min_inner_size(900.0, 600.0)
+            .center()
+            .resizable(true)
+            .maximizable(true)
+            .decorations(false)
+            .theme(Some(tauri::Theme::Dark))
+            .transparent(true)
+            .visible(true);
+
+    match builder.build() {
+        Ok(win) => {
+            apply_window_effects(&win);
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+        Err(error) => log::error!("could not recreate main window: {error}"),
+    }
+}
+
 pub fn run() {
     #[cfg(target_os = "windows")]
     register_aumid();
@@ -187,10 +217,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(win) = app.get_webview_window("main") {
-                let _ = win.show();
-                let _ = win.set_focus();
-            }
+            show_main_window(app);
             let state = app.state::<commands::AppState>();
             let mut pending = state
                 .pending_confirm
@@ -357,10 +384,7 @@ pub fn run() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "show" => {
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
+                        show_main_window(app);
                     }
                     "quit" => {
                         if let Some(win) = app.get_webview_window("main") {
@@ -378,10 +402,7 @@ pub fn run() {
                     } = event
                     {
                         let app = tray.app_handle();
-                        if let Some(win) = app.get_webview_window("main") {
-                            let _ = win.show();
-                            let _ = win.set_focus();
-                        }
+                        show_main_window(app);
                     }
                 })
                 .build(app)?;
@@ -399,8 +420,8 @@ pub fn run() {
                     guard.as_ref().map(|s| s.minimize_to_tray).unwrap_or(false)
                 };
                 if should_minimize {
-                    let _ = window.hide();
                     api.prevent_close();
+                    let _ = window.destroy();
                 } else {
                     app.exit(0);
                 }

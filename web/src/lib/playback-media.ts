@@ -1,7 +1,7 @@
 import { getCurrentTrack, getCurrentTime, getIsTrackPlaying } from "@state/now-playing.svelte";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { vynl } from "@lib/vynl";
-import { evictOldest } from "@lib/cache";
+import { lruGet, lruSet } from "@lib/cache";
 import { clamp01 } from "@lib/pointer";
 import type { MediaControlEvent, MediaUpdate } from "@lib/types";
 
@@ -38,12 +38,11 @@ export function clearMediaCoverCache(): void { mediaCoverPaths.clear(); }
 async function resolveMediaCover(cover: string | null): Promise<string | null> {
   if (!cover) return null;
   if (!/^https?:\/\//i.test(cover)) return cover;
-  const cached = mediaCoverPaths.get(cover);
+  const cached = lruGet(mediaCoverPaths, cover);
   if (cached) return cached;
   try {
     const local = await vynl.cacheCover(cover);
-    mediaCoverPaths.set(cover, local);
-    evictOldest(mediaCoverPaths, 200);
+    lruSet(mediaCoverPaths, cover, local, 200);
     return local;
   } catch {
     return cover;

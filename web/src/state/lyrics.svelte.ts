@@ -1,5 +1,5 @@
 import type { LyricsResult } from "@lib/types";
-import { evictOldest } from "@lib/cache";
+import { lruSet } from "@lib/cache";
 import { vynl } from "@lib/vynl";
 import { getCurrentTrack, getCurrentId } from "@state/now-playing.svelte";
 import { getSmoothTime } from "@state/media-clock.svelte";
@@ -17,6 +17,7 @@ export { isInstrumental, lyricsKindOf, toLyricLines } from "@lib/lyrics/parse";
 type CacheEntry = { result: LyricsResult; lines: LyricLine[] };
 
 const MAX_CACHE = 500;
+const EMBEDDED_MAX = 500;
 const LAST_LINE_GRACE_SECS = 10;
 const LAST_WORD_FALLBACK_SECS = 0.45;
 
@@ -51,8 +52,7 @@ function storeCache(
   res: LyricsResult,
   lyricLines: LyricLine[],
 ): void {
-  cache.set(path, { result: res, lines: lyricLines });
-  evictOldest(cache, MAX_CACHE);
+  lruSet(cache, path, { result: res, lines: lyricLines }, MAX_CACHE);
 }
 
 function dropCache(path: string): void {
@@ -67,6 +67,10 @@ function tryEmbed(res: LyricsResult, path: string): void {
       ? res.text.split(/\r?\n/).map(plainLine).filter(Boolean).join("\n")
       : res.text.trim();
   if (!text) return;
+  if (embedded.size >= EMBEDDED_MAX) {
+    const oldest = embedded.values().next().value;
+    if (oldest !== undefined) embedded.delete(oldest);
+  }
   embedded.add(path);
   void vynl
     .lyricsEmbed({ file: path, text })
@@ -178,6 +182,7 @@ export function loadLyrics(id: string | null, force = false): void {
   if (force) dropCache(track.path);
   const cached = cache.get(track.path);
   if (cached) {
+    lruSet(cache, track.path, cached, MAX_CACHE);
     setFromCache(cached);
     loadingId = null;
     return;

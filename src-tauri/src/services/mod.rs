@@ -10,6 +10,7 @@ pub mod history;
 pub mod importer;
 pub mod internal;
 pub mod library;
+pub mod lru;
 pub mod lyrics;
 pub mod media_controls;
 pub mod mobile_sync;

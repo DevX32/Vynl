@@ -300,6 +300,7 @@ export async function saveStreamToPlaylist(
 let _pathSource: LibraryTrack[] | null = null;
 let _pathMap = new Map<string, LibraryTrack>();
 
+const MAX_FAILED_COVERS = 1000;
 let _failedCovers = $state<Set<string>>(new Set());
 
 onLibraryChanged(() => {
@@ -452,7 +453,13 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
 
 export function markCoverFailed(path: string | null | undefined): void {
   if (!path || _failedCovers.has(path)) return;
-  _failedCovers = new Set(_failedCovers).add(path);
+  const next = new Set(_failedCovers);
+  if (next.size >= MAX_FAILED_COVERS) {
+    const oldest = next.values().next().value;
+    if (oldest !== undefined) next.delete(oldest);
+  }
+  next.add(path);
+  _failedCovers = next;
 }
 
 export function resolvePlaylistCovers(

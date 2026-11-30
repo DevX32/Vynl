@@ -70,6 +70,6 @@ souvlaki = { version = "0.8.3", default-features = false, features = ["use_zbus"
 souvlaki = { version = "0.8.3", default-features = false }
 
 [profile.release]
-lto = true
+lto = "thin"
 codegen-units = 1
 strip = true

@@ -1,14 +1,17 @@
 use once_cell::sync::Lazy;
 use serde::Deserialize;
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::time::Duration;
 use tokio::sync::Mutex;
 
 use super::internal;
+use super::lru::LruCache;
 
-static CACHE: Lazy<Mutex<HashMap<String, Option<String>>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+const CACHE_MAX: usize = 1000;
+
+static CACHE: Lazy<Mutex<LruCache<Option<String>>>> =
+    Lazy::new(|| Mutex::new(LruCache::new(CACHE_MAX)));
 static IN_FLIGHT: Lazy<Mutex<HashSet<String>>> = Lazy::new(|| Mutex::new(HashSet::new()));
 
 static CLIENT: Lazy<reqwest::Client> = Lazy::new(|| {
@@ -99,6 +102,10 @@ fn cache_key(artist: &str, album: &str, title: &str) -> String {
     format!("{}|{}|{}", norm(artist), norm(album), norm(title))
 }
 
+pub fn clear_memory_cache() {
+    CACHE.blocking_lock().clear();
+}
+
 pub async fn cached(artist: &str, album: &str, title: &str) -> Option<Option<String>> {
     if artist.trim().is_empty() && album.trim().is_empty() && title.trim().is_empty() {
         return Some(None);
@@ -118,7 +125,7 @@ pub async fn lookup(artist: &str, album: &str, title: &str, duration: f64) -> Op
     let key = cache_key(artist, album, title);
 
     {
-        let cache = CACHE.lock().await;
+        let mut cache = CACHE.lock().await;
         if let Some(hit) = cache.get(&key) {
             return hit.clone();
         }

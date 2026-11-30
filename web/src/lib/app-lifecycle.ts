@@ -30,6 +30,7 @@ export function hideSplash(minMs: number = SPLASH_MIN_MS): void {
   }, wait);
 }
 
+const MAX_HANDLED_CONFIRM_TOKENS = 500;
 const handledConfirmTokens = new Set<string>();
 
 export async function handleConfirmUrl(url: string): Promise<void> {
@@ -38,6 +39,9 @@ export async function handleConfirmUrl(url: string): Promise<void> {
   const params = new URLSearchParams(raw);
   const token = params.get("token_hash") ?? params.get("token");
   if (!token || handledConfirmTokens.has(token)) return;
+  if (handledConfirmTokens.size >= MAX_HANDLED_CONFIRM_TOKENS) {
+    handledConfirmTokens.clear();
+  }
   handledConfirmTokens.add(token);
   const type = params.get("type") ?? "signup";
   try {

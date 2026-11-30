@@ -94,8 +94,6 @@
 				} catch (err) {
 					console.warn("set playlist cover failed:", err);
 					toasts.error(t("playlist.coverFailed"));
-				} finally {
-					if (coverPreview) URL.revokeObjectURL(coverPreview);
 				}
 			}
 			await selectPlaylist(pl.id);
@@ -106,6 +104,7 @@
 		} finally {
 			createBusy = false;
 			createCoverFile = null;
+			if (coverPreview) URL.revokeObjectURL(coverPreview);
 			createCoverPreview = null;
 		}
 	}
