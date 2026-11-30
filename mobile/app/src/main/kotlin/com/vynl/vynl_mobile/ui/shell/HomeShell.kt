@@ -43,7 +43,7 @@ import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.vynl.vynl_mobile.BackHandler
 import com.vynl.vynl_mobile.ui.AppViewModel
 import com.vynl.vynl_mobile.ui.components.ArtTile
 import com.vynl.vynl_mobile.ui.components.AccountAvatar
@@ -92,7 +93,7 @@ private val tabTitles = listOf("Home", "Library", "Playlists", "Browse")
 @Composable
 fun HomeShell(
     viewModel: AppViewModel = viewModel(),
-    goBackState: MutableState<(() -> Boolean)?>,
+    backHandler: BackHandler,
 ) {
     if (!viewModel.onboarded) {
         OnboardingScreen(viewModel)
@@ -103,24 +104,26 @@ fun HomeShell(
     var accountMenuOpen by remember { mutableStateOf(false) }
     var accountOpen by remember { mutableStateOf(false) }
 
-    goBackState.value = {
-        if (playerOpen) {
-            playerOpen = false
-            true
-        } else if (viewModel.openPlaylistId != null) {
-            viewModel.clearLocalPlaylist()
-            true
-        } else if (settingsOpen) {
-            settingsOpen = false
-            true
-        } else if (accountOpen) {
-            accountOpen = false
-            true
-        } else if (accountMenuOpen) {
-            accountMenuOpen = false
-            true
-        } else {
-            false
+    SideEffect {
+        backHandler.handle = {
+            if (playerOpen) {
+                playerOpen = false
+                true
+            } else if (viewModel.openPlaylistId != null) {
+                viewModel.clearLocalPlaylist()
+                true
+            } else if (settingsOpen) {
+                settingsOpen = false
+                true
+            } else if (accountOpen) {
+                accountOpen = false
+                true
+            } else if (accountMenuOpen) {
+                accountMenuOpen = false
+                true
+            } else {
+                false
+            }
         }
     }
     val snackbar = remember { SnackbarHostState() }

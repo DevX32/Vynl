@@ -963,6 +963,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val generation = ++mixGeneration
         safeLaunch {
             mixLoading = true
+            mixError = null
             try {
                 val previous = _mix.value
                 val seeds = repository.search(DISCOVERY_QUERY).songs.take(6).map { it.id }
