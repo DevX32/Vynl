@@ -174,7 +174,7 @@
     <div class="hero">
       <div class="hero-cover">
         {#if artist.cover}
-          <img use:blobSrc={artist.cover} alt="" draggable="false" />
+          <img use:blobSrc={artist.cover} alt="" draggable="false" decoding="async" />
         {:else}
           <div class="hero-cover-placeholder">
             <User size={30} stroke-width={1} />

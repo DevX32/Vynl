@@ -19,6 +19,7 @@
       use:blobSrc={src}
       alt=""
       loading={eager ? "eager" : "lazy"}
+      decoding="async"
       draggable="false"
     />
   {:else}

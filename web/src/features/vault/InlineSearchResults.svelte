@@ -76,7 +76,7 @@
         >
           <span class="cover">
             {#if r.cover}
-              <img src={r.cover} alt="" loading="lazy" />
+              <img src={r.cover} alt="" loading="lazy" decoding="async" />
             {:else}
               <Music size={13} stroke-width={1.5} />
             {/if}

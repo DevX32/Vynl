@@ -130,7 +130,7 @@
   <div class="drag-region" data-tauri-drag-region ondblclick={onDragDblClick}>
     <span class="title display" aria-label={t("common.appName")}>
       <span class="title-mark" aria-hidden="true">
-        <img src="/icon.png" alt="" draggable="false" />
+        <img src="/icon.png" alt="" draggable="false" decoding="async" />
       </span>
     </span>
   </div>

@@ -51,7 +51,7 @@
   >
     <header class="head">
       {#if image}
-        <img class="head-image" use:blobSrc={image} alt="" draggable="false" />
+        <img class="head-image" use:blobSrc={image} alt="" draggable="false" decoding="async" />
       {/if}
       <div class="head-text">
         <span class="head-kicker mono">{heading}</span>

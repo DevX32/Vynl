@@ -366,7 +366,7 @@
   <div class="ambient" aria-hidden="true"></div>
   {#if track?.cover}
     <div class="backdrop" aria-hidden="true">
-      <img class="backdrop-img" use:blobSrc={track.cover} alt="" />
+      <img class="backdrop-img" use:blobSrc={track.cover} alt="" decoding="async" />
     </div>
   {/if}
   <div class="scrim" aria-hidden="true"></div>

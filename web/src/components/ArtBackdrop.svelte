@@ -13,7 +13,7 @@
 </script>
 
 <div class="art-backdrop" aria-hidden="true">
-  <img class="art-backdrop-img" use:blobSrc={path} {alt} />
+  <img class="art-backdrop-img" use:blobSrc={path} {alt} decoding="async" />
   {#if showGlow}
     <div class="art-backdrop-glow"></div>
   {/if}

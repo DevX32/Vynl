@@ -59,7 +59,7 @@
 <div class="panel">
   <div class="head">
     <div class="mark">
-      <img src="/icon.png" alt="" draggable="false" />
+      <img src="/icon.png" alt="" draggable="false" decoding="async" />
     </div>
     <div class="id">
       <span class="name display">Vynl</span>

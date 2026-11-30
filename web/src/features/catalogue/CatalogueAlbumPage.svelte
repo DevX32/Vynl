@@ -104,7 +104,7 @@
     <div class="hero">
       <div class="hero-cover">
         {#if album.cover}
-          <img use:blobSrc={album.cover} alt="" draggable="false" />
+          <img use:blobSrc={album.cover} alt="" draggable="false" decoding="async" />
         {:else}
           <div class="hero-cover-placeholder">
             <Disc3 size={30} stroke-width={1} />

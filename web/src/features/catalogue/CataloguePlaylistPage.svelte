@@ -106,7 +106,7 @@
     <div class="hero">
       <div class="hero-cover">
         {#if playlist.cover}
-          <img use:blobSrc={playlist.cover} alt="" draggable="false" />
+          <img use:blobSrc={playlist.cover} alt="" draggable="false" decoding="async" />
         {:else}
           <div class="hero-cover-placeholder">
             <ListMusic size={30} stroke-width={1} />
