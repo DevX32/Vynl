@@ -552,7 +552,7 @@ export const de = {
     nameHint: "Dein Name in Vynl.",
     yourName: "DEIN NAME",
     blankNickname: "Leer lassen für einen zufälligen Spitznamen",
-    saving: "Speichern...",
+    saving: "Speichern",
     startListening: "Loslegen",
   },
   eq: {

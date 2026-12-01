@@ -532,7 +532,7 @@ export const en = {
     nameHint: "Your name across Vynl.",
     yourName: "YOUR NAME",
     blankNickname: "Leave blank for a random nickname",
-    saving: "Saving...",
+    saving: "Saving",
     startListening: "Start listening",
   },
   eq: {

@@ -545,7 +545,7 @@ export const es = {
     nameHint: "Tu nombre en Vynl.",
     yourName: "TU NOMBRE",
     blankNickname: "Déjalo vacío para un apodo aleatorio",
-    saving: "Guardando...",
+    saving: "Guardando",
     startListening: "Empezar a escuchar",
   },
   eq: {
