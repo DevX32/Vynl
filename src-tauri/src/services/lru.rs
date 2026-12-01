@@ -19,6 +19,10 @@ impl<V> LruCache<V> {
         self.map.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
+    }
+
     pub fn get(&mut self, key: &str) -> Option<&V> {
         if self.map.contains_key(key) {
             self.touch(key);
