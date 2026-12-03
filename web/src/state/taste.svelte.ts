@@ -215,19 +215,30 @@ function mergeTrack(
 
 function trim(entries: TasteEntry[]): TasteEntry[] {
   if (entries.length <= MAX_ENTRIES) return entries;
-  const kept = entries
+  const now = Date.now();
+  return entries
     .slice()
     .sort((a, b) => {
       if (a.liked !== b.liked) return a.liked ? -1 : 1;
+      const diff = effectiveScore(b, now) - effectiveScore(a, now);
+      if (diff !== 0) return diff;
       return b.lastPlayed - a.lastPlayed;
     })
     .slice(0, MAX_ENTRIES);
-  return kept;
+}
+
+function undismiss(id: string): void {
+  if (!id || !_dismissed.has(id)) return;
+  const next = new Set(_dismissed);
+  next.delete(id);
+  _dismissed = next;
+  persistDismissed();
 }
 
 export function recordTastePlay(track: CatalogueTrack): void {
   track = enrichCatalogueTrack(track);
   if (!track.id) return;
+  undismiss(track.id);
   const now = Date.now();
   const existing = _entries.find((entry) => entry.track.id === track.id);
   if (existing) {
@@ -271,6 +282,7 @@ export function toggleTasteLike(track: CatalogueTrack): boolean {
   const now = Date.now();
   const existing = _entries.find((entry) => entry.track.id === track.id);
   if (!existing) {
+    undismiss(track.id);
     commit(
       trim([
         ..._entries,
@@ -287,6 +299,7 @@ export function toggleTasteLike(track: CatalogueTrack): boolean {
   }
 
   const liked = !existing.liked;
+  if (liked) undismiss(track.id);
   commit(
     _entries
       .map((entry) =>
@@ -344,33 +357,52 @@ export function getLikedStreamTracks(): LibraryTrack[] {
     });
 }
 
+function effectiveScore(entry: TasteEntry, now: number): number {
+  const daysSincePlay = entry.lastPlayed ? (now - entry.lastPlayed) / 86_400_000 : 365;
+  const recency = Math.max(0, 14 - daysSincePlay) / 7;
+  const likedRecency = entry.likedAt ? Math.max(0, 30 - (now - entry.likedAt) / 86_400_000) / 30 : 0;
+  const decay = Math.max(0.25, 1 - daysSincePlay / 180);
+  return (entry.liked ? 6 : 0) + Math.min(entry.plays, 12) * 0.6 * decay + recency + likedRecency;
+}
+
 export function getTasteSeeds(limit = 6): string[] {
   const now = Date.now();
-  return _entries
-    .filter((entry) => entry.liked || entry.plays > 0)
+  const ranked = _entries
+    .filter((entry) => (entry.liked || entry.plays > 0) && !_dismissed.has(entry.track.id))
     .map((entry) => {
-      const daysSincePlay = entry.lastPlayed
-        ? (now - entry.lastPlayed) / 86_400_000
-        : 60;
-      const recency = Math.max(0, 8 - daysSincePlay) / 4;
-      const score = (entry.liked ? 6 : 0) + Math.min(entry.plays, 8) + recency;
-      return { id: entry.track.id, score, lastPlayed: entry.lastPlayed };
+      const artist = (entry.track.artist || "").trim().toLowerCase();
+      return { id: entry.track.id, score: effectiveScore(entry, now), lastPlayed: entry.lastPlayed, artist };
     })
-    .sort((a, b) => b.score - a.score || b.lastPlayed - a.lastPlayed)
-    .slice(0, limit)
-    .map((entry) => entry.id);
+    .sort((a, b) => b.score - a.score || b.lastPlayed - a.lastPlayed);
+
+  const picked: string[] = [];
+  const artistCounts = new Map<string, number>();
+  for (const entry of ranked) {
+    const count = artistCounts.get(entry.artist) ?? 0;
+    if (entry.artist && count >= 2) continue;
+    picked.push(entry.id);
+    if (entry.artist) artistCounts.set(entry.artist, count + 1);
+    if (picked.length >= limit) return picked;
+  }
+  for (const entry of ranked) {
+    if (picked.includes(entry.id)) continue;
+    picked.push(entry.id);
+    if (picked.length >= limit) break;
+  }
+  return picked;
 }
 
 export function getTasteProfileKey(): string {
+  const now = Date.now();
   const liked = _entries
-    .filter((entry) => entry.liked)
+    .filter((entry) => entry.liked && !_dismissed.has(entry.track.id))
     .map((entry) => entry.track.id)
     .sort();
   const topPlayed = _entries
-    .filter((entry) => entry.plays > 0)
+    .filter((entry) => entry.plays > 0 && !_dismissed.has(entry.track.id))
     .slice()
-    .sort((a, b) => b.plays - a.plays || b.lastPlayed - a.lastPlayed)
-    .slice(0, 3)
+    .sort((a, b) => effectiveScore(b, now) - effectiveScore(a, now) || b.lastPlayed - a.lastPlayed)
+    .slice(0, 5)
     .map((entry) => entry.track.id);
   return `${liked.join(",")}|${topPlayed.join(",")}`;
 }

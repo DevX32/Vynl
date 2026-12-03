@@ -369,19 +369,20 @@ fn is_synced_kind(kind: &crate::commands::types::LyricsKind) -> bool {
 }
 
 async fn do_fetch(lookup: &LyricsLookup) -> Result<Option<LyricsResult>, String> {
-    let (lrclib, lrcred, netease, kugou, apple) = tokio::join!(
+    let (lrclib, lrcred, netease, kugou, apple, better) = tokio::join!(
         do_fetch_lrclib(lookup),
         do_fetch_lrcred(lookup),
         do_fetch_netease(lookup),
         do_fetch_kugou(lookup),
         do_fetch_apple(lookup),
+        do_fetch_betterlyrics(lookup),
     );
-    for hit in [&lrclib, &lrcred, &netease, &kugou, &apple] {
+    for hit in [&lrclib, &lrcred, &netease, &kugou, &apple, &better] {
         if hit.as_ref().is_some_and(|h| is_synced_kind(&h.kind)) {
             return Ok(hit.clone());
         }
     }
-    Ok(lrclib.or(netease).or(kugou).or(apple).or(lrcred))
+    Ok(lrclib.or(netease).or(kugou).or(apple).or(better).or(lrcred))
 }
 
 const BETTERLYRICS_BASE: &str = "https://lyrics-api.boidu.dev";
