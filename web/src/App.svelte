@@ -67,7 +67,7 @@
   }
 
   function onMovedToVynl(result: StreamImportResult): void {
-    moveToVynlOpen = false;
+    if (result.unmatched.length === 0) moveToVynlOpen = false;
     setCurrentPlaylist(result.playlist);
     void refreshPlaylists();
     navigate("playlist");

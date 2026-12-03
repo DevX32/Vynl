@@ -27,7 +27,7 @@ pub struct StreamImportResult {
     pub unmatched: Vec<UnmatchedImport>,
 }
 
-fn valid_video_id(id: &str) -> bool {
+pub(crate) fn valid_video_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 20
         && id
@@ -35,7 +35,7 @@ fn valid_video_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-fn extract_video_id(url: &str) -> Option<String> {
+pub(crate) fn extract_video_id(url: &str) -> Option<String> {
     let trimmed = url.trim();
     if trimmed.is_empty() {
         return None;
@@ -56,13 +56,15 @@ fn extract_video_id(url: &str) -> Option<String> {
         || lower.starts_with("https://youtube.com/")
         || lower.starts_with("http://youtube.com/")
         || lower.starts_with("https://m.youtube.com/")
+        || lower.starts_with("https://music.youtube.com/")
         || lower.starts_with("https://youtu.be/")
         || lower.starts_with("http://youtu.be/");
     if is_youtube
         && (lower.contains("/shorts/")
             || lower.contains("/embed/")
             || lower.contains("/live/")
-            || lower.contains("/v/"))
+            || lower.contains("/v/")
+            || lower.contains("youtu.be/"))
     {
         let last = path.rsplit('/').next().unwrap_or("");
         if valid_video_id(last) {
@@ -136,8 +138,11 @@ async fn do_import(
     playlist_name: Option<String>,
     app: AppHandle,
 ) -> Result<StreamImportResult, String> {
-    if collection.kind != CollectionKind::Playlist {
-        return Err("That link is not a supported playlist.".into());
+    if !matches!(
+        collection.kind,
+        CollectionKind::Playlist | CollectionKind::Album | CollectionKind::Track
+    ) {
+        return Err("That link is not supported.".into());
     }
     if collection.tracks.is_empty() {
         return Err("That playlist has no tracks.".into());

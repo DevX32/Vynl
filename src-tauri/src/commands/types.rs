@@ -106,7 +106,9 @@ pub struct Collection {
     pub kind: CollectionKind,
     pub id: String,
     pub title: String,
+    #[serde(default)]
     pub owner: Option<String>,
+    #[serde(default)]
     pub cover: Option<String>,
     pub tracks: Vec<TrackMeta>,
 }

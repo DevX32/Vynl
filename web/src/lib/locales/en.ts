@@ -175,11 +175,13 @@ export const en = {
     createAndAdd: "Create & move {n} tracks",
     filter: "Filter playlists",
     importFailed: "Could not move that playlist",
-    notPlaylist: "That link is not a supported playlist.",
+    notPlaylist: "That link is not supported.",
     empty: "That playlist has no tracks.",
     done: 'Moved {n} tracks into "{name}"',
     partial:
       'Moved {n} of {total} tracks into "{name}" — {missed} could not be matched',
+    partialTitle: "Some tracks could not be matched",
+    retryUnmatched: "Retry unmatched",
   },
   trackRow: {
     badLen: "Bad len",

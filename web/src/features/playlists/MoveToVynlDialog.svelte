@@ -38,7 +38,7 @@
     onImported: (result: StreamImportResult) => void;
   } = $props();
 
-  type Phase = "link" | "destination" | "importing";
+  type Phase = "link" | "destination" | "importing" | "result";
   type DestTab = "new" | "existing";
   type StageKey = "resolve" | "match" | "save";
   type StageStatus = "pending" | "active" | "done";
@@ -66,6 +66,8 @@
   let query = $state("");
   let newName = $state("");
   let briefCoverFailed = $state(false);
+  let importResult = $state<StreamImportResult | null>(null);
+  let unmatchedTracks = $state<Collection["tracks"]>([]);
 
   const playlists = $derived(getCurrentPlaylists());
 
@@ -92,7 +94,7 @@
     ) {
       return true;
     }
-    return /youtube\.com\/.*list=|youtu\.be\/.*list=/.test(v);
+    return /youtube\.com\/|youtu\.be\/|music\.youtube\.com\//.test(v);
   }
 
   async function resolveLink(): Promise<void> {
@@ -102,7 +104,7 @@
     error = null;
     try {
       const c = await vynl.resolve(raw);
-      if (c.kind !== "playlist") {
+      if (!["playlist", "album", "track"].includes(c.kind)) {
         error = t("moveToVynl.notPlaylist");
         return;
       }
@@ -123,23 +125,51 @@
     }
   }
 
+  function computeUnmatchedTracks(
+    source: Collection["tracks"],
+    unmatched: { title: string; artist: string }[],
+  ): Collection["tracks"] {
+    const key = (t: { title: string; artist: string }) =>
+      `${t.title.trim().toLowerCase()}::${t.artist.trim().toLowerCase()}`;
+    const counts = new Map<string, number>();
+    for (const u of unmatched) counts.set(key(u), (counts.get(key(u)) ?? 0) + 1);
+    const out: Collection["tracks"] = [];
+    for (const track of source) {
+      const k = key(track);
+      const n = counts.get(k) ?? 0;
+      if (n > 0) {
+        out.push(track);
+        if (n === 1) counts.delete(k);
+        else counts.set(k, n - 1);
+      }
+    }
+    return out;
+  }
+
   async function doImport(
     playlistId: string | null,
     playlistName: string | null,
+    source: Collection = collection!,
   ): Promise<void> {
-    if (!collection || busy) return;
+    if (!source || busy) return;
     busy = true;
     error = null;
     phase = "importing";
     cancelRequested = false;
     matchState = null;
     saveState = null;
+    importResult = null;
+    unmatchedTracks = [];
     try {
-      const result = await vynl.importStreamPlaylist(
-        collection,
-        playlistId,
-        playlistName,
-      );
+      const result = await vynl.importStreamPlaylist(source, playlistId, playlistName);
+      if (result.unmatched.length > 0) {
+        importResult = result;
+        unmatchedTracks = computeUnmatchedTracks(source.tracks, result.unmatched);
+        phase = "result";
+        busy = false;
+        onImported(result);
+        return;
+      }
       onImported(result);
     } catch (e) {
       if (!cancelRequested) {
@@ -160,6 +190,19 @@
     } catch {
       cancelRequested = false;
     }
+  }
+
+  async function retryUnmatched(): Promise<void> {
+    if (!importResult || unmatchedTracks.length === 0 || busy) return;
+    const source: Collection = {
+      kind: collection?.kind ?? "playlist",
+      id: collection?.id ?? importResult.playlist.id,
+      title: collection?.title ?? importResult.playlist.name,
+      owner: collection?.owner ?? undefined,
+      cover: collection?.cover ?? null,
+      tracks: unmatchedTracks,
+    };
+    await doImport(importResult.playlist.id, null, source);
   }
 
   const norm = (s: string): string => s.trim().toLowerCase();
@@ -364,6 +407,36 @@
         >
           {t("common.cancel")}
         </Button>
+      </div>
+    {:else if phase === "result" && importResult}
+      <div class="result">
+        <p class="result-title">{t("moveToVynl.partialTitle")}</p>
+        <p class="result-sub mono">
+          {t("moveToVynl.partial", {
+            n: importResult.matched,
+            total: importResult.total,
+            missed: importResult.unmatched.length,
+            name: importResult.playlist.name,
+          })}
+        </p>
+        <div class="unmatched-list">
+          {#each importResult.unmatched as track}
+            <div class="unmatched-item">
+              <span class="unmatched-title">{track.title}</span>
+              <span class="unmatched-artist mono">{track.artist}</span>
+            </div>
+          {/each}
+        </div>
+        <footer class="foot result-foot">
+          <Button variant="ghost" onclick={onClose}>{t("common.close")}</Button>
+          <Button
+            variant="primary"
+            onclick={() => void retryUnmatched()}
+            disabled={busy || unmatchedTracks.length === 0}
+          >
+            {t("moveToVynl.retryUnmatched")}
+          </Button>
+        </footer>
       </div>
     {:else if phase === "destination" && collection}
       <div class="dest">
@@ -1027,5 +1100,69 @@
   .importing .stages {
     width: 100%;
     text-align: left;
+  }
+
+  .result {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 24px 20px;
+  }
+
+  .result-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .result-sub {
+    margin: 0;
+    font-size: 12px;
+    color: var(--dim);
+    line-height: 1.4;
+  }
+
+  .unmatched-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 220px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    padding: 4px;
+  }
+
+  .unmatched-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    border-radius: calc(var(--radius-sm) - 2px);
+  }
+
+  .unmatched-item:nth-child(odd) {
+    background: var(--bg-raise);
+  }
+
+  .unmatched-title {
+    font-size: 13px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .unmatched-artist {
+    font-size: 11px;
+    color: var(--dim);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .result-foot {
+    padding: 8px 0 0;
   }
 </style>

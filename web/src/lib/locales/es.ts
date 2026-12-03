@@ -178,11 +178,13 @@ export const es = {
     createAndAdd: "Crear y mover {n} pistas",
     filter: "Filtrar listas",
     importFailed: "No se pudo mover esa lista",
-    notPlaylist: "Ese enlace no es una lista compatible.",
+    notPlaylist: "Ese enlace no es compatible.",
     empty: "Esa lista no tiene pistas.",
     done: "Se movieron {n} pistas a “{name}”",
     partial:
       "Se movieron {n} de {total} pistas a “{name}” — {missed} no se pudieron emparejar",
+    partialTitle: "Algunas pistas no se pudieron emparejar",
+    retryUnmatched: "Reintentar no emparejadas",
   },
   trackRow: {
     badLen: "Duración incorrecta",

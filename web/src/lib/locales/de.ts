@@ -180,11 +180,13 @@ export const de = {
     createAndAdd: "Erstellen & {n} Titel verschieben",
     filter: "Playlists filtern",
     importFailed: "Diese Playlist konnte nicht verschoben werden",
-    notPlaylist: "Dieser Link ist keine unterstützte Playlist.",
+    notPlaylist: "Dieser Link wird nicht unterstützt.",
     empty: "Diese Playlist enthält keine Titel.",
     done: '{n} Titel nach "{name}" verschoben',
     partial:
       '{n} von {total} Titeln nach "{name}" verschoben – {missed} konnten nicht zugeordnet werden',
+    partialTitle: "Einige Titel konnten nicht zugeordnet werden",
+    retryUnmatched: "Nicht zugeordnete erneut versuchen",
   },
   trackRow: {
     badLen: "Ungültige Länge",
