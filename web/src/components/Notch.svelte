@@ -32,6 +32,18 @@
 
   let { right = 152 }: { right?: number } = $props();
 
+  let splashActive = $state(typeof document !== "undefined" && !!document.getElementById("splash"));
+  $effect(() => {
+    if (!splashActive || typeof document === "undefined") return;
+    const splash = document.getElementById("splash");
+    if (!splash) { splashActive = false; return; }
+    const obs = new MutationObserver(() => {
+      if (!document.getElementById("splash")) splashActive = false;
+    });
+    obs.observe(document.body, { childList: true });
+    return () => obs.disconnect();
+  });
+
   const toast = $derived($toasts.at(-1) ?? null);
   const Icon = $derived(toast ? (icons[toast.kind] ?? Info) : Info);
   const progress = $derived($notchProgress);
@@ -44,7 +56,7 @@
   aria-live="polite"
   aria-atomic="false"
 >
-  {#if progress.active && !progress.hidden}
+  {#if !splashActive && progress.active && !progress.hidden}
     <div
       class="notch notch-progress"
       style:--tone="var(--accent)"
@@ -73,11 +85,11 @@
         <span class="bar-fill" style:width={`${progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0}%`}></span>
       </div>
     </div>
-  {:else if progress.active && progress.hidden}
+  {:else if !splashActive && progress.active && progress.hidden}
     <button type="button" class="notch-peek" style:--tone="var(--accent)" aria-label="Show progress" title="Show progress" onclick={showNotchProgress} in:fly={{ y: -8, duration: calm ? 0 : 160 }} out:fly={{ y: -6, duration: calm ? 0 : 120 }}>
       <span class="peek-dot" aria-hidden="true"></span>
     </button>
-  {:else if toast}
+  {:else if !splashActive && toast}
     {@const current = toast}
     <button
       type="button"
