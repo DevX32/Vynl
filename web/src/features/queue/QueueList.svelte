@@ -73,6 +73,16 @@
     }
   }
 
+  function bindQueueBody(el: HTMLDivElement) {
+    drag.rowsEl = el;
+    queueBodyEl = el;
+    return {
+      destroy() {
+        if (drag.rowsEl === el) drag.rowsEl = undefined;
+      },
+    };
+  }
+
   $effect(() => {
     if (!np?.id || !queueBodyEl) return;
     void playToken;
@@ -165,7 +175,7 @@
         {/key}
       </div>
 
-      <div class="queue-body" bind:this={drag.rowsEl} bind:this={queueBodyEl}>
+      <div class="queue-body" use:bindQueueBody>
         {#if !repeating && userQueue.length > 0}
           <div class="queue-section" in:fade={{ duration: calm ? 0 : 180 }}>
             <span class="section-label mono">{t("common.queue")}</span>

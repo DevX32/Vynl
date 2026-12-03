@@ -45,7 +45,7 @@
   type Overlay = "help" | "search" | "paste" | null;
 
   let container = $state<HTMLDivElement>();
-  let lineEls = $state<HTMLElement[]>([]);
+  let lineEls: HTMLElement[] = [];
   let settingsEl = $state<HTMLDivElement>();
   let settingsOpen = $state(false);
   let overlay = $state<Overlay>(null);

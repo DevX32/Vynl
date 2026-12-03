@@ -301,6 +301,16 @@
     }
   }
 
+  function bindTrackRows(el: HTMLDivElement) {
+    drag.rowsEl = el;
+    tracksEl = el;
+    return {
+      destroy() {
+        if (drag.rowsEl === el) drag.rowsEl = undefined;
+      },
+    };
+  }
+
   function pickCover(): void {
     coverInput?.click();
   }
@@ -492,7 +502,7 @@
       <span class="h-dur"><Clock size={12} stroke-width={2} /></span>
     </div>
 
-    <div class="tracks" bind:this={drag.rowsEl} bind:this={tracksEl}>
+    <div class="tracks" use:bindTrackRows>
       {#if plHits.length === 0}
         <div class="tbl-empty">
           <ListMusic size={30} stroke-width={1.1} />

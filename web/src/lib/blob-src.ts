@@ -1,4 +1,5 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
+import { untrack } from "svelte";
 import { evictOldest, lruGet, lruSet } from "@lib/cache";
 import { vynl } from "@lib/vynl";
 
@@ -150,7 +151,7 @@ export function blobSrc(
 
   return {
     update(newPath: string | null | undefined) {
-      load(newPath);
+      untrack(() => load(newPath));
     },
     destroy() {
       token++;
