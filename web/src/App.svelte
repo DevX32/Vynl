@@ -75,14 +75,7 @@
     if (result.unmatched.length === 0) {
       toasts.success(t("moveToVynl.done", { n: result.matched, name }));
     } else {
-      toasts.warning(
-        t("moveToVynl.partial", {
-          n: result.matched,
-          total: result.total,
-          missed: result.unmatched.length,
-          name,
-        }),
-      );
+      toasts.warning(t("moveToVynl.partialShort", { missed: result.unmatched.length }));
     }
   }
 

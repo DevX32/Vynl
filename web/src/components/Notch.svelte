@@ -200,9 +200,12 @@
     line-height: 1.35;
     font-weight: 500;
     color: #f2f2f2;
-    white-space: nowrap;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
   }
   .close {
     flex-shrink: 0;

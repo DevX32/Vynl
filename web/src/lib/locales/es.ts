@@ -184,6 +184,7 @@ export const es = {
     partial:
       "Se movieron {n} de {total} pistas a “{name}” — {missed} no se pudieron emparejar",
     partialTitle: "Algunas pistas no se pudieron emparejar",
+    partialShort: "{missed} pistas no se pudieron emparejar",
     retryUnmatched: "Reintentar no emparejadas",
   },
   trackRow: {
@@ -418,8 +419,7 @@ export const es = {
     restore: "Importar",
     restoring: "Importando",
     restoredTitle: "Copia de seguridad importada",
-    restored:
-      "Importando {tracks} pistas desde tu copia de seguridad; descargando en segundo plano ({known} ya tienen una fuente guardada).",
+    restored: "Importando {tracks} pistas de la copia en segundo plano.",
     restoreConfirm:
       "¿Restaurar {tracks} pistas de esta copia de seguridad y empezar a descargar ahora?",
     restoreFailed: "No se pudo importar esa copia de seguridad: {error}",

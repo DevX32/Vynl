@@ -186,6 +186,7 @@ export const de = {
     partial:
       '{n} von {total} Titeln nach "{name}" verschoben – {missed} konnten nicht zugeordnet werden',
     partialTitle: "Einige Titel konnten nicht zugeordnet werden",
+    partialShort: "{missed} Titel konnten nicht zugeordnet werden",
     retryUnmatched: "Nicht zugeordnete erneut versuchen",
   },
   trackRow: {
@@ -424,8 +425,7 @@ export const de = {
     restore: "Importieren",
     restoring: "Import läuft",
     restoredTitle: "Backup importiert",
-    restored:
-      "Importiere {tracks} Titel aus deinem Backup – Download läuft im Hintergrund ({known} davon haben bereits eine gespeicherte Quelle).",
+    restored: "{tracks} Titel aus Backup werden im Hintergrund importiert.",
     restoreConfirm:
       "{tracks} Titel aus diesem Backup wiederherstellen und jetzt mit dem Download beginnen?",
     restoreFailed: "Dieses Backup konnte nicht importiert werden: {error}",

@@ -181,6 +181,7 @@ export const en = {
     partial:
       'Moved {n} of {total} tracks into "{name}" — {missed} could not be matched',
     partialTitle: "Some tracks could not be matched",
+    partialShort: "{missed} tracks could not be matched",
     retryUnmatched: "Retry unmatched",
   },
   trackRow: {
@@ -405,8 +406,7 @@ export const en = {
     restore: "Import",
     restoring: "Importing",
     restoredTitle: "Imported backup",
-    restored:
-      "Importing {tracks} tracks from your backup — downloading in the background ({known} already have a saved source).",
+    restored: "Importing {tracks} tracks from backup in the background.",
     restoreConfirm:
       "Restore {tracks} tracks from this backup and start downloading now?",
     restoreFailed: "Couldn't import that backup: {error}",
