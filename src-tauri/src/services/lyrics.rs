@@ -821,12 +821,11 @@ async fn do_fetch_netease(lookup: &LyricsLookup) -> Option<LyricsResult> {
             duration: dur,
         };
         let score = score_hit(&hit, lookup);
-        if lookup.duration > 0.0 {
-            if let Some(d) = dur {
-                if (d - lookup.duration).abs() > DURATION_HARD_REJECT_SECS {
-                    continue;
-                }
-            }
+        if lookup.duration > 0.0
+            && let Some(d) = dur
+            && (d - lookup.duration).abs() > DURATION_HARD_REJECT_SECS
+        {
+            continue;
         }
         if best.as_ref().is_none_or(|(sc, _)| score > *sc) {
             best = Some((score, id));
@@ -918,12 +917,11 @@ async fn do_fetch_kugou(lookup: &LyricsLookup) -> Option<LyricsResult> {
             duration: dur,
         };
         let score = score_hit(&hit, lookup);
-        if lookup.duration > 0.0 {
-            if let Some(d) = dur {
-                if (d - lookup.duration).abs() > DURATION_HARD_REJECT_SECS {
-                    continue;
-                }
-            }
+        if lookup.duration > 0.0
+            && let Some(d) = dur
+            && (d - lookup.duration).abs() > DURATION_HARD_REJECT_SECS
+        {
+            continue;
         }
         if best.as_ref().is_none_or(|(sc, _, _)| score > *sc) {
             best = Some((score, id, accesskey));
@@ -996,12 +994,11 @@ async fn do_fetch_apple(lookup: &LyricsLookup) -> Option<LyricsResult> {
             duration: dur,
         };
         let score = score_hit(&hit, lookup);
-        if lookup.duration > 0.0 {
-            if let Some(d) = dur {
-                if (d - lookup.duration).abs() > DURATION_HARD_REJECT_SECS {
-                    continue;
-                }
-            }
+        if lookup.duration > 0.0
+            && let Some(d) = dur
+            && (d - lookup.duration).abs() > DURATION_HARD_REJECT_SECS
+        {
+            continue;
         }
         if best.as_ref().is_none_or(|(sc, _)| score > *sc) {
             best = Some((score, id));
@@ -1588,10 +1585,10 @@ pub async fn translate_lines(
             if detected.eq_ignore_ascii_case(target) {
                 continue;
             }
-            if let Some(t) = translated {
-                if t != lines[line_i].trim() {
-                    out[line_i] = Some(t);
-                }
+            if let Some(t) = translated
+                && t != lines[line_i].trim()
+            {
+                out[line_i] = Some(t);
             }
         }
     }
