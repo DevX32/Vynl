@@ -16,6 +16,7 @@ export type LyricLine = {
   bg?: boolean;
   agent?: string;
   roman?: string;
+  translation?: string;
 };
 
 const NOMINAL_LINE_SECS = 4;
@@ -238,9 +239,11 @@ type RawSpan = {
   bg: boolean;
   sep: boolean;
   roman: boolean;
+  trans: boolean;
 };
 
-const ROMAN_SPAN_RE = /translat|roman|romaji|translit/i;
+const ROMAN_SPAN_RE = /roman|romaji|translit/i;
+const TRANS_SPAN_RE = /translat/i;
 const BG_ROLE_RE = /(^|[-_])bg$|background/;
 
 function collectSpans(
@@ -265,6 +268,7 @@ function collectSpans(
           bg,
           sep: separated || /^\s/.test(raw),
           roman: false,
+          trans: false,
         });
       }
       separated = /\s$/.test(raw);
@@ -291,13 +295,15 @@ function collectSpans(
       const time = parseTime(beginRaw);
       const endRaw = attr(el, "end");
       const endNum = endRaw !== null ? parseTime(endRaw) : null;
+      const isTrans = TRANS_SPAN_RE.test(role);
       out.push({
         time,
         text,
         end: endNum !== null && endNum > time ? endNum : null,
         bg: childBg,
         sep: separated || /^\s/.test(raw),
-        roman: ROMAN_SPAN_RE.test(role),
+        roman: !isTrans && ROMAN_SPAN_RE.test(role),
+        trans: isTrans,
       });
       separated = /\s$/.test(raw);
       continue;
@@ -338,6 +344,7 @@ function parseTtml(text: string): LyricLine[] {
 
   const out: LyricLine[] = [];
   const romans: Array<{ time: number; text: string }> = [];
+  const translines: Array<{ time: number; text: string }> = [];
 
   body.querySelectorAll("p").forEach((p) => {
     const beginRaw = attr(p, "begin");
@@ -347,15 +354,20 @@ function parseTtml(text: string): LyricLine[] {
     const endRawNum = endRaw !== null ? parseTime(endRaw) : null;
     const end = endRawNum !== null && endRawNum > start ? endRawNum : null;
     const role = roleOf(p);
-    const romanRole = /translation|romanization|romaji|translit|roman/.test(
-      role,
-    );
+    const isTranslationRole = /translation/.test(role);
+    const isRomanRole = /romanization|romaji|translit|roman/.test(role) && !isTranslationRole;
 
     const spans: RawSpan[] = [];
     collectSpans(p, spans, false, false, parseTime, attr);
-    const usable = spans.filter((s) => !s.roman);
+    const usable = spans.filter((s) => !s.roman && !s.trans);
     const inlineRoman = spans
       .filter((s) => s.roman)
+      .map((s) => s.text)
+      .join(" ")
+      .replace(/\s+/g, " ")
+      .trim();
+    const inlineTrans = spans
+      .filter((s) => s.trans)
       .map((s) => s.text)
       .join(" ")
       .replace(/\s+/g, " ")
@@ -394,9 +406,13 @@ function parseTtml(text: string): LyricLine[] {
       .join(" ")
       .replace(/\s+/g, " ")
       .trim();
-    if (!lineText) return;
+    if (!lineText && !inlineTrans) return;
 
-    if (romanRole) {
+    if (isTranslationRole) {
+      translines.push({ time: start, text: inlineTrans || lineText });
+      return;
+    }
+    if (isRomanRole) {
       romans.push({ time: start, text: lineText });
       return;
     }
@@ -410,6 +426,7 @@ function parseTtml(text: string): LyricLine[] {
       ...(BG_ROLE_RE.test(role) ? { bg: true } : {}),
       ...(attr(p, "ttm:agent") ? { agent: attr(p, "ttm:agent")! } : {}),
       ...(inlineRoman ? { roman: inlineRoman } : {}),
+      ...(inlineTrans ? { translation: inlineTrans } : {}),
     });
   });
 
@@ -443,6 +460,21 @@ function parseTtml(text: string): LyricLine[] {
       if (best && bestDist < 5) best.roman = r.text;
     }
   }
+  if (translines.length > 0) {
+    for (const tr of translines) {
+      let best: LyricLine | null = null;
+      let bestDist = Infinity;
+      for (const line of out) {
+        if (line.translation) continue;
+        const d = Math.abs(line.time - tr.time);
+        if (d < bestDist) {
+          bestDist = d;
+          best = line;
+        }
+      }
+      if (best && bestDist < 5) best.translation = tr.text;
+    }
+  }
 
   return finalizeLrcLines(out);
 }
@@ -466,11 +498,47 @@ export function lyricsKindOf(text: string): LyricsResult["kind"] {
   return "txt";
 }
 
+function parseByKind(text: string, kind: LyricsResult["kind"]): LyricLine[] {
+  if (kind === "ttml") return parseTtml(text);
+  if (kind === "lrc") return parseLrc(text);
+  return parsePlainText(text);
+}
+
+function mergeTranslation(lines: LyricLine[], translation: string): void {
+  const kind = lyricsKindOf(translation);
+  const tlines = parseByKind(translation, kind);
+  if (tlines.length === 0) return;
+  const timed = tlines.every((l) => l.time >= 0);
+  if (timed && lines.some((l) => l.time >= 0)) {
+    for (const tr of tlines) {
+      if (!tr.text.trim()) continue;
+      let best: LyricLine | null = null;
+      let bestDist = Infinity;
+      for (const line of lines) {
+        if (line.translation || line.time < 0) continue;
+        const d = Math.abs(line.time - tr.time);
+        if (d < bestDist) {
+          bestDist = d;
+          best = line;
+        }
+      }
+      if (best && bestDist < 5) best.translation = tr.text;
+    }
+    return;
+  }
+  const src = lines.filter((l) => l.text.trim() || isInstrumental(l.text));
+  const tgt = tlines.filter((l) => l.text.trim());
+  const n = Math.min(src.length, tgt.length);
+  for (let i = 0; i < n; i++) {
+    if (!src[i].translation && tgt[i].text) src[i].translation = tgt[i].text;
+  }
+}
+
 export function toLyricLines(res: LyricsResult): LyricLine[] {
   const kind = res.kind === "txt" ? lyricsKindOf(res.text) : res.kind;
-  if (kind === "ttml") return parseTtml(res.text);
-  if (kind === "lrc") return parseLrc(res.text);
-  return parsePlainText(res.text);
+  const lines = parseByKind(res.text, kind);
+  if (res.translation?.trim()) mergeTranslation(lines, res.translation);
+  return lines;
 }
 
 const DECORATION_ONLY_RE = /^[\s\p{P}\p{S}]+$/u;

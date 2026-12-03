@@ -71,3 +71,11 @@ pub async fn lyrics_search(
     )
     .await)
 }
+
+#[tauri::command]
+pub async fn lyrics_translate(
+    lines: Vec<String>,
+    target_lang: String,
+) -> Result<Vec<Option<String>>, String> {
+    crate::services::lyrics::translate_lines(&lines, &target_lang).await
+}

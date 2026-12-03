@@ -198,6 +198,8 @@ export const en = {
     toggleAutoScroll: "Toggle auto-scroll",
     romanization: "Romanization",
     toggleRomanization: "Toggle romanization",
+    translation: "Translation",
+    toggleTranslation: "Toggle translation",
     jumpToCurrent: "Jump to current line",
     paste: "Paste",
     shortcuts: "Shortcuts",

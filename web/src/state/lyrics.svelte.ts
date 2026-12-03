@@ -6,6 +6,7 @@ import { getSmoothTime } from "@state/media-clock.svelte";
 import type { LyricLine, Word } from "@lib/lyrics/parse";
 import {
   HAS_STAMP_RE,
+  isInstrumental,
   lyricsKindOf,
   plainLine,
   toLyricLines,
@@ -154,6 +155,7 @@ export function prefetchLyrics(
 export function loadLyrics(id: string | null, force = false): void {
   if (!id) {
     loadVersion++;
+    translateVersion++;
     activeId = null;
     loadingId = null;
     clearState();
@@ -163,6 +165,7 @@ export function loadLyrics(id: string | null, force = false): void {
   const track = getCurrentTrack();
   if (!track) {
     loadVersion++;
+    translateVersion++;
     activeId = null;
     loadingId = null;
     clearState();
@@ -173,6 +176,7 @@ export function loadLyrics(id: string | null, force = false): void {
   if (!force && activeId === id && result) return;
 
   const version = ++loadVersion;
+  translateVersion++;
   activeId = id;
   loadingId = id;
   result = null;
@@ -256,6 +260,7 @@ export function setLyricsManual(
   parsedLines: LyricLine[],
 ): void {
   loadVersion++;
+  translateVersion++;
   loading = false;
   loadingId = null;
   result = res;
@@ -333,6 +338,51 @@ export function wordFill(
   if (span <= 0) return 1;
   const fill = (t - w.time) / span;
   return fill < 0 ? 0 : fill > 1 ? 1 : fill;
+}
+
+let translateVersion = 0;
+
+export async function translateCurrentLyrics(targetLang: string): Promise<void> {
+  const res = result;
+  const src = lines;
+  if (!res || src.length === 0) return;
+  if (src.every((l) => l.translation !== undefined || !l.text.trim() || isInstrumental(l.text))) return;
+  const ver = ++translateVersion;
+  const texts = src.map((l) =>
+    l.text.trim() && !isInstrumental(l.text) ? l.text : "",
+  );
+  try {
+    const translated = await vynl.lyricsTranslate(texts, targetLang);
+    if (ver !== translateVersion || result !== res) return;
+    let changed = false;
+    const next = src.map((l, i) => {
+      const t = translated[i]?.trim();
+      if (!t || l.translation) return l;
+      changed = true;
+      return { ...l, translation: t };
+    });
+    if (!changed) return;
+    lines = next;
+    const track = getCurrentTrack();
+    if (track) {
+      const cached = cache.get(track.path);
+      if (cached && cached.result === res) lruSet(cache, track.path, { result: res, lines: next }, MAX_CACHE);
+    }
+  } catch (e) {
+    console.warn("lyrics translation failed", e);
+  }
+}
+
+export function clearLyricsTranslations(): void {
+  translateVersion++;
+  if (!lines.some((l) => l.translation)) return;
+  lines = lines.map((l) => (l.translation ? { ...l, translation: undefined } : l));
+  const track = getCurrentTrack();
+  const res = result;
+  if (track && res) {
+    const cached = cache.get(track.path);
+    if (cached && cached.result === res) lruSet(cache, track.path, { result: res, lines }, MAX_CACHE);
+  }
 }
 
 const synced = $derived(lines.some((l) => l.time >= 0));

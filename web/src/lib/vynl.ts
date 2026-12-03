@@ -248,6 +248,9 @@ export const vynl = {
   }): Promise<import("../lib/types").LrcSearchResult[]> =>
     cmd("lyrics_search", opts),
 
+  lyricsTranslate: (lines: string[], targetLang: string): Promise<(string | null)[]> =>
+    cmd("lyrics_translate", { lines, targetLang }),
+
   rpcUpdate: (state: RpcPresence | null): Promise<void> =>
     cmd("rpc_update", { state }),
 

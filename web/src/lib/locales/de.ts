@@ -203,6 +203,8 @@ export const de = {
     toggleAutoScroll: "Automatisches Scrollen umschalten",
     romanization: "Romanisierung",
     toggleRomanization: "Romanisierung umschalten",
+    translation: "Übersetzung",
+    toggleTranslation: "Übersetzung umschalten",
     jumpToCurrent: "Zur aktuellen Zeile springen",
     paste: "Einfügen",
     shortcuts: "Tastenkürzel",

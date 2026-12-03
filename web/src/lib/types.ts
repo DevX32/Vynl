@@ -338,6 +338,7 @@ export interface LyricsResult {
   text: string;
   source: LyricsSource;
   file?: string;
+  translation?: string | null;
 }
 
 export interface LyricsLookup {
@@ -356,6 +357,7 @@ export interface LrcSearchResult {
   instrumental: boolean;
   plainLyrics: string | null;
   syncedLyrics: string | null;
+  translation?: string | null;
 }
 
 export type DownloadEvent =

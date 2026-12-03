@@ -87,6 +87,7 @@
       kind: lyricsKindOf(text),
       text,
       source: "remote",
+      translation: item.translation ?? null,
     };
     setLyricsManual(result, toLyricLines(result));
     onClose();

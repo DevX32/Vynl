@@ -9,7 +9,7 @@
   } from "lucide-svelte";
   import { cubicIn, cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
-  import { t } from "@lib/i18n";
+  import { t, getLocale } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
   import { vynl } from "@lib/vynl";
   import { blobSrc } from "@lib/format";
@@ -28,6 +28,7 @@
     getLyricsSynced,
     isInstrumental,
     loadLyrics,
+    translateCurrentLyrics,
   } from "@state/lyrics.svelte";
   import { startClock, stopClock } from "@state/media-clock.svelte";
   import { toggleLyrics } from "@state/player.svelte";
@@ -52,6 +53,7 @@
   let selected = $state<number[]>([]);
   let autoScroll = $state(readAutoScroll());
   let showRomanization = $state(readRomanization());
+  let showTranslation = $state(readTranslation());
   let userScrolling = $state(false);
   let toast = $state("");
 
@@ -97,6 +99,16 @@
   function setRomanization(value: boolean): void {
     showRomanization = value;
     localStorage.setItem("vynl.lyrics.romanization", String(value));
+  }
+
+  function readTranslation(): boolean {
+    if (typeof localStorage === "undefined") return false;
+    return localStorage.getItem("vynl.lyrics.translation") === "true";
+  }
+
+  function setTranslation(value: boolean): void {
+    showTranslation = value;
+    localStorage.setItem("vynl.lyrics.translation", String(value));
   }
 
   function showToast(message: string): void {
@@ -216,6 +228,12 @@
     result;
     getCurrentId();
     didInitialScroll = false;
+  });
+
+  $effect(() => {
+    if (showTranslation && result && lines.length > 0) {
+      void translateCurrentLyrics(getLocale());
+    }
   });
 
   $effect(() => {
@@ -493,6 +511,19 @@
                 </div>
               {/if}
               <div class="settings-row">
+                <span class="settings-label mono">
+                  {t("lyrics.translation")}
+                </span>
+                <button
+                  class="mini-switch"
+                  class:on={showTranslation}
+                  onclick={() => setTranslation(!showTranslation)}
+                  aria-label={t("lyrics.toggleTranslation")}
+                >
+                  <span></span>
+                </button>
+              </div>
+              <div class="settings-row">
                 <button
                   class="btn-ghost settings-action mono"
                   onclick={() => open("search")}
@@ -617,6 +648,11 @@
                 {#if showRomanization && line.roman}
                   <span class="roman" class:open={active}>
                     <span class="roman-text">{line.roman}</span>
+                  </span>
+                {/if}
+                {#if showTranslation && line.translation}
+                  <span class="roman trans open">
+                    <span class="roman-text">{line.translation}</span>
                   </span>
                 {/if}
               </span>

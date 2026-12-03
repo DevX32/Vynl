@@ -377,6 +377,8 @@ pub struct LyricsResult {
     pub text: String,
     pub source: LyricsSource,
     pub file: Option<String>,
+    #[serde(default)]
+    pub translation: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -450,6 +452,8 @@ pub struct LrcSearchResult {
     pub instrumental: bool,
     pub plain_lyrics: Option<String>,
     pub synced_lyrics: Option<String>,
+    #[serde(default)]
+    pub translation: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

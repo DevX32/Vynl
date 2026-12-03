@@ -495,6 +495,7 @@ pub fn run() {
             commands::lyrics_embed,
             commands::lyrics_save,
             commands::lyrics_search,
+            commands::lyrics_translate,
             commands::rpc_update,
             commands::media_update,
             commands::media_controls_ready,

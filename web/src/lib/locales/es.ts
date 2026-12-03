@@ -201,6 +201,8 @@ export const es = {
     toggleAutoScroll: "Alternar desplazamiento automático",
     romanization: "Romanización",
     toggleRomanization: "Alternar romanización",
+    translation: "Traducción",
+    toggleTranslation: "Alternar traducción",
     jumpToCurrent: "Ir a la línea actual",
     paste: "Pegar",
     shortcuts: "Atajos",
