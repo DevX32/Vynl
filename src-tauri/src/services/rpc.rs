@@ -209,33 +209,6 @@ fn listen_url(url: &str) -> Option<String> {
     None
 }
 
-fn play_button_url(url: &str) -> Option<String> {
-    let parsed = reqwest::Url::parse(url).ok()?;
-    let host = parsed.host_str()?.to_ascii_lowercase();
-    let vid = if host == "music.youtube.com" || host == "www.youtube.com" || host == "youtube.com" {
-        parsed
-            .query_pairs()
-            .find(|(k, _)| k == "v")
-            .map(|(_, v)| v.to_string())
-    } else if host == "youtu.be" {
-        parsed
-            .path_segments()
-            .and_then(|mut s| s.next())
-            .map(|s| s.to_string())
-    } else {
-        None
-    };
-    let vid = vid?;
-    let ok = vid.len() == 11
-        && vid
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    if !ok {
-        return None;
-    }
-    Some(format!("vynl://play?v={vid}"))
-}
-
 type PresenceKey = (
     String,
     String,
@@ -305,17 +278,7 @@ fn build_activity(p: &RpcPresence) -> Activity<'static> {
     }
     activity = activity.assets(assets);
 
-    let mut buttons = Vec::new();
-    if let Some(url) = p
-        .url
-        .as_deref()
-        .and_then(listen_url)
-        .and_then(|u| play_button_url(&u))
-    {
-        buttons.push(Button::new("Play on Vynl", url));
-    }
-    buttons.push(Button::new("Vynl", "https://github.com/DevX32/Vynl"));
-    activity = activity.buttons(buttons);
+    activity = activity.buttons(vec![Button::new("Vynl", "https://github.com/DevX32/Vynl")]);
 
     activity
 }
