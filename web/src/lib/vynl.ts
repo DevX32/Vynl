@@ -128,6 +128,8 @@ export const vynl = {
   setSettings: (patch: Partial<Settings>): Promise<Settings> =>
     cmd("set_settings", { patch }),
 
+  pickOutputFolder: (): Promise<string | null> => cmd("pick_output_folder"),
+
   getMobileSyncStatus: (): Promise<MobileSyncStatus> =>
     cmd("get_mobile_sync_status"),
 

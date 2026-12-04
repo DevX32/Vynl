@@ -26,13 +26,23 @@ fn is_valid_hex_color(s: &str) -> bool {
 const FIXED_FORMAT: crate::commands::types::AudioFormat = crate::commands::types::AudioFormat::Mp3;
 const FIXED_BITRATE: i64 = 320;
 
+fn clean_path_string(p: &Path) -> String {
+    let s = p.to_string_lossy().to_string();
+    if let Some(stripped) = s.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{}", stripped);
+    }
+    if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        return stripped.to_string();
+    }
+    s
+}
 fn defaults() -> Settings {
     let music = dirs::audio_dir()
         .or_else(|| dirs::home_dir().map(|home| home.join("Music")))
         .unwrap_or_else(|| Path::new(".").to_path_buf());
     let dir = music.join("Vynl");
     Settings {
-        output_dir: dir.to_string_lossy().to_string(),
+        output_dir: clean_path_string(&dir),
         format: FIXED_FORMAT,
         bitrate: Some(FIXED_BITRATE),
         filename_pattern: "{track} - {title}".into(),
@@ -76,7 +86,7 @@ pub fn set_settings(user_data_dir: &Path, patch: Settings) -> Result<Settings, S
         if canonical.parent().is_none() {
             return Err("output directory must not be a filesystem root".into());
         }
-        canonical.to_string_lossy().to_string()
+        clean_path_string(&canonical)
     };
 
     let next = Settings {
@@ -132,14 +142,14 @@ fn get_settings_unlocked(user_data_dir: &Path) -> Settings {
             if canonical.parent().is_none() {
                 loaded.output_dir = default_output.clone();
             } else {
-                loaded.output_dir = canonical.to_string_lossy().to_string();
+                loaded.output_dir = clean_path_string(&canonical);
             }
         }
     }
     if loaded.output_dir == default_output {
         let _ = fs::create_dir_all(&loaded.output_dir);
         if let Ok(canonical) = fs::canonicalize(&loaded.output_dir) {
-            loaded.output_dir = canonical.to_string_lossy().to_string();
+            loaded.output_dir = clean_path_string(&canonical);
         }
     }
     if loaded.filename_pattern.is_empty() {

@@ -94,6 +94,15 @@
     }
   }
 
+  async function pickMusicFolder(): Promise<void> {
+    try {
+      const picked = await vynl.pickOutputFolder();
+      if (picked) await patchSettings({ outputDir: picked });
+    } catch (e) {
+      console.warn("pick folder failed:", e);
+    }
+  }
+
   async function removeDownloads(): Promise<void> {
     _confirmingRemove = false;
     if (_removingDownloads) return;
@@ -506,6 +515,13 @@
       <span class="label mono">{t("settings.groupStorage")}</span>
     </div>
     <div class="rows">
+      <SettingRow label={t("settings.musicFolder")} hint={settings.outputDir || t("settings.musicFolderHint")}>
+        {#snippet control()}
+          <Button size="sm" onclick={() => void pickMusicFolder()}>
+            {t("settings.changeFolder")}
+          </Button>
+        {/snippet}
+      </SettingRow>
       <SettingRow label={t("settings.downloadedSongs")} hint={downloadsHint}>
         {#snippet control()}
           <Button

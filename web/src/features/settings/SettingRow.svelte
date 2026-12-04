@@ -55,6 +55,7 @@
     color: var(--faint);
     line-height: 1.5;
     margin-top: 4px;
+    overflow-wrap: anywhere;
   }
 
   .control {

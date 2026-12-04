@@ -242,6 +242,9 @@ export const en = {
     groupAppearance: "Appearance",
     groupSystem: "System",
     groupStorage: "Storage",
+    musicFolder: "Location",
+    musicFolderHint: "Where downloaded songs are saved.",
+    changeFolder: "Change",
     downloadedSongs: "Downloaded Songs",
     downloadedSongsHint_one: "{count} song taking {size}",
     downloadedSongsHint_other: "{count} songs taking {size}",
@@ -538,6 +541,9 @@ export const en = {
     blankNickname: "Leave blank for a random nickname",
     saving: "Saving",
     startListening: "Start listening",
+    lookTitleLine1: "Make it",
+    lookTitleLine2: "yours.",
+    lookHint: "Pick a theme, accent, and where your music lives.",
   },
   eq: {
     presets: {

@@ -248,6 +248,9 @@ export const de = {
     groupAppearance: "Darstellung",
     groupSystem: "System",
     groupStorage: "Speicher",
+    musicFolder: "Speicherort",
+    musicFolderHint: "Hier werden heruntergeladene Songs gespeichert.",
+    changeFolder: "Ändern",
     downloadedSongs: "Heruntergeladene Songs",
     downloadedSongsHint_one: "{count} Song belegt {size}",
     downloadedSongsHint_other: "{count} Songs belegen {size}",
@@ -558,6 +561,9 @@ export const de = {
     blankNickname: "Leer lassen für einen zufälligen Spitznamen",
     saving: "Speichern",
     startListening: "Loslegen",
+    lookTitleLine1: "Mach es",
+    lookTitleLine2: "zu deinem.",
+    lookHint: "Wähle Thema, Akzentfarbe und deinen Musikordner.",
   },
   eq: {
     presets: {

@@ -246,6 +246,9 @@ export const es = {
     groupAppearance: "Apariencia",
     groupSystem: "Sistema",
     groupStorage: "Almacenamiento",
+    musicFolder: "Ubicación",
+    musicFolderHint: "Donde se guardan las canciones descargadas.",
+    changeFolder: "Cambiar",
     downloadedSongs: "Canciones descargadas",
     downloadedSongsHint_one: "{count} canción que ocupa {size}",
     downloadedSongsHint_other: "{count} canciones que ocupan {size}",
@@ -551,6 +554,9 @@ export const es = {
     blankNickname: "Déjalo vacío para un apodo aleatorio",
     saving: "Guardando",
     startListening: "Empezar a escuchar",
+    lookTitleLine1: "Hazlo",
+    lookTitleLine2: "tuyo.",
+    lookHint: "Elige un tema, acento y dónde vive tu música.",
   },
   eq: {
     presets: {

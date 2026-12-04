@@ -256,3 +256,34 @@ pub async fn clear_now_playing(app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
     crate::services::queue::clear_now_playing(&user_data)
 }
+
+#[tauri::command]
+pub async fn pick_output_folder(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let dialog_app = app.clone();
+    let picked = tokio::task::spawn_blocking(move || {
+        dialog_app
+            .dialog()
+            .file()
+            .set_title("Choose music folder")
+            .blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| format!("Folder picker failed: {e}"))?;
+    let Some(picked) = picked else {
+        return Ok(None);
+    };
+    let path = match picked {
+        tauri_plugin_dialog::FilePath::Path(p) => p,
+        tauri_plugin_dialog::FilePath::Url(u) => u
+            .to_file_path()
+            .map_err(|_| "Could not resolve the chosen folder.".to_string())?,
+    };
+    let mut s = path.to_string_lossy().to_string();
+    if let Some(stripped) = s.strip_prefix(r"\\?\UNC\") {
+        s = format!(r"\\{}", stripped);
+    } else if let Some(stripped) = s.strip_prefix(r"\\?\") {
+        s = stripped.to_string();
+    }
+    Ok(Some(s))
+}
