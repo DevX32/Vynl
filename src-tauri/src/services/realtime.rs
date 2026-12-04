@@ -123,34 +123,36 @@ async fn connect_and_listen(
         .map_err(|e| format!("connect: {e}"))?;
     let (mut write, mut read) = ws.split();
 
-    let join = |topic: &str, table: &str, refn: u32| {
+    let join = |topic: &str, table: &str, filter: Option<String>, refn: u32| {
+        let mut change = json!({
+            "event": "*",
+            "schema": "public",
+            "table": table,
+        });
+        if let Some(f) = filter {
+            change["filter"] = json!(f);
+        }
         json!({
             "topic": topic,
             "event": "phx_join",
             "payload": {
-                "config": {
-                    "postgres_changes": [{
-                        "event": "*",
-                        "schema": "public",
-                        "table": table,
-                        "filter": format!("user_id=eq.{user_id}")
-                    }]
-                },
+                "config": { "postgres_changes": [change] },
                 "access_token": access_token
             },
             "ref": refn.to_string()
         })
     };
 
-    let tables = [
-        "sync_settings",
-        "sync_playlists",
-        "sync_playlist_items",
-        "sync_taste",
+    let tables: [(&str, Option<String>); 5] = [
+        ("sync_settings", Some(format!("user_id=eq.{user_id}"))),
+        ("sync_playlists", Some(format!("user_id=eq.{user_id}"))),
+        ("sync_playlist_items", Some(format!("user_id=eq.{user_id}"))),
+        ("sync_taste", Some(format!("user_id=eq.{user_id}"))),
+        ("listen_along_sessions", None),
     ];
-    for (i, t) in tables.iter().enumerate() {
+    for (i, (t, filter)) in tables.iter().enumerate() {
         let topic = format!("realtime:public:{t}");
-        let msg = join(&topic, t, (i as u32) + 1);
+        let msg = join(&topic, t, filter.clone(), (i as u32) + 1);
         write
             .send(Message::Text(msg.to_string()))
             .await
@@ -173,6 +175,11 @@ async fn connect_and_listen(
                 let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) else { continue; };
                 let event = v.get("event").and_then(|e| e.as_str()).unwrap_or("");
                 if event == "postgres_changes" || event == "INSERT" || event == "UPDATE" || event == "DELETE" {
+                    let topic = v.get("topic").and_then(|t| t.as_str()).unwrap_or("");
+                    if topic.contains("listen_along_sessions") {
+                        let _ = app.emit("listen-along:changed", ());
+                        continue;
+                    }
                     if last_pull.elapsed() < Duration::from_secs(2) { continue; }
                     last_pull = std::time::Instant::now();
                     let app = app.clone();

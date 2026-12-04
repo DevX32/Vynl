@@ -215,6 +215,11 @@ export const vynl = {
 
   syncSignOut: (): Promise<void> => cmd("sync_sign_out"),
 
+  listenAlongStart: (payload: Record<string, unknown>): Promise<string> => cmd("listen_along_start", { payload }),
+  listenAlongUpdate: (code: string, payload: Record<string, unknown>): Promise<void> => cmd("listen_along_update", { code, payload }),
+  listenAlongStop: (code: string): Promise<void> => cmd("listen_along_stop", { code }),
+  listenAlongGet: (code: string): Promise<Record<string, unknown> | null> => cmd("listen_along_get", { code }),
+
   syncPull: (): Promise<unknown> => cmd("sync_pull", {}),
 
   syncPush: (): Promise<void> => cmd("sync_push", {}),

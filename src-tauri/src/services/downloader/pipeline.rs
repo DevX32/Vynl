@@ -562,6 +562,13 @@ pub(super) async fn process_track(
     .await
     {
         Ok(()) => {
+            if let Some(url) = used_url.as_deref() {
+                crate::services::rpc::remember_source_link(
+                    user_data_dir,
+                    &final_path.to_string_lossy(),
+                    url,
+                );
+            }
             emit_track(app, track, TrackStatus::Done, 100.0, None);
             TrackOutcome::Done
         }

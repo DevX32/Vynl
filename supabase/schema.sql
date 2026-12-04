@@ -218,3 +218,37 @@ begin
   return jsonb_build_object('ok', true);
 end;
 $$;
+
+
+-- Listen Along (ephemeral session state; host updates, guests poll)
+create table if not exists public.listen_along_sessions (
+  code text primary key,
+  host_user_id uuid references auth.users(id) on delete cascade not null,
+  track_id text not null default '',
+  track_path text not null default '',
+  title text not null default '',
+  artist text not null default '',
+  cover text,
+  position double precision not null default 0,
+  playing boolean not null default false,
+  updated_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
+  expires_at bigint not null default ((extract(epoch from now()) + 3600) * 1000)::bigint
+);
+
+alter table public.listen_along_sessions enable row level security;
+do $$ begin
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='listen_along_sessions' and policyname='listen_along_select') then
+    create policy listen_along_select on public.listen_along_sessions for select using (auth.role() = 'authenticated');
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='listen_along_sessions' and policyname='listen_along_insert') then
+    create policy listen_along_insert on public.listen_along_sessions for insert with check (auth.uid() = host_user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='listen_along_sessions' and policyname='listen_along_update') then
+    create policy listen_along_update on public.listen_along_sessions for update using (auth.uid() = host_user_id) with check (auth.uid() = host_user_id);
+  end if;
+  if not exists (select 1 from pg_policies where schemaname='public' and tablename='listen_along_sessions' and policyname='listen_along_delete') then
+    create policy listen_along_delete on public.listen_along_sessions for delete using (auth.uid() = host_user_id);
+  end if;
+end $$;
+
+create index if not exists idx_listen_along_expires_at on public.listen_along_sessions(expires_at);

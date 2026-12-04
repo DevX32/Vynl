@@ -33,11 +33,11 @@ fn sync_enabled() -> bool {
     !base_url().is_empty() && !anon_key().is_empty()
 }
 
-fn base_url() -> &'static str {
+pub(crate) fn base_url() -> &'static str {
     SUPABASE_URL.trim().trim_end_matches('/')
 }
 
-fn anon_key() -> &'static str {
+pub(crate) fn anon_key() -> &'static str {
     SUPABASE_ANON_KEY.trim()
 }
 
@@ -77,7 +77,7 @@ fn now_ms() -> i64 {
     util::now_ms()
 }
 
-fn session_path(data_dir: &Path) -> PathBuf {
+pub(crate) fn session_path(data_dir: &Path) -> PathBuf {
     data_dir.join(SESSION_DIR).join(SESSION_FILE)
 }
 
@@ -515,7 +515,7 @@ pub async fn sign_out(data_dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-async fn rest_headers(
+pub(crate) async fn rest_headers(
     data_dir: &Path,
     request: reqwest::RequestBuilder,
 ) -> Result<reqwest::RequestBuilder, String> {
@@ -1992,4 +1992,131 @@ pub async fn pull_sync_state(data_dir: &Path, output_dir: &Path) -> Result<SyncS
         }
         Err(e) => Err(e),
     }
+}
+
+fn listen_along_code() -> String {
+    let n = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    const ALPH: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let mut v = n;
+    let mut out = Vec::with_capacity(6);
+    for _ in 0..6 {
+        out.push(ALPH[(v % (ALPH.len() as u128)) as usize] as char);
+        v /= ALPH.len() as u128;
+    }
+    out.into_iter().collect()
+}
+
+pub async fn listen_along_host_start(
+    data_dir: &Path,
+    mut payload: serde_json::Value,
+) -> Result<String, String> {
+    let session = valid_session(data_dir).await?;
+    let code = listen_along_code();
+    let now = now_ms();
+    let obj = payload.as_object_mut().ok_or("invalid payload")?;
+    obj.insert("code".into(), serde_json::Value::String(code.clone()));
+    obj.insert(
+        "host_user_id".into(),
+        serde_json::Value::String(session.user_id.clone()),
+    );
+    obj.insert("updated_at".into(), serde_json::json!(now));
+    obj.insert("expires_at".into(), serde_json::json!(now + 3_600_000));
+    let request = http()?
+        .post(format!("{}/rest/v1/listen_along_sessions", base_url()))
+        .header("Prefer", "return=minimal")
+        .header("Content-Type", "application/json")
+        .json(&payload);
+    let response = rest_headers(data_dir, request)
+        .await?
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Vynl Sync: {e}"))?;
+    let status = response.status();
+    let body = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("listen along start failed ({status}): {body}"));
+    }
+    Ok(code)
+}
+
+pub async fn listen_along_host_update(
+    data_dir: &Path,
+    code: &str,
+    mut payload: serde_json::Value,
+) -> Result<(), String> {
+    let _session = valid_session(data_dir).await?;
+    let now = now_ms();
+    let obj = payload.as_object_mut().ok_or("invalid payload")?;
+    obj.insert("updated_at".into(), serde_json::json!(now));
+    obj.insert("expires_at".into(), serde_json::json!(now + 3_600_000));
+    let request = http()?
+        .patch(format!(
+            "{}/rest/v1/listen_along_sessions?code=eq.{}",
+            base_url(),
+            code
+        ))
+        .header("Prefer", "return=minimal")
+        .header("Content-Type", "application/json")
+        .json(&payload);
+    let response = rest_headers(data_dir, request)
+        .await?
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Vynl Sync: {e}"))?;
+    let status = response.status();
+    let body = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("listen along update failed ({status}): {body}"));
+    }
+    Ok(())
+}
+
+pub async fn listen_along_host_stop(data_dir: &Path, code: &str) -> Result<(), String> {
+    let _session = valid_session(data_dir).await?;
+    let request = http()?.delete(format!(
+        "{}/rest/v1/listen_along_sessions?code=eq.{}",
+        base_url(),
+        code
+    ));
+    let response = rest_headers(data_dir, request)
+        .await?
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Vynl Sync: {e}"))?;
+    let status = response.status();
+    let body = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("listen along stop failed ({status}): {body}"));
+    }
+    Ok(())
+}
+
+pub async fn listen_along_get(
+    data_dir: &Path,
+    code: &str,
+) -> Result<Option<serde_json::Value>, String> {
+    let _session = valid_session(data_dir).await?;
+    let request = http()?
+        .get(format!(
+            "{}/rest/v1/listen_along_sessions?code=eq.{}&select=*",
+            base_url(),
+            code
+        ))
+        .header("Accept", "application/json");
+    let response = rest_headers(data_dir, request)
+        .await?
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Vynl Sync: {e}"))?;
+    let status = response.status();
+    let body = response.text().await.unwrap_or_default();
+    if !status.is_success() {
+        return Err(format!("listen along get failed ({status}): {body}"));
+    }
+    let rows: Vec<serde_json::Value> = serde_json::from_str(&body)
+        .map_err(|e| format!("Could not read listen along session: {e}"))?;
+    Ok(rows.into_iter().next())
 }
