@@ -354,7 +354,7 @@ export function getPlaylistStreamTracks(): LibraryTrack[] {
   return [...seen.values()];
 }
 
-const TRACKS_OF_VER = 2;
+const TRACKS_OF_VER = 3;
 const _tracksCache = new Map<
   Playlist,
   {
@@ -449,7 +449,7 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
       result.push(stream);
       continue;
     }
-    const track = _pathMap.get(path);
+    const track = _pathMap.get(normPath(path));
     if (track) result.push(track);
   }
 
