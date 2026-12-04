@@ -546,6 +546,7 @@ export const en = {
     lookHint: "Pick a theme, accent, and where your music lives.",
   },
   eq: {
+    presetsHeading: "Presets",
     presets: {
       flat: "Flat",
       bass: "Bass Boost",

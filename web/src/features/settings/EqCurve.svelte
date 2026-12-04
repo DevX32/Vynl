@@ -15,7 +15,7 @@
   const { bands, disabled = false }: Props = $props();
 
   const W = 320;
-  const H = 96;
+  const H = 140;
   const PAD_X = 2;
   const PAD_Y = 7;
 
@@ -144,7 +144,7 @@
 <style>
   .wrap {
     position: relative;
-    height: 96px;
+    height: 140px;
     transition: opacity 0.2s;
   }
 
@@ -154,7 +154,7 @@
 
   .curve {
     width: 100%;
-    height: 96px;
+    height: 140px;
     display: block;
   }
 

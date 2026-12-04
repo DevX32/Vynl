@@ -17,32 +17,8 @@
 
   const settings = $derived(getCurrentSettings());
 
-  const TRACK_H = 128;
-  const THUMB = 9;
+  const THUMB = 10;
   const RANGE = (): number => eqMaxDb() - eqMinDb();
-
-  const GROUP_RANGES: { key: string; from: number; to: number }[] = [
-    { key: "eq.groups.sub", from: 31, to: 62 },
-    { key: "eq.groups.low", from: 125, to: 250 },
-    { key: "eq.groups.mid", from: 500, to: 2000 },
-    { key: "eq.groups.high", from: 4000, to: 8000 },
-    { key: "eq.groups.air", from: 16000, to: 16000 },
-  ];
-
-  const GROUP_LABEL: (string | undefined)[] = $derived.by(() => {
-    const labels: (string | undefined)[] = [];
-    let seen = "";
-    for (const freq of eqBands()) {
-      const g = GROUP_RANGES.find((r) => freq >= r.from && freq <= r.to);
-      if (!g || g.key === seen) {
-        labels.push(undefined);
-        continue;
-      }
-      seen = g.key;
-      labels.push(g.key);
-    }
-    return labels;
-  });
 
   let bands = $state<number[]>(eqFlat());
   let touched = $state(false);
@@ -94,16 +70,10 @@
 
   const designReady = $derived(eqBands().length > 0);
   const isModified = $derived(bands.some((g) => g !== 0));
-  const isFlatCurve = $derived(bands.every((g) => Math.abs(g) < 0.05));
   const clipRisk = $derived(eqResidualBoostDb(bands) > 6);
 
   function ratio(i: number): number {
     return (bands[i] - eqMinDb()) / RANGE();
-  }
-
-  function fill(i: number): number {
-    const r = ratio(i);
-    return ((THUMB / 2 + r * (TRACK_H - THUMB)) / TRACK_H) * 100;
   }
 
   function freqLabel(freq: number): string {
@@ -111,7 +81,7 @@
   }
 
   function dbLabel(db: number): string {
-    return db > 0 ? `+${db}` : String(db);
+    return db > 0 ? `+${db} dB` : `${db} dB`;
   }
 
   function setBand(i: number, db: number): void {
@@ -124,7 +94,7 @@
 
   function bandFromPointer(e: PointerEvent, i: number): void {
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const r = 1 - clamp01((e.clientY - rect.top) / rect.height);
+    const r = clamp01((e.clientX - rect.left) / rect.width);
     setBand(i, eqMinDb() + r * RANGE());
   }
 
@@ -201,64 +171,58 @@
     <div class="unavailable mono">{t("eq.unavailable")}</div>
   {:else}
     <div class="eq" class:off={!settings.eqEnabled}>
-      <div class="chips">
-        {#each EQ_PRESETS as preset (preset.id)}
-          <Button
-            size="sm"
-            selected={activePreset === preset.id}
-            disabled={!settings.eqEnabled}
-            onclick={() => applyPreset(preset)}
-          >
-            {t(preset.labelKey)}
-          </Button>
-        {/each}
-      </div>
+      <div class="layout">
+        <div class="curve-panel">
+          <div class="panel-top">
+            <span class="panel-label mono">{t("settings.eqResponseCurve")}</span>
+            {#if clipRisk}
+              <span class="warn mono">{t("eq.clipRisk")}</span>
+            {/if}
+          </div>
+          <EqCurve {bands} disabled={!settings.eqEnabled} />
+        </div>
 
-      <div class="curve-wrap">
-        <EqCurve {bands} disabled={!settings.eqEnabled} />
-        {#if isFlatCurve}
-          <div class="curve-note mono">{t("eq.curveFlat")}</div>
-        {/if}
-        {#if clipRisk}
-          <div class="curve-warn mono">{t("eq.clipRisk")}</div>
-        {/if}
+        <div class="preset-panel">
+          <div class="panel-label mono">{t("eq.presetsHeading")}</div>
+          <div class="chips">
+            {#each EQ_PRESETS as preset (preset.id)}
+              <Button
+                size="sm"
+                selected={activePreset === preset.id}
+                disabled={!settings.eqEnabled}
+                onclick={() => applyPreset(preset)}
+              >
+                {t(preset.labelKey)}
+              </Button>
+            {/each}
+          </div>
+        </div>
       </div>
 
       <div class="bands">
         {#each eqBands() as freq, i (freq)}
-          <div class="band">
-            <div
-              class="db mono"
-              class:boost={bands[i] > 0}
-              class:cut={bands[i] < 0}
-            >
-              {dbLabel(bands[i])}
-            </div>
+          <div class="band-row">
+            <div class="freq mono">{freqLabel(freq)}</div>
             <div
               class="track"
-              style:--fill={`${fill(i)}%`}
+              style:--fill={`${ratio(i) * 100}%`}
               role="slider"
               tabindex={settings.eqEnabled ? 0 : -1}
               aria-label={`${freqLabel(freq)} ${t("settings.equalizerBand")}`}
               aria-valuemin={eqMinDb()}
               aria-valuemax={eqMaxDb()}
               aria-valuenow={bands[i]}
-              aria-valuetext={`${dbLabel(bands[i])} dB`}
+              aria-valuetext={dbLabel(bands[i])}
               aria-disabled={!settings.eqEnabled}
               onpointerdown={(e) => bandDown(e, i)}
               onpointermove={(e) => bandMove(e, i)}
               ondblclick={() => setBand(i, 0)}
               onkeydown={(e) => bandKey(e, i)}
             >
-              <span
-                class="thumb"
-                style:bottom={`calc((100% - ${THUMB}px) * ${ratio(i)})`}
-              ></span>
+              <span class="zero"></span>
+              <span class="thumb" style:left={`calc((100% - ${THUMB}px) * ${ratio(i)})`}></span>
             </div>
-            <div class="freq mono">{freqLabel(freq)}</div>
-            <div class="group mono">
-              {#if GROUP_LABEL[i]}{t(GROUP_LABEL[i]!)}{:else}&nbsp;{/if}
-            </div>
+            <div class="db mono" class:boost={bands[i] > 0} class:cut={bands[i] < 0}>{dbLabel(bands[i])}</div>
           </div>
         {/each}
       </div>
@@ -267,14 +231,6 @@
 </div>
 
 <style>
-  .unavailable {
-    font-size: 11px;
-    color: var(--faint);
-    padding: 24px 0;
-    text-align: center;
-    line-height: 1.5;
-  }
-
   .section {
     display: flex;
     flex-direction: column;
@@ -283,7 +239,7 @@
 
   .head {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
   }
@@ -295,6 +251,12 @@
     min-width: 0;
   }
 
+  .hint {
+    font-size: 11px;
+    color: var(--faint);
+    line-height: 1.5;
+  }
+
   .head-actions {
     display: flex;
     align-items: center;
@@ -302,197 +264,157 @@
     flex-shrink: 0;
   }
 
-  .hint {
-    font-size: 11px;
-    color: var(--faint);
-    line-height: 1.5;
-  }
-
   .reset {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    width: 28px;
+    height: 28px;
     border-radius: var(--radius-sm);
     border: 1px solid transparent;
     color: var(--faint);
     opacity: 0;
-    transition:
-      opacity 0.15s,
-      color 0.15s,
-      background 0.15s;
+    transition: opacity 0.15s, color 0.15s, background 0.15s;
   }
+  .reset.ready { opacity: 1; }
+  .reset:hover:not(:disabled) { color: var(--text); background: var(--bg-raise); }
+  .reset:disabled { cursor: default; }
 
-  .reset.ready {
-    opacity: 1;
-  }
-
-  .reset:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-raise);
-  }
-
-  .reset:disabled {
-    cursor: default;
+  .unavailable {
+    font-size: 11px;
+    color: var(--faint);
+    padding: 24px 0;
+    text-align: center;
   }
 
   .eq {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
     transition: opacity 0.2s;
   }
+  .eq.off { opacity: 0.45; pointer-events: none; }
 
-  .eq.off {
-    opacity: 0.45;
-    pointer-events: none;
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .curve-panel,
+  .preset-panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    padding: 12px;
+    min-width: 0;
+  }
+
+  .curve-panel { padding-bottom: 8px; }
+
+  .panel-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .panel-label {
+    font-size: 10px;
+    color: var(--faint);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .warn {
+    font-size: 10px;
+    color: var(--amber);
   }
 
   .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .curve-wrap {
-    position: relative;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--bg);
-    padding: 2px 0;
-  }
-
-  .curve-note,
-  .curve-warn {
-    position: absolute;
-    left: 0;
-    right: 0;
-    text-align: center;
-    pointer-events: none;
-    font-size: 9.5px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-  }
-
-  .curve-note {
-    top: 50%;
-    transform: translateY(-50%);
-    color: var(--faint);
-    opacity: 0.7;
-  }
-
-  .curve-warn {
-    bottom: 3px;
-    color: var(--amber);
-    opacity: 0.85;
+    margin-top: 10px;
   }
 
   .bands {
     display: flex;
-    gap: 4px;
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-bottom: 2px;
-  }
-
-  .bands::-webkit-scrollbar {
-    display: none;
-  }
-
-  .band {
-    flex: 1;
-    min-width: 34px;
-    display: flex;
     flex-direction: column;
-    align-items: center;
     gap: 8px;
   }
 
-  .db {
-    font-size: 10.5px;
-    color: var(--faint);
-    height: 13px;
-    transition: color 0.15s;
+  .band-row {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 56px;
+    align-items: center;
+    gap: 12px;
   }
 
-  .db.boost {
-    color: var(--accent);
-  }
-
-  .db.cut {
+  .freq {
+    font-size: 11px;
     color: var(--dim);
   }
 
+  .db {
+    font-size: 11px;
+    color: var(--faint);
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+  .db.boost { color: var(--accent); }
+  .db.cut { color: var(--dim); }
+
   .track {
     position: relative;
-    width: 24px;
-    height: 128px;
+    height: 28px;
     border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--bg-raise) 80%, transparent);
+    border: 1px solid var(--line);
     cursor: pointer;
     touch-action: none;
     user-select: none;
     outline: none;
-    transition: box-shadow 0.15s;
+    overflow: hidden;
   }
 
   .track::before {
     content: "";
     position: absolute;
-    left: 50%;
+    left: 0;
     top: 0;
     bottom: 0;
-    width: 3px;
-    margin-left: -1.5px;
-    border-radius: var(--radius-sm);
-    background: var(--line-strong);
-  }
-
-  .track::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    bottom: 0;
-    width: 3px;
-    height: var(--fill, 50%);
-    margin-left: -1.5px;
-    border-radius: var(--radius-sm);
-    background: var(--accent);
-    pointer-events: none;
+    width: var(--fill, 50%);
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
   }
 
   .track:focus-visible {
-    box-shadow:
-      0 0 0 2px var(--accent-soft),
-      0 0 0 1px var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft), 0 0 0 1px var(--accent);
+  }
+
+  .zero {
+    position: absolute;
+    left: 50%;
+    top: 4px;
+    bottom: 4px;
+    width: 1px;
+    background: var(--line-strong);
+    opacity: 0.8;
   }
 
   .thumb {
     position: absolute;
-    left: 50%;
-    width: 9px;
-    height: 9px;
-    border-radius: var(--radius-xs);
-    background: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
-    transform: translateX(-50%) rotate(45deg);
+    top: 0;
+    width: 10px;
+    height: 100%;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 88%, white);
+    box-shadow: none;
     pointer-events: none;
-    z-index: 1;
-    transition: box-shadow 0.18s ease-out;
   }
 
-  .freq {
-    font-size: 10px;
-    color: var(--faint);
-    letter-spacing: 0.02em;
-  }
-
-  .group {
-    font-size: 8.5px;
-    color: var(--faint);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    opacity: 0.7;
-    margin-top: -4px;
+  @media (max-width: 800px) {
+    .layout { grid-template-columns: 1fr; }
   }
 </style>

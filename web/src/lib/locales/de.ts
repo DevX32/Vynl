@@ -566,6 +566,7 @@ export const de = {
     lookHint: "Wähle Thema, Akzentfarbe und deinen Musikordner.",
   },
   eq: {
+    presetsHeading: "Presets",
     presets: {
       flat: "Neutral",
       bass: "Bassverstärkung",

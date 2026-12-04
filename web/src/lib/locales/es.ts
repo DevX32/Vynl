@@ -559,6 +559,7 @@ export const es = {
     lookHint: "Elige un tema, acento y dónde vive tu música.",
   },
   eq: {
+    presetsHeading: "Preajustes",
     presets: {
       flat: "Plano",
       bass: "Graves reforzados",
