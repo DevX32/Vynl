@@ -408,10 +408,12 @@ export interface MiniSyncState {
     duration: number;
   } | null;
   playing: boolean;
+  shuffle: boolean;
+  loop: "off" | "all" | "one";
 }
 
 export type MiniCommand =
-  | { type: "toggle" | "next" | "prev" | "toggleMute" | "expand" }
+  | { type: "toggle" | "next" | "prev" | "toggleMute" | "expand" | "toggleShuffle" | "toggleLoop" }
   | { type: "seek"; value: number }
   | { type: "volume"; value: number };
 

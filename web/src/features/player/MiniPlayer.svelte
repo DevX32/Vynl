@@ -11,6 +11,9 @@
     Volume2,
     VolumeOff,
     Music2,
+    Shuffle,
+    Repeat,
+    Repeat1,
   } from "lucide-svelte";
   import { getLibrary, refreshLibrary } from "@state/library.svelte";
   import { vynl } from "@lib/vynl";
@@ -35,6 +38,8 @@
 
   let track = $state<MiniSyncState["track"]>(null);
   let playing = $state(false);
+  let shuffle = $state(false);
+  let loopMode = $state<"off" | "all" | "one">("off");
   let time = $state(0);
   let previewTime = $state(0);
   let duration = $state(0);
@@ -251,6 +256,8 @@
       if (!nextState) return;
       track = nextState.track;
       playing = nextState.playing;
+      shuffle = nextState.shuffle ?? false;
+      loopMode = nextState.loop ?? "off";
       if (nextState.track) {
         duration = nextState.track.duration;
       } else {
@@ -463,6 +470,15 @@
 
     <div class="transport">
       <button
+        class="icon-btn small"
+        class:on={shuffle}
+        onclick={() => sendMiniCommand({ type: "toggleShuffle" })}
+        aria-label={t("common.shuffle")}
+        aria-pressed={shuffle}
+      >
+        <Shuffle size={13} stroke-width={1.5} />
+      </button>
+      <button
         class="icon-btn"
         onclick={() => sendMiniCommand({ type: "prev" })}
         aria-label={t("player.previous")}
@@ -490,6 +506,19 @@
         disabled={!track}
       >
         <SkipForward size={14} fill="currentColor" stroke-width={0} />
+      </button>
+      <button
+        class="icon-btn small"
+        class:on={loopMode !== "off"}
+        onclick={() => sendMiniCommand({ type: "toggleLoop" })}
+        aria-label={loopMode === "one" ? t("player.repeatOne") : loopMode === "all" ? t("player.repeatAll") : t("player.repeatOff")}
+        aria-pressed={loopMode !== "off"}
+      >
+        {#if loopMode === "one"}
+          <Repeat1 size={13} stroke-width={1.5} />
+        {:else}
+          <Repeat size={13} stroke-width={1.5} />
+        {/if}
       </button>
     </div>
 
@@ -966,7 +995,7 @@
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 18px;
+    gap: 12px;
     margin-top: 14px;
   }
 
@@ -994,6 +1023,18 @@
     color: var(--text);
     border-color: var(--line-strong);
     box-shadow: var(--shadow-sm);
+  }
+
+  .transport .icon-btn.small {
+    width: 26px;
+    height: 26px;
+    background: none;
+    border-color: transparent;
+  }
+
+  .transport .icon-btn.on {
+    color: var(--accent);
+    background: var(--accent-soft);
   }
 
   .transport .icon-btn:disabled {

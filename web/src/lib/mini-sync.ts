@@ -20,6 +20,8 @@ function safeEmit(event: string, payload: unknown): void {
 export function miniTrackSnapshot(
   track: MiniTrackSource | null | undefined,
   playing: boolean,
+  shuffle: boolean,
+  loop: "off" | "all" | "one",
 ): MiniSyncState {
   return {
     track: track
@@ -34,6 +36,8 @@ export function miniTrackSnapshot(
         }
       : null,
     playing,
+    shuffle,
+    loop,
   };
 }
 

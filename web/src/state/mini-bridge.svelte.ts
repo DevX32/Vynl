@@ -7,7 +7,7 @@ import {
   setVolumeAt,
   seekToTime,
 } from "@lib/playback.svelte";
-import { toggleMute } from "@state/player.svelte";
+import { getCurrentLoop, getCurrentShuffle, toggleLoop, toggleMute, toggleShuffle } from "@state/player.svelte";
 import {
   MINI_COMMAND_EVENT,
   MINI_REQUEST_STATE_EVENT,
@@ -18,7 +18,7 @@ import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
 import type { MiniCommand, MiniSyncState } from "@lib/types";
 
 function currentSnapshot(): MiniSyncState {
-  return miniTrackSnapshot(getCurrentTrack(), getIsTrackPlaying());
+  return miniTrackSnapshot(getCurrentTrack(), getIsTrackPlaying(), getCurrentShuffle(), getCurrentLoop());
 }
 
 export function initMiniBridge(): () => void {
@@ -40,6 +40,12 @@ export function initMiniBridge(): () => void {
         break;
       case "toggleMute":
         toggleMute();
+        break;
+      case "toggleShuffle":
+        toggleShuffle();
+        break;
+      case "toggleLoop":
+        toggleLoop();
         break;
       case "seek":
         if (Number.isFinite(cmd.value)) seekToTime(cmd.value);

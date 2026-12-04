@@ -7,6 +7,7 @@
     getCurrentTrack,
     getIsTrackPlaying,
   } from "@state/now-playing.svelte";
+  import { getCurrentLoop, getCurrentShuffle } from "@state/player.svelte";
   import { miniTrackSnapshot, sendMiniState } from "@lib/mini-sync";
   import MiniPlayer from "./features/player/MiniPlayer.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
@@ -50,7 +51,7 @@
 
   $effect(() => {
     if (isMini) return;
-    sendMiniState(miniTrackSnapshot(getCurrentTrack(), getIsTrackPlaying()));
+    sendMiniState(miniTrackSnapshot(getCurrentTrack(), getIsTrackPlaying(), getCurrentShuffle(), getCurrentLoop()));
   });
 
   const playlists = $derived(getCurrentPlaylists());
