@@ -354,9 +354,11 @@ export function getPlaylistStreamTracks(): LibraryTrack[] {
   return [...seen.values()];
 }
 
+const TRACKS_OF_VER = 2;
 const _tracksCache = new Map<
   Playlist,
   {
+    ver: number;
     library: LibraryTrack[] | null;
     catalogueRevision: number;
     result: LibraryTrack[];
@@ -374,6 +376,7 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
   const cached = _tracksCache.get(pl);
   if (
     cached &&
+    cached.ver === TRACKS_OF_VER &&
     cached.library === library &&
     cached.catalogueRevision === catalogueRevision
   )
@@ -451,7 +454,7 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
   }
 
   _tracksCache.delete(pl);
-  _tracksCache.set(pl, { library, catalogueRevision, result });
+  _tracksCache.set(pl, { ver: TRACKS_OF_VER, library, catalogueRevision, result });
   evictOldest(_tracksCache, 64);
   return result;
 }
