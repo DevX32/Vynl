@@ -767,7 +767,7 @@ pub fn build_sync_state(
     output_dir: &Path,
     settings: &crate::commands::types::Settings,
 ) -> SyncState {
-    let (tracks, _) = crate::services::library::scan_cached_library(output_dir, data_dir);
+    let tracks = crate::services::library::load_cache(data_dir).unwrap_or_default();
 
     let mut url_by_file: std::collections::HashMap<String, String> =
         std::collections::HashMap::new();

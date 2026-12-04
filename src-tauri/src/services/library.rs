@@ -3,7 +3,8 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 const AUDIO_EXTS: &[&str] = &["mp3", "m4a", "opus", "flac", "wav", "ogg", "aac"];
 
@@ -500,4 +501,65 @@ fn scan_library_incremental_unlocked(
     }
 
     (out, changed)
+}
+
+static WATCHER: OnceLock<Mutex<Option<notify::RecommendedWatcher>>> = OnceLock::new();
+fn watcher_slot() -> &'static Mutex<Option<notify::RecommendedWatcher>> {
+    WATCHER.get_or_init(|| Mutex::new(None))
+}
+
+pub fn start_library_watcher(app: tauri::AppHandle, output_dir: PathBuf, user_data_dir: PathBuf) {
+    let mut slot = match watcher_slot().lock() {
+        Ok(g) => g,
+        Err(e) => e.into_inner(),
+    };
+    if slot.is_some() {
+        return;
+    }
+
+    let (tx, rx) = std::sync::mpsc::channel::<notify::Result<notify::Event>>();
+    let mut watcher = match notify::recommended_watcher(move |res| {
+        let _ = tx.send(res);
+    }) {
+        Ok(w) => w,
+        Err(e) => {
+            log::warn!("[Vynl library] watcher failed: {e}");
+            return;
+        }
+    };
+    if let Err(e) =
+        notify::Watcher::watch(&mut watcher, &output_dir, notify::RecursiveMode::Recursive)
+    {
+        log::warn!("[Vynl library] watch path failed: {e}");
+        return;
+    }
+    *slot = Some(watcher);
+
+    std::thread::spawn(move || {
+        use tauri::Emitter;
+        let mut last = std::time::Instant::now() - Duration::from_secs(10);
+        while let Ok(ev) = rx.recv() {
+            let Ok(ev) = ev else {
+                continue;
+            };
+            if !ev.paths.iter().any(|p| {
+                p.extension()
+                    .and_then(|s| s.to_str())
+                    .map(|e| AUDIO_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+                    .unwrap_or(true)
+            }) {
+                continue;
+            }
+            if last.elapsed() < Duration::from_secs(2) {
+                continue;
+            }
+            std::thread::sleep(Duration::from_millis(800));
+            while rx.try_recv().is_ok() {}
+            last = std::time::Instant::now();
+            let (result, changed) = scan_cached_library(&output_dir, &user_data_dir);
+            if changed {
+                let _ = app.emit("library-updated", &result);
+            }
+        }
+    });
 }

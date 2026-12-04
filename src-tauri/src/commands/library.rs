@@ -44,6 +44,7 @@ pub async fn delete_library_track(
 pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
     let user_data = user_data_dir(&app)?;
     let output = output_dir_from_settings(&app)?;
+    crate::services::library::start_library_watcher(app.clone(), output.clone(), user_data.clone());
 
     if let Some(cached) = crate::services::library::load_cache(&user_data) {
         let app_clone = app.clone();
