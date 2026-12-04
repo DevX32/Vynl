@@ -20,6 +20,7 @@ pub mod playlists;
 pub mod process;
 pub(crate) mod progress;
 pub mod queue;
+pub mod realtime;
 pub mod rpc;
 pub mod settings;
 pub mod storage;

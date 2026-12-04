@@ -77,6 +77,14 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
       void refreshLibrary();
     }
   });
+  void import("@tauri-apps/api/event").then(({ listen }) => {
+    listen("sync:remote-changed", () => {
+      void refreshPlaylists();
+      void refreshLibrary();
+      void refreshSyncStatus();
+      void hydrateTaste();
+    }).catch(() => {});
+  });
   void initAppUpdate();
   void (async () => {
     try {

@@ -103,3 +103,118 @@ drop trigger if exists touch_sync_playlist_items on public.sync_playlist_items;
 create trigger touch_sync_playlist_items before update on public.sync_playlist_items for each row execute function public.touch_updated_at();
 drop trigger if exists touch_sync_taste on public.sync_taste;
 create trigger touch_sync_taste before update on public.sync_taste for each row execute function public.touch_updated_at();
+
+-- Atomic v2 push RPC: applies settings/playlists/items/taste in one transaction.
+create or replace function public.sync_v2_push(
+  p_settings jsonb default null,
+  p_playlists jsonb default '[]'::jsonb,
+  p_items jsonb default '[]'::jsonb,
+  p_taste jsonb default '[]'::jsonb
+)
+returns jsonb
+language plpgsql
+security invoker
+as $$
+declare
+  uid uuid := auth.uid();
+  r jsonb;
+begin
+  if uid is null then
+    raise exception 'not authenticated';
+  end if;
+
+  if p_settings is not null then
+    insert into public.sync_settings (user_id, data, updated_at, updated_by)
+    values (
+      uid,
+      coalesce(p_settings->'data', '{}'::jsonb),
+      coalesce((p_settings->>'updated_at')::bigint, (extract(epoch from now())*1000)::bigint),
+      nullif(p_settings->>'updated_by','')::uuid
+    )
+    on conflict (user_id) do update set
+      data = excluded.data,
+      updated_at = greatest(public.sync_settings.updated_at, excluded.updated_at),
+      updated_by = excluded.updated_by;
+  end if;
+
+  for r in select * from jsonb_array_elements(coalesce(p_playlists,'[]'::jsonb))
+  loop
+    insert into public.sync_playlists (user_id, playlist_id, name, cover, position, created_at, updated_at, deleted_at, updated_by)
+    values (
+      uid,
+      r->>'playlist_id',
+      coalesce(r->>'name',''),
+      r->>'cover',
+      coalesce((r->>'position')::int,0),
+      coalesce((r->>'created_at')::bigint, (extract(epoch from now())*1000)::bigint),
+      coalesce((r->>'updated_at')::bigint, (extract(epoch from now())*1000)::bigint),
+      (r->>'deleted_at')::bigint,
+      nullif(r->>'updated_by','')::uuid
+    )
+    on conflict (user_id, playlist_id) do update set
+      name = excluded.name,
+      cover = excluded.cover,
+      position = excluded.position,
+      updated_at = greatest(public.sync_playlists.updated_at, excluded.updated_at),
+      deleted_at = case
+        when excluded.deleted_at is null then public.sync_playlists.deleted_at
+        when public.sync_playlists.deleted_at is null then excluded.deleted_at
+        else greatest(public.sync_playlists.deleted_at, excluded.deleted_at)
+      end,
+      updated_by = excluded.updated_by;
+  end loop;
+
+  for r in select * from jsonb_array_elements(coalesce(p_items,'[]'::jsonb))
+  loop
+    insert into public.sync_playlist_items (user_id, playlist_id, item_id, position, payload, updated_at, deleted_at, updated_by)
+    values (
+      uid,
+      r->>'playlist_id',
+      r->>'item_id',
+      coalesce((r->>'position')::int,0),
+      coalesce(r->'payload','{}'::jsonb),
+      coalesce((r->>'updated_at')::bigint, (extract(epoch from now())*1000)::bigint),
+      (r->>'deleted_at')::bigint,
+      nullif(r->>'updated_by','')::uuid
+    )
+    on conflict (user_id, playlist_id, item_id) do update set
+      position = excluded.position,
+      payload = case when excluded.deleted_at is null then excluded.payload else public.sync_playlist_items.payload end,
+      updated_at = greatest(public.sync_playlist_items.updated_at, excluded.updated_at),
+      deleted_at = case
+        when excluded.deleted_at is null then public.sync_playlist_items.deleted_at
+        when public.sync_playlist_items.deleted_at is null then excluded.deleted_at
+        else greatest(public.sync_playlist_items.deleted_at, excluded.deleted_at)
+      end,
+      updated_by = excluded.updated_by;
+  end loop;
+
+  for r in select * from jsonb_array_elements(coalesce(p_taste,'[]'::jsonb))
+  loop
+    insert into public.sync_taste (user_id, track_key, liked, liked_at, plays, last_played_at, payload, updated_at, deleted_at, updated_by)
+    values (
+      uid,
+      r->>'track_key',
+      coalesce((r->>'liked')::boolean, false),
+      (r->>'liked_at')::bigint,
+      coalesce((r->>'plays')::int,0),
+      (r->>'last_played_at')::bigint,
+      coalesce(r->'payload','{}'::jsonb),
+      coalesce((r->>'updated_at')::bigint, (extract(epoch from now())*1000)::bigint),
+      (r->>'deleted_at')::bigint,
+      nullif(r->>'updated_by','')::uuid
+    )
+    on conflict (user_id, track_key) do update set
+      liked = public.sync_taste.liked or excluded.liked,
+      liked_at = greatest(coalesce(public.sync_taste.liked_at,0), coalesce(excluded.liked_at,0)),
+      plays = greatest(public.sync_taste.plays, excluded.plays),
+      last_played_at = greatest(coalesce(public.sync_taste.last_played_at,0), coalesce(excluded.last_played_at,0)),
+      payload = case when excluded.updated_at >= public.sync_taste.updated_at then excluded.payload else public.sync_taste.payload end,
+      updated_at = greatest(public.sync_taste.updated_at, excluded.updated_at),
+      deleted_at = excluded.deleted_at,
+      updated_by = excluded.updated_by;
+  end loop;
+
+  return jsonb_build_object('ok', true);
+end;
+$$;

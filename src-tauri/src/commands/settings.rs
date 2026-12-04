@@ -46,6 +46,7 @@ pub async fn set_settings(patch: Settings, app: AppHandle) -> Result<Settings, S
 
     crate::services::player::set_eq(next.eq_enabled, &next.eq_bands);
     crate::services::mobile_sync::refresh_output_root(&user_data).await;
+    crate::services::sync::mark_sync_dirty_parts(&user_data, true, false, false);
     Ok(next)
 }
 
@@ -94,7 +95,9 @@ pub async fn taste_save(
         let user_data = user_data_dir(&app)?;
         let output = output_dir_from_settings(&app)?;
         mirror_taste_to_liked(&output, &user_data, &entries, &app)?;
-        crate::services::taste::save(&user_data, &entries)
+        crate::services::taste::save(&user_data, &entries)?;
+        crate::services::sync::mark_sync_dirty_parts(&user_data, false, true, true);
+        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?

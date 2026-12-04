@@ -81,7 +81,7 @@ fn session_path(data_dir: &Path) -> PathBuf {
     data_dir.join(SESSION_DIR).join(SESSION_FILE)
 }
 
-fn read_session(data_dir: &Path) -> Option<Session> {
+pub(crate) fn read_session(data_dir: &Path) -> Option<Session> {
     util::read_json::<Session>(&session_path(data_dir))
 }
 
@@ -954,6 +954,42 @@ async fn v2_fetch<T: serde::de::DeserializeOwned>(
     serde_json::from_str(&body).map_err(|e| format!("Could not read sync v2 {table}: {e}"))
 }
 
+async fn v2_rpc_push(
+    data_dir: &Path,
+    settings: Option<serde_json::Value>,
+    playlists: Vec<serde_json::Value>,
+    items: Vec<serde_json::Value>,
+    taste: Vec<serde_json::Value>,
+) -> Result<(), String> {
+    let request = http()?
+        .post(format!("{}/rest/v1/rpc/sync_v2_push", base_url()))
+        .header("Content-Type", "application/json")
+        .json(&serde_json::json!({
+            "p_settings": settings,
+            "p_playlists": playlists,
+            "p_items": items,
+            "p_taste": taste,
+        }));
+    let response = rest_headers(data_dir, request)
+        .await?
+        .send()
+        .await
+        .map_err(|e| format!("Could not reach Vynl Sync: {e}"))?;
+    let status = response.status();
+    if !status.is_success() {
+        let body = response.text().await.unwrap_or_default();
+        return Err(format!("Sync v2 RPC failed (HTTP {status}): {body}"));
+    }
+    Ok(())
+}
+
+fn v2_is_missing_rpc(err: &str) -> bool {
+    let l = err.to_lowercase();
+    v2_is_missing_table(err)
+        || l.contains("42883")
+        || l.contains("function") && l.contains("does not exist")
+        || l.contains("pgrst202")
+}
 fn v2_is_missing_table(err: &str) -> bool {
     let l = err.to_lowercase();
     l.contains("42p01")
@@ -974,122 +1010,109 @@ async fn push_sync_v2(
     let any_granular = meta.dirty_settings || meta.dirty_playlists || meta.dirty_taste;
     let push_settings = never_synced || meta.dirty_settings || (meta.dirty && !any_granular);
     let push_playlists = never_synced || meta.dirty_playlists || (meta.dirty && !any_granular);
-    let push_taste = never_synced || meta.dirty_taste || (meta.dirty && !any_granular);
+    let push_taste_flag = never_synced || meta.dirty_taste || (meta.dirty && !any_granular);
     if !never_synced && !meta.dirty && !any_granular {
         return Ok(());
     }
 
-    if push_settings {
-        let settings_row = V2SettingsRow {
-            user_id: session.user_id.clone(),
-            data: v2_settings_data(settings),
-            updated_by: device_id.clone(),
-        };
-        v2_upsert(data_dir, "sync_settings", "user_id", &[settings_row]).await?;
-    }
+    let settings_payload = if push_settings {
+        Some(
+            serde_json::json!({ "data": v2_settings_data(settings), "updated_at": now, "updated_by": device_id }),
+        )
+    } else {
+        None
+    };
 
-    let deleted = read_deleted_playlists(data_dir);
-    let local_playlists = playlists::list_playlists(output_dir);
     let mut playlist_rows: Vec<V2PlaylistRow> = Vec::new();
     let mut item_rows: Vec<V2PlaylistItemRow> = Vec::new();
     let mut active_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
-
-    for (pos, meta) in local_playlists.iter().enumerate() {
-        let Some(full) = playlists::get_playlist(output_dir, &meta.id) else {
-            continue;
-        };
-        active_ids.insert(meta.id.clone());
-        playlist_rows.push(V2PlaylistRow {
-            user_id: session.user_id.clone(),
-            playlist_id: meta.id.clone(),
-            name: meta.name.clone(),
-            cover: full.cover.clone(),
-            position: pos as i32,
-            created_at: meta.created_at,
-            updated_at: meta.updated_at,
-            deleted_at: None,
-            updated_by: device_id.clone(),
-        });
-        let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-        let mut item_pos = 0i32;
-        for stream in &full.streams {
-            let id = stream.id.trim();
-            if id.is_empty() {
-                continue;
-            }
-            let key = format!("ytm:{id}");
-            if !seen.insert(key.clone()) {
-                continue;
-            }
-            let payload = serde_json::json!({
-                "id": id,
-                "title": stream.title,
-                "artist": stream.artist,
-                "album": stream.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
-                "duration": stream.duration,
-                "cover": stream.cover,
-                "sourceUrl": format!("https://music.youtube.com/watch?v={id}")
-            });
-            item_rows.push(V2PlaylistItemRow {
-                user_id: session.user_id.clone(),
-                playlist_id: meta.id.clone(),
-                item_id: key,
-                position: item_pos,
-                payload,
-                updated_at: meta.updated_at,
-                deleted_at: None,
-                updated_by: device_id.clone(),
-            });
-            item_pos += 1;
-        }
-        // also include ytm paths not represented as streams
-        for p in &full.paths {
-            if !is_portable_path(p) {
-                continue;
-            }
-            if !seen.insert(p.clone()) {
-                continue;
-            }
-            let id = p.trim_start_matches("ytm:").to_string();
-            let payload = serde_json::json!({"id": id, "title": id, "artist": "", "album": "", "duration": null, "cover": null, "sourceUrl": format!("https://music.youtube.com/watch?v={id}")});
-            item_rows.push(V2PlaylistItemRow {
-                user_id: session.user_id.clone(),
-                playlist_id: meta.id.clone(),
-                item_id: p.clone(),
-                position: item_pos,
-                payload,
-                updated_at: meta.updated_at,
-                deleted_at: None,
-                updated_by: device_id.clone(),
-            });
-            item_pos += 1;
-        }
-    }
-    for (id, deleted_at) in deleted {
-        if active_ids.contains(&id) {
-            continue;
-        }
-        playlist_rows.push(V2PlaylistRow {
-            user_id: session.user_id.clone(),
-            playlist_id: id,
-            name: String::new(),
-            cover: None,
-            position: 0,
-            created_at: deleted_at,
-            updated_at: deleted_at,
-            deleted_at: Some(deleted_at),
-            updated_by: device_id.clone(),
-        });
-    }
     if push_playlists {
-        v2_upsert(
-            data_dir,
-            "sync_playlists",
-            "user_id,playlist_id",
-            &playlist_rows,
-        )
-        .await?;
-        // Tombstone remote items removed locally from active playlists.
+        let deleted = read_deleted_playlists(data_dir);
+        let local_playlists = playlists::list_playlists(output_dir);
+        for (pos, meta) in local_playlists.iter().enumerate() {
+            let Some(full) = playlists::get_playlist(output_dir, &meta.id) else {
+                continue;
+            };
+            active_ids.insert(meta.id.clone());
+            playlist_rows.push(V2PlaylistRow {
+                user_id: session.user_id.clone(),
+                playlist_id: meta.id.clone(),
+                name: meta.name.clone(),
+                cover: full.cover.clone(),
+                position: pos as i32,
+                created_at: meta.created_at,
+                updated_at: meta.updated_at,
+                deleted_at: None,
+                updated_by: device_id.clone(),
+            });
+            let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+            let mut item_pos = 0i32;
+            for stream in &full.streams {
+                let id = stream.id.trim();
+                if id.is_empty() {
+                    continue;
+                }
+                let key = format!("ytm:{id}");
+                if !seen.insert(key.clone()) {
+                    continue;
+                }
+                let payload = serde_json::json!({
+                    "id": id, "title": stream.title, "artist": stream.artist,
+                    "album": stream.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+                    "duration": stream.duration, "cover": stream.cover,
+                    "sourceUrl": format!("https://music.youtube.com/watch?v={id}")
+                });
+                item_rows.push(V2PlaylistItemRow {
+                    user_id: session.user_id.clone(),
+                    playlist_id: meta.id.clone(),
+                    item_id: key,
+                    position: item_pos,
+                    payload,
+                    updated_at: meta.updated_at,
+                    deleted_at: None,
+                    updated_by: device_id.clone(),
+                });
+                item_pos += 1;
+            }
+            for pth in &full.paths {
+                if !is_portable_path(pth) {
+                    continue;
+                }
+                if !seen.insert(pth.clone()) {
+                    continue;
+                }
+                let id = pth.trim_start_matches("ytm:").to_string();
+                let payload = serde_json::json!({"id": id, "title": id, "artist": "", "album": "", "duration": null, "cover": null, "sourceUrl": format!("https://music.youtube.com/watch?v={id}")});
+                item_rows.push(V2PlaylistItemRow {
+                    user_id: session.user_id.clone(),
+                    playlist_id: meta.id.clone(),
+                    item_id: pth.clone(),
+                    position: item_pos,
+                    payload,
+                    updated_at: meta.updated_at,
+                    deleted_at: None,
+                    updated_by: device_id.clone(),
+                });
+                item_pos += 1;
+            }
+        }
+        for (id, deleted_at) in deleted {
+            if active_ids.contains(&id) {
+                continue;
+            }
+            playlist_rows.push(V2PlaylistRow {
+                user_id: session.user_id.clone(),
+                playlist_id: id,
+                name: String::new(),
+                cover: None,
+                position: 0,
+                created_at: deleted_at,
+                updated_at: deleted_at,
+                deleted_at: Some(deleted_at),
+                updated_by: device_id.clone(),
+            });
+        }
+        // Tombstone remote items removed locally (snapshot; pull-before-push in command reduces races).
         if !active_ids.is_empty() {
             let remote_items: Vec<V2PlaylistItemRowOut> = v2_fetch(
                 data_dir,
@@ -1103,18 +1126,14 @@ async fn push_sync_v2(
                 .iter()
                 .map(|r| (r.playlist_id.clone(), r.item_id.clone()))
                 .collect();
-            let mut tombstones: Vec<V2PlaylistItemRow> = Vec::new();
             for r in remote_items {
-                if r.deleted_at.is_some() {
-                    continue;
-                }
-                if !active_ids.contains(&r.playlist_id) {
+                if r.deleted_at.is_some() || !active_ids.contains(&r.playlist_id) {
                     continue;
                 }
                 if local_keys.contains(&(r.playlist_id.clone(), r.item_id.clone())) {
                     continue;
                 }
-                tombstones.push(V2PlaylistItemRow {
+                item_rows.push(V2PlaylistItemRow {
                     user_id: session.user_id.clone(),
                     playlist_id: r.playlist_id,
                     item_id: r.item_id,
@@ -1125,30 +1144,14 @@ async fn push_sync_v2(
                     updated_by: device_id.clone(),
                 });
             }
-            if !tombstones.is_empty() {
-                v2_upsert(
-                    data_dir,
-                    "sync_playlist_items",
-                    "user_id,playlist_id,item_id",
-                    &tombstones,
-                )
-                .await?;
-            }
         }
-        v2_upsert(
-            data_dir,
-            "sync_playlist_items",
-            "user_id,playlist_id,item_id",
-            &item_rows,
-        )
-        .await?;
     }
 
-    if push_taste {
-        // Delta taste push: only entries changed since last successful sync.
+    let mut taste_rows: Vec<V2TasteRow> = Vec::new();
+    if push_taste_flag {
         let last_synced = read_sync_meta(data_dir).last_synced_at.unwrap_or(0);
         let taste = crate::services::taste::load(data_dir);
-        let taste_rows: Vec<V2TasteRow> = taste
+        taste_rows = taste
             .into_iter()
             .filter_map(|e| {
                 let key = portable_track_key(&format!("ytm:{}", e.track.id))
@@ -1174,7 +1177,65 @@ async fn push_sync_v2(
                 })
             })
             .collect();
-        v2_upsert(data_dir, "sync_taste", "user_id,track_key", &taste_rows).await?;
+    }
+
+    // Try atomic RPC; fall back to individual REST upserts.
+    let p_json: Vec<serde_json::Value> = if push_playlists {
+        playlist_rows
+            .iter()
+            .filter_map(|r| serde_json::to_value(r).ok())
+            .collect()
+    } else {
+        vec![]
+    };
+    let i_json: Vec<serde_json::Value> = if push_playlists {
+        item_rows
+            .iter()
+            .filter_map(|r| serde_json::to_value(r).ok())
+            .collect()
+    } else {
+        vec![]
+    };
+    let t_json: Vec<serde_json::Value> = if push_taste_flag {
+        taste_rows
+            .iter()
+            .filter_map(|r| serde_json::to_value(r).ok())
+            .collect()
+    } else {
+        vec![]
+    };
+    let rpc_res = v2_rpc_push(data_dir, settings_payload.clone(), p_json, i_json, t_json).await;
+    if let Err(e) = rpc_res {
+        if !v2_is_missing_rpc(&e) {
+            return Err(e);
+        }
+        if let Some(s) = settings_payload {
+            let row = V2SettingsRow {
+                user_id: session.user_id.clone(),
+                data: s["data"].clone(),
+                updated_by: device_id.clone(),
+            };
+            v2_upsert(data_dir, "sync_settings", "user_id", &[row]).await?;
+        }
+        if push_playlists {
+            v2_upsert(
+                data_dir,
+                "sync_playlists",
+                "user_id,playlist_id",
+                &playlist_rows,
+            )
+            .await?;
+            v2_upsert(
+                data_dir,
+                "sync_playlist_items",
+                "user_id,playlist_id,item_id",
+                &item_rows,
+            )
+            .await?;
+        }
+        if push_taste_flag {
+            v2_upsert(data_dir, "sync_taste", "user_id,track_key", &taste_rows).await?;
+        }
     }
 
     let mut m = read_sync_meta(data_dir);

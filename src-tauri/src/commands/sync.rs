@@ -113,7 +113,20 @@ pub async fn sync_resolve_missing_source(
 #[tauri::command]
 pub async fn sync_status(app: AppHandle) -> Result<crate::services::sync::SyncStatus, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::sync::status(&user_data))
+    let status = crate::services::sync::status(&user_data);
+    if status.signed_in {
+        if let Some(session) = crate::services::sync::read_session(&user_data) {
+            crate::services::realtime::ensure_started(
+                app.clone(),
+                user_data,
+                session.access_token,
+                session.user_id,
+            );
+        }
+    } else {
+        crate::services::realtime::stop();
+    }
+    Ok(status)
 }
 
 async fn sync_auth(
@@ -147,6 +160,14 @@ async fn sync_auth(
         {
             log::warn!("[Vynl sync] auto push after sign-in failed: {e}");
         }
+        if let Some(session) = crate::services::sync::read_session(&user_data) {
+            crate::services::realtime::start(
+                app.clone(),
+                user_data.clone(),
+                session.access_token,
+                session.user_id,
+            );
+        }
     }
     Ok(result)
 }
@@ -172,6 +193,7 @@ pub async fn sync_sign_up(
 #[tauri::command]
 pub async fn sync_sign_out(app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
+    crate::services::realtime::stop();
     crate::services::sync::sign_out(&user_data).await
 }
 

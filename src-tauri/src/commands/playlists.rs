@@ -42,13 +42,20 @@ pub async fn create_playlist(name: String, app: AppHandle) -> Result<Playlist, S
     .await
     .map_err(|e| e.to_string())??;
     sync_playlist(&app, &playlist);
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
     Ok(playlist)
 }
 
 #[tauri::command]
 pub async fn reorder_playlists(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
     let output = output_dir_from_settings(&app)?;
-    crate::services::playlists::reorder_playlists(&output, &ids)
+    crate::services::playlists::reorder_playlists(&output, &ids)?;
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
+    Ok(())
 }
 
 pub(crate) fn ensure_not_hidden_playlist(id: &str) -> Result<(), String> {
@@ -64,6 +71,9 @@ pub async fn rename_playlist(id: String, name: String, app: AppHandle) -> Result
     let output = output_dir_from_settings(&app)?;
     let playlist = crate::services::playlists::rename_playlist(&output, &id, &name)?;
     sync_playlist(&app, &playlist);
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
     Ok(playlist)
 }
 
@@ -156,6 +166,9 @@ pub async fn delete_playlist(id: String, app: AppHandle) -> Result<DeleteTracksR
         crate::services::playlists::delete_playlist(&output, &user_data, &id)?;
         sync_playlist_delete(&app, &id, None, None, &[]);
     }
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
     Ok(DeleteTracksResult { deleted, failed })
 }
 
@@ -173,6 +186,9 @@ pub async fn add_to_playlist(
         .collect::<Result<Vec<String>, String>>()?;
     let playlist = crate::services::playlists::add_to_playlist(&output, &id, &validated_paths)?;
     sync_playlist(&app, &playlist);
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
     Ok(playlist)
 }
 
@@ -214,6 +230,9 @@ pub async fn remove_from_playlist(
     let playlist = crate::services::playlists::get_playlist(&output, &id)
         .ok_or_else(|| "playlist not found".to_string())?;
     sync_playlist(&app, &playlist);
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
     Ok(playlist)
 }
 
@@ -258,6 +277,9 @@ pub async fn set_playlist_cover(
     let user_data = user_data_dir(&app)?;
     let playlist = crate::services::playlists::set_playlist_cover(&output, &user_data, &id, cover)?;
     sync_playlist(&app, &playlist);
+    if let Ok(ud) = user_data_dir(&app) {
+        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+    }
     Ok(playlist)
 }
 
