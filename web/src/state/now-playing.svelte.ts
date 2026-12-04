@@ -325,6 +325,15 @@ export function setContextQueue(
 
 let lastRpc = 0;
 
+function listenUrl(now: NowPlaying): string | null {
+  for (const raw of [now.id, now.path]) {
+    if (!raw.startsWith("ytm:")) continue;
+    const vid = raw.slice(4);
+    if (/^[A-Za-z0-9_-]{11}$/.test(vid)) return `https://music.youtube.com/watch?v=${vid}`;
+  }
+  return null;
+}
+
 function syncRpc(force = false): void {
   const now = Date.now();
   if (!force && now - lastRpc < RPC_THROTTLE) return;
@@ -344,6 +353,8 @@ function syncRpc(force = false): void {
       time: _currentTime,
       playing: _state.playing,
       cover: _state.cover,
+      url: listenUrl(_state),
+      path: _state.path,
     })
     .catch((error) => {
       console.warn("rpcUpdate failed:", error);

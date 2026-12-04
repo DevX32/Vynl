@@ -2,7 +2,8 @@ import { attachConsole } from "@tauri-apps/plugin-log";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { vynl } from "./vynl";
-import { restoreNowPlaying, setPlayHandler } from "@state/now-playing.svelte";
+import { restoreNowPlaying, setPlayHandler, requestPlay } from "@state/now-playing.svelte";
+import { cataloguePath } from "@state/catalogue.svelte";
 import { initSettings } from "@state/settings.svelte";
 import { flushCloudSyncPush, pollCloudSync, refreshSyncStatus, retryPendingSync, startCloudSyncPolling, stopCloudSyncPolling } from "@state/sync.svelte";
 import { hydrateTaste } from "@state/taste.svelte";
@@ -33,6 +34,33 @@ export function hideSplash(minMs: number = SPLASH_MIN_MS): void {
 const MAX_HANDLED_CONFIRM_TOKENS = 500;
 const handledConfirmTokens = new Set<string>();
 
+let pendingPlayVideoId: string | null = null;
+let playHandlerReady = false;
+
+function flushPendingPlay(): void {
+  if (!playHandlerReady || !pendingPlayVideoId) return;
+  const vid = pendingPlayVideoId;
+  pendingPlayVideoId = null;
+  requestPlay(cataloguePath(vid), [cataloguePath(vid)]);
+}
+
+function handlePlayUrl(url: string): boolean {
+  if (!url.startsWith("vynl://play")) return false;
+  const raw = url.replace(/^vynl:\/\/play[?&]/, "");
+  const params = new URLSearchParams(raw);
+  const vid = params.get("v");
+  if (vid && /^[A-Za-z0-9_-]{11}$/.test(vid)) {
+    pendingPlayVideoId = vid;
+    flushPendingPlay();
+  }
+  return true;
+}
+
+async function handleDeepLink(url: string): Promise<void> {
+  if (handlePlayUrl(url)) return;
+  await handleConfirmUrl(url);
+}
+
 export async function handleConfirmUrl(url: string): Promise<void> {
   if (!url.startsWith("vynl://confirm")) return;
   const raw = url.replace(/^vynl:\/\/confirm[?&]/, "");
@@ -57,6 +85,8 @@ export async function handleConfirmUrl(url: string): Promise<void> {
 
 async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void) | undefined> {
   setPlayHandler((id, queue) => playTrack(id, queue));
+  playHandlerReady = true;
+  flushPendingPlay();
   setOnboarded(wasOnboarded());
   try {
     await initSettings();
@@ -129,15 +159,15 @@ export function setupApp(opts: {
   void (async () => {
     try {
       const url = await vynl.takePendingConfirmUrl();
-      if (url) await handleConfirmUrl(url);
+      if (url) await handleDeepLink(url);
       const urls = await getCurrent();
-      for (const startUrl of urls ?? []) await handleConfirmUrl(startUrl);
+      for (const startUrl of urls ?? []) await handleDeepLink(startUrl);
     } catch (e) {
-      console.warn("pending confirm failed", e);
+      console.warn("pending deep link failed", e);
     }
     try {
       const unlisten = await onOpenUrl((urls) => {
-        for (const url of urls) void handleConfirmUrl(url);
+        for (const url of urls) void handleDeepLink(url);
       });
       if (deepLinkDisposed) unlisten();
       else offDeepLink = unlisten;
@@ -182,6 +212,7 @@ export function setupApp(opts: {
     cleanup?.();
     offToast();
     setPlayHandler(null);
+    playHandlerReady = false;
     window.removeEventListener("keydown", handleGlobalKey);
     window.removeEventListener("pagehide", flushCloudSyncPush);
     window.removeEventListener("online", retryPendingSync);

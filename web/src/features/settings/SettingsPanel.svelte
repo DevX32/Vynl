@@ -2,6 +2,7 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { RefreshCw } from "lucide-svelte";
   import { LOCALES, getLocale, setLocale, t, tp } from "@lib/i18n";
+  import { getListenAlongMode, getListenAlongCode, getListenAlongBusy, getListenAlongError, startHosting, stopHosting, joinListenAlong, leaveListenAlong } from "@state/listen-along.svelte";
   import { isCataloguePath } from "@lib/catalogue";
   import { getNickname, rollNickname } from "@lib/nickname.svelte";
   import ColorPicker from "@components/ColorPicker.svelte";
@@ -56,6 +57,11 @@
   let _downloadsLoading = $state(false);
   let _confirmingRemove = $state(false);
   let _removingDownloads = $state(false);
+  let _joinCode = $state("");
+  const listenAlongMode = $derived(getListenAlongMode());
+  const listenAlongCode = $derived(getListenAlongCode());
+  const listenAlongBusy = $derived(getListenAlongBusy());
+  const listenAlongError = $derived(getListenAlongError());
 
   function errText(e: unknown): string {
     return e instanceof Error ? e.message : String(e);
@@ -243,6 +249,36 @@
 
   <div class="group">
     <MobileSyncSettings />
+  </div>
+
+  <div class="group">
+    <div class="group-head">
+      <span class="label mono">Listen Along</span>
+    </div>
+    <div class="rows">
+      <SettingRow label="Host session" hint={listenAlongMode === "host" ? `Code: ${listenAlongCode}` : "Share a code so others can listen with you (signed in required)."}>
+        {#snippet control()}
+          {#if listenAlongMode === "host"}
+            <Button size="sm" disabled={listenAlongBusy} onclick={() => void stopHosting()}>Stop</Button>
+          {:else}
+            <Button size="sm" disabled={listenAlongBusy || listenAlongMode === "guest"} onclick={() => void startHosting()}>Host</Button>
+          {/if}
+        {/snippet}
+      </SettingRow>
+      <SettingRow label="Join session" hint={listenAlongMode === "guest" ? `Connected: ${listenAlongCode}` : "Enter a host code."}>
+        {#snippet control()}
+          {#if listenAlongMode === "guest"}
+            <Button size="sm" disabled={listenAlongBusy} onclick={() => void leaveListenAlong()}>Leave</Button>
+          {:else}
+            <input class="text code-input" bind:value={_joinCode} placeholder="CODE" maxlength={8} />
+            <Button size="sm" disabled={listenAlongBusy || listenAlongMode === "host" || !_joinCode.trim()} onclick={() => void joinListenAlong(_joinCode)}>Join</Button>
+          {/if}
+        {/snippet}
+      </SettingRow>
+      {#if listenAlongError}
+        <div class="hint error mono">{listenAlongError}</div>
+      {/if}
+    </div>
   </div>
 
   <div class="group">
@@ -698,5 +734,16 @@
     .roll-icon :global(.spin) {
       animation-duration: 2.4s;
     }
+  }
+
+  .code-input {
+    width: 110px;
+    min-width: 0;
+    padding: 8px 10px;
+  }
+
+  .hint.error {
+    padding: 0 16px 12px;
+    color: #ff8a8a;
   }
 </style>

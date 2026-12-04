@@ -122,6 +122,48 @@ pub fn is_public_cover(url: &str) -> bool {
 static COVER_CACHE: Lazy<Mutex<std::collections::HashMap<String, String>>> =
     Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
 
+static SOURCE_LINKS_LOCK: Lazy<Mutex<()>> = Lazy::new(|| Mutex::new(()));
+
+fn source_links_file(data_dir: &std::path::Path) -> std::path::PathBuf {
+    data_dir.join("source-links.json")
+}
+
+fn clean_listen_url(url: &str) -> Option<String> {
+    listen_url(url)
+}
+
+pub fn remember_source_link(data_dir: &std::path::Path, track_path: &str, url: &str) {
+    let Some(url) = clean_listen_url(url) else {
+        return;
+    };
+    let key = track_path.trim().to_string();
+    if key.is_empty() {
+        return;
+    }
+    let _guard = SOURCE_LINKS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let file = source_links_file(data_dir);
+    let mut map =
+        crate::services::util::read_json::<std::collections::HashMap<String, String>>(&file)
+            .unwrap_or_default();
+    if map.get(&key).is_some_and(|v| v == &url) {
+        return;
+    }
+    map.insert(key, url);
+    let _ = crate::services::util::write_json(&file, &map);
+}
+
+pub fn source_link_for_path(data_dir: &std::path::Path, track_path: &str) -> Option<String> {
+    let key = track_path.trim();
+    if key.is_empty() {
+        return None;
+    }
+    let _guard = SOURCE_LINKS_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let file = source_links_file(data_dir);
+    let map = crate::services::util::read_json::<std::collections::HashMap<String, String>>(&file)
+        .unwrap_or_default();
+    map.get(key).cloned().and_then(|u| clean_listen_url(&u))
+}
+
 fn normalize_cover(cover: &str) -> Option<String> {
     if !is_public_cover(cover) {
         return None;
@@ -146,7 +188,38 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-fn content_key(p: &RpcPresence) -> (String, String, String, i64, bool, Option<String>) {
+fn listen_url(url: &str) -> Option<String> {
+    let parsed = reqwest::Url::parse(url).ok()?;
+    if parsed.scheme() != "https" {
+        return None;
+    }
+    let host = parsed.host_str()?;
+    if !is_public_host(host) {
+        return None;
+    }
+    let host = host.to_ascii_lowercase();
+    if host == "music.youtube.com"
+        || host == "www.youtube.com"
+        || host == "youtube.com"
+        || host == "youtu.be"
+        || host == "open.spotify.com"
+    {
+        return Some(url.to_string());
+    }
+    None
+}
+
+type PresenceKey = (
+    String,
+    String,
+    String,
+    i64,
+    bool,
+    Option<String>,
+    Option<String>,
+);
+
+fn content_key(p: &RpcPresence) -> PresenceKey {
     (
         p.title.clone(),
         p.artist.clone(),
@@ -154,6 +227,7 @@ fn content_key(p: &RpcPresence) -> (String, String, String, i64, bool, Option<St
         (p.duration * 1000.0) as i64,
         p.playing,
         p.cover.clone(),
+        p.url.clone(),
     )
 }
 
@@ -212,7 +286,7 @@ fn build_activity(p: &RpcPresence) -> Activity<'static> {
 fn rpc_worker(rx: mpsc::Receiver<Option<RpcPresence>>) {
     let mut client: Option<DiscordIpcClient> = None;
     let mut last_presence: Option<RpcPresence> = None;
-    let mut applied_key: Option<(String, String, String, i64, bool, Option<String>)> = None;
+    let mut applied_key: Option<PresenceKey> = None;
     let mut backoff = RECONNECT_MIN;
     let mut next_retry = Instant::now();
 

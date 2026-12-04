@@ -203,3 +203,37 @@ pub async fn sync_confirm_email(token_hash: String, email_type: String) -> Resul
         .await
         .map(|_| true)
 }
+
+#[tauri::command]
+pub async fn listen_along_start(
+    payload: serde_json::Value,
+    app: AppHandle,
+) -> Result<String, String> {
+    let user_data = user_data_dir(&app)?;
+    crate::services::sync::listen_along_host_start(&user_data, payload).await
+}
+
+#[tauri::command]
+pub async fn listen_along_update(
+    code: String,
+    payload: serde_json::Value,
+    app: AppHandle,
+) -> Result<(), String> {
+    let user_data = user_data_dir(&app)?;
+    crate::services::sync::listen_along_host_update(&user_data, &code, payload).await
+}
+
+#[tauri::command]
+pub async fn listen_along_stop(code: String, app: AppHandle) -> Result<(), String> {
+    let user_data = user_data_dir(&app)?;
+    crate::services::sync::listen_along_host_stop(&user_data, &code).await
+}
+
+#[tauri::command]
+pub async fn listen_along_get(
+    code: String,
+    app: AppHandle,
+) -> Result<Option<serde_json::Value>, String> {
+    let user_data = user_data_dir(&app)?;
+    crate::services::sync::listen_along_get(&user_data, &code).await
+}

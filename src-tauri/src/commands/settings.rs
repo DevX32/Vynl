@@ -205,6 +205,13 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
         return Ok(());
     };
 
+    if s.url.is_none()
+        && let Some(path) = s.path.as_deref()
+        && let Ok(user_data) = user_data_dir(&app)
+    {
+        s.url = crate::services::rpc::source_link_for_path(&user_data, path);
+    }
+
     let has_public_cover = s
         .cover
         .as_deref()
