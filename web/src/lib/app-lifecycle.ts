@@ -4,7 +4,7 @@ import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { vynl } from "./vynl";
 import { restoreNowPlaying, setPlayHandler } from "@state/now-playing.svelte";
 import { initSettings } from "@state/settings.svelte";
-import { flushCloudSyncPush, refreshSyncStatus, retryPendingSync } from "@state/sync.svelte";
+import { flushCloudSyncPush, pollCloudSync, refreshSyncStatus, retryPendingSync, startCloudSyncPolling, stopCloudSyncPolling } from "@state/sync.svelte";
 import { hydrateTaste } from "@state/taste.svelte";
 import { t } from "./i18n";
 import { refreshLibrary } from "@state/library.svelte";
@@ -82,12 +82,15 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
     try {
       const session = await refreshSyncStatus();
       if (!session.signedIn) return;
+      startCloudSyncPolling();
+      retryPendingSync();
+      void pollCloudSync();
       await hydrateTaste();
     } catch (e) {
       console.warn("sync status failed", e);
     }
   })();
-  return () => { off(); };
+  return () => { off(); stopCloudSyncPolling(); };
 }
 
 export function setupApp(opts: {

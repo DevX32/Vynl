@@ -137,6 +137,7 @@
     position: relative;
     flex-shrink: 0;
     width: 100%;
+    contain: layout paint;
   }
 
   .vlist.smooth {
@@ -149,6 +150,8 @@
     left: 0;
     right: 0;
     box-sizing: border-box;
+    contain: layout style paint;
+    will-change: transform;
   }
 
   .vlist.smooth .vrow {
