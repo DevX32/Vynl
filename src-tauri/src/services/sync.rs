@@ -20,6 +20,10 @@ const SUPABASE_ANON_KEY: &str = match option_env!("SUPABASE_ANON_KEY") {
     Some(value) => value,
     None => "",
 };
+const AUTH_REDIRECT_URL: &str = match option_env!("AUTH_REDIRECT_URL") {
+    Some(value) => value,
+    None => "",
+};
 const SESSION_DIR: &str = "cloud";
 const SESSION_FILE: &str = "session.json";
 const SYNC_META_FILE: &str = "sync-meta.json";
@@ -35,6 +39,10 @@ fn base_url() -> &'static str {
 
 fn anon_key() -> &'static str {
     SUPABASE_ANON_KEY.trim()
+}
+
+fn auth_redirect_url() -> &'static str {
+    AUTH_REDIRECT_URL.trim()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -274,11 +282,16 @@ async fn sign_in_with_password(email: &str, password: &str) -> Result<Session, S
 }
 
 async fn sign_up_with_password(email: &str, password: &str) -> Result<Option<Session>, String> {
+    let mut body = json!({ "email": email, "password": password });
+    let redirect = auth_redirect_url();
+    if !redirect.is_empty() {
+        body["options"] = json!({ "email_redirect_to": redirect });
+    }
     let response = http()?
         .post(format!("{}/auth/v1/signup", base_url()))
         .header("apikey", anon_key())
         .header("Content-Type", "application/json")
-        .json(&json!({ "email": email, "password": password }))
+        .json(&body)
         .send()
         .await
         .map_err(|e| format!("Could not reach Vynl Sync: {e}"))?;

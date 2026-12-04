@@ -24,12 +24,12 @@ import { base } from '../lib/base'
 <script is:inline>
   const params = new URLSearchParams(window.location.search)
   const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''))
+  const get = (k) => params.get(k) || hash.get(k) || ''
 
-  const errorCode =
-    params.get('error_code') || hash.get('error_code') || params.get('error') || hash.get('error') || null
-  const errorDescription = (params.get('error_description') || hash.get('error_description') || '').trim()
-
-  const hasToken = params.has('token_hash') || params.has('token') || hash.has('access_token')
+  const errorCode = get('error_code') || get('error')
+  const errorDescription = (get('error_description') || '').trim()
+  const tokenHash = get('token_hash') || get('token')
+  const type = get('type') || 'signup'
 
   const kicker = document.getElementById('kicker')
   const headline = document.getElementById('headline')
@@ -37,21 +37,21 @@ import { base } from '../lib/base'
   const cta = document.getElementById('cta')
 
   if (errorCode) {
-    kicker.textContent = 'Link didn’t work'
-    headline.textContent = 'That link didn’t work.'
+    kicker.textContent = "Link didn't work"
+    headline.textContent = "That link didn't work."
     detail.textContent = errorDescription || 'The link is invalid or has expired. Request a new confirmation email from the Vynl sign-in screen and try again.'
-    cta.textContent = 'Get Vynl'
-    cta.setAttribute('href', cta.dataset.defaultHref || '/Vynl/#download')
-  } else if (hasToken) {
-    kicker.textContent = 'Confirmed'
-    headline.textContent = 'You’re in.'
-    detail.textContent = 'Your email is confirmed and your account is ready. You can close this tab and sign in to Vynl now.'
-    cta.textContent = 'Get Vynl'
+  } else if (tokenHash) {
+    const deepLink = `vynl://confirm?token_hash=${encodeURIComponent(tokenHash)}&type=${encodeURIComponent(type)}`
+    kicker.textContent = 'Opening Vynl'
+    headline.textContent = 'Confirming your account...'
+    detail.textContent = 'Opening Vynl to confirm your email. If nothing happens, open Vynl and sign in.'
+    cta.textContent = 'Open Vynl'
+    cta.setAttribute('href', deepLink)
+    window.location.href = deepLink
   } else {
     kicker.textContent = 'Email confirmation'
     headline.textContent = 'Confirm your email.'
-    detail.textContent = 'This page confirms the email address attached to your Vynl account. Open the link we sent you from your inbox — nothing else is needed.'
-    cta.textContent = 'Get Vynl'
+    detail.textContent = 'Open the confirmation link from your inbox to finish setting up your Vynl account.'
   }
 </script>
 
