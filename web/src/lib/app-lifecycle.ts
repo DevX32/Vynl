@@ -61,9 +61,9 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
   try {
     await initSettings();
     void vynl.rpcUpdate(null).catch(() => {});
+    void refreshLibrary().catch((e) => console.warn("library refresh failed:", e));
     await Promise.all([
       refreshPlaylists().catch((e) => console.warn("playlist refresh failed:", e)),
-      refreshLibrary().catch((e) => console.warn("library refresh failed:", e)),
       restoreNowPlaying().catch((e) => console.warn("restore failed:", e)),
     ]);
   } catch (e) {
