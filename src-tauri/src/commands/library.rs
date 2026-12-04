@@ -44,20 +44,23 @@ pub async fn delete_library_track(
 pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
     let user_data = user_data_dir(&app)?;
     let output = output_dir_from_settings(&app)?;
+    let watcher_was_running = crate::services::library::watcher_running();
     crate::services::library::start_library_watcher(app.clone(), output.clone(), user_data.clone());
 
     if let Some(cached) = crate::services::library::load_cache(&user_data) {
-        let app_clone = app.clone();
-        tokio::task::spawn_blocking(move || {
-            let ud = user_data_dir(&app_clone).ok();
-            let od = output_dir_from_settings(&app_clone).ok();
-            if let (Some(ud), Some(od)) = (ud, od) {
-                let (result, changed) = crate::services::library::scan_cached_library(&od, &ud);
-                if changed {
-                    let _ = app_clone.emit("library-updated", &result);
+        if !watcher_was_running {
+            let app_clone = app.clone();
+            tokio::task::spawn_blocking(move || {
+                let ud = user_data_dir(&app_clone).ok();
+                let od = output_dir_from_settings(&app_clone).ok();
+                if let (Some(ud), Some(od)) = (ud, od) {
+                    let (result, changed) = crate::services::library::scan_cached_library(&od, &ud);
+                    if changed {
+                        let _ = app_clone.emit("library-updated", &result);
+                    }
                 }
-            }
-        });
+            });
+        }
         return Ok(cached);
     }
 

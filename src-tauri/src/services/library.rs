@@ -364,14 +364,40 @@ fn cache_path(user_data_dir: &Path) -> PathBuf {
     user_data_dir.join("library-cache.json")
 }
 
+#[allow(clippy::type_complexity)]
+static LIB_CACHE: OnceLock<Mutex<Option<(std::time::SystemTime, Vec<LibraryTrack>)>>> =
+    OnceLock::new();
+fn lib_cache() -> &'static Mutex<Option<(std::time::SystemTime, Vec<LibraryTrack>)>> {
+    LIB_CACHE.get_or_init(|| Mutex::new(None))
+}
+
 pub fn load_cache(user_data_dir: &Path) -> Option<Vec<LibraryTrack>> {
-    let data = fs::read_to_string(cache_path(user_data_dir)).ok()?;
+    let path = cache_path(user_data_dir);
+    let mtime = fs::metadata(&path).and_then(|m| m.modified()).ok();
+    if let Ok(g) = lib_cache().lock()
+        && let Some((mt, tracks)) = g.as_ref()
+        && mtime.is_some()
+        && Some(*mt) == mtime
+    {
+        return Some(tracks.clone());
+    }
+    let data = fs::read_to_string(&path).ok()?;
     let tracks: Vec<LibraryTrack> = serde_json::from_str(&data).ok()?;
+    if let (Some(mt), Ok(mut g)) = (mtime, lib_cache().lock()) {
+        *g = Some((mt, tracks.clone()));
+    }
     Some(tracks)
 }
 
 fn save_cache(user_data_dir: &Path, tracks: &[LibraryTrack]) {
-    let _ = crate::services::util::write_json(&cache_path(user_data_dir), &tracks);
+    let path = cache_path(user_data_dir);
+    let _ = crate::services::util::write_json(&path, &tracks);
+    if let (Ok(mt), Ok(mut g)) = (
+        fs::metadata(&path).and_then(|m| m.modified()),
+        lib_cache().lock(),
+    ) {
+        *g = Some((mt, tracks.to_vec()));
+    }
 }
 
 pub fn scan_library(output_dir: &Path, user_data_dir: &Path) -> Vec<LibraryTrack> {
@@ -506,6 +532,13 @@ fn scan_library_incremental_unlocked(
 static WATCHER: OnceLock<Mutex<Option<notify::RecommendedWatcher>>> = OnceLock::new();
 fn watcher_slot() -> &'static Mutex<Option<notify::RecommendedWatcher>> {
     WATCHER.get_or_init(|| Mutex::new(None))
+}
+pub fn watcher_running() -> bool {
+    watcher_slot()
+        .lock()
+        .ok()
+        .and_then(|g| g.as_ref().map(|_| true))
+        .unwrap_or(false)
 }
 
 pub fn start_library_watcher(app: tauri::AppHandle, output_dir: PathBuf, user_data_dir: PathBuf) {
