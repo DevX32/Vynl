@@ -12,7 +12,6 @@
   import { t, getLocale } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
   import { vynl } from "@lib/vynl";
-  import { blobSrc } from "@lib/format";
   import {
     getCurrentId,
     getCurrentTrack,
@@ -37,11 +36,13 @@
   import LyricsHelpOverlay from "./LyricsHelpOverlay.svelte";
   import LyricsPasteOverlay from "./LyricsPasteOverlay.svelte";
   import LyricsSearchOverlay from "./LyricsSearchOverlay.svelte";
+  import DiamondButton from "../../components/DiamondButton.svelte";
 
   let {
     onclose,
     fullscreen = false,
-  }: { onclose: () => void; fullscreen?: boolean } = $props();
+    artLyricsButton = false,
+  }: { onclose: () => void; fullscreen?: boolean; artLyricsButton?: boolean } = $props();
 
   type Overlay = "help" | "search" | "paste" | null;
 
@@ -302,7 +303,7 @@
     if (!settingsOpen) return;
     const onDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement;
-      if (settingsEl?.contains(target) || target.closest(".lyr-icon")) return;
+      if (settingsEl?.contains(target) || target.closest(".diamond-btn")) return;
       settingsOpen = false;
     };
     document.addEventListener("pointerdown", onDown);
@@ -417,70 +418,28 @@
           scanning={false}
           lyricsOpen={true}
           onToggleLyrics={toggleLyrics}
-          showLyricsButton={false}
+          showLyricsButton={artLyricsButton}
         />
       </aside>
     {/if}
 
     <div class="main-col">
-      {#if !fullscreen}
-        <header class="head">
-          <div class="track">
-            {#if np.cover}
-              <img
-                class="cover"
-                use:blobSrc={np.cover}
-                alt=""
-                draggable="false"
-              />
-            {:else}
-              <div class="cover placeholder">
-                {np.title.charAt(0).toUpperCase()}
-              </div>
-            {/if}
-            <div class="track-text">
-              <div class="title display">{np.title}</div>
-              <div class="meta mono">
-                <span>{np.artist || t("common.unknownArtist")}</span>
-                {#if np.album}<span class="sep">·</span><span class="album">
-                    {np.album}
-                  </span>{/if}
-              </div>
-            </div>
-          </div>
-
           <div class="lyr-controls">
-            <button
-              class="lyr-icon"
-              onclick={copyAll}
-              aria-label={t("lyrics.copyAllLyrics")}
-              disabled={!hasContent}
-            >
+            <DiamondButton label={t("lyrics.copyAllLyrics")} onclick={copyAll} disabled={!hasContent}>
               <Copy size={14} stroke-width={1.5} />
-            </button>
-            <button
-              class="lyr-icon"
-              class:active={settingsOpen}
-              onclick={() => (settingsOpen = !settingsOpen)}
-              aria-label={t("common.settings")}
-            >
+            </DiamondButton>
+            <DiamondButton label={t("common.settings")} onclick={() => (settingsOpen = !settingsOpen)} active={settingsOpen}>
               <Settings2 size={14} stroke-width={1.5} />
-            </button>
-            <span class="lyr-divider" aria-hidden="true"></span>
-            <button
-              class="lyr-icon"
-              onclick={onclose}
-              aria-label={t("lyrics.closeLyrics")}
-            >
+            </DiamondButton>
+            <DiamondButton label={t("lyrics.closeLyrics")} onclick={onclose}>
               <X size={14} stroke-width={1.5} />
-            </button>
-          </div>
+            </DiamondButton>
 
           {#if settingsOpen}
             <div
               class="lyr-settings"
               bind:this={settingsEl}
-              transition:fly={{ y: -6, duration: 150, easing: cubicOut }}
+              transition:fly={{ x: 6, duration: 150, easing: cubicOut }}
             >
               <div class="settings-row">
                 <span class="settings-label mono">
@@ -552,8 +511,7 @@
               </div>
             </div>
           {/if}
-        </header>
-      {/if}
+          </div>
 
       <div
         class="scroll"
@@ -773,7 +731,7 @@
     padding: 0;
   }
   .art-col :global(.now-art) {
-    width: 300px;
+    width: clamp(240px, 33vh, 360px);
     margin: 0;
   }
 
@@ -787,144 +745,22 @@
     gap: 16px;
   }
 
-  .head {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 14px;
-  }
-
-  .head::after {
-    content: "";
+  .lyr-controls {
     position: absolute;
-    left: 0;
     right: 0;
-    bottom: 0;
-    height: 1px;
-    background: linear-gradient(
-      90deg,
-      var(--line-strong),
-      var(--line) 40%,
-      transparent
-    );
-  }
-
-  .track {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
-  .cover {
-    width: 46px;
-    height: 46px;
-    border-radius: var(--radius-sm);
-    object-fit: cover;
-    flex-shrink: 0;
-  }
-  .cover.placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--placeholder-gradient);
-    color: var(--faint);
-    font-size: 18px;
-  }
-  .track-text {
-    min-width: 0;
+    top: 50%;
+    transform: translateY(-50%);
     display: flex;
     flex-direction: column;
-    gap: 4px;
-  }
-  .title {
-    font-size: 17px;
-    font-weight: 600;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .meta {
-    display: flex;
-    gap: 6px;
-    min-width: 0;
-    font-size: 11px;
-    color: var(--dim);
-  }
-  .meta > span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .sep,
-  .album {
-    color: var(--faint);
-    flex-shrink: 0;
-  }
-  .album {
-    min-width: 0;
-    flex-shrink: 1;
-  }
-
-  .lyr-controls {
-    display: flex;
     align-items: center;
     gap: 8px;
-    flex-shrink: 0;
+    z-index: 20;
   }
-  .lyr-divider {
-    width: 1px;
-    height: 14px;
-    background: var(--line);
-    margin: 0 2px;
-  }
-
-  .lyr-icon {
-    width: 28px;
-    height: 28px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: none;
-    border: 1px solid transparent;
-    color: var(--faint);
-    padding: 0;
-    border-radius: 6px;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      color 0.15s,
-      background 0.15s,
-      border-color 0.15s;
-  }
-  .lyr-icon :global(svg) {
-    transform: rotate(-45deg);
-  }
-  .lyr-icon:hover {
-    color: var(--text);
-    background: var(--hover-surface);
-    border-color: var(--hover-border);
-  }
-  .lyr-icon.active {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
-  }
-  .lyr-icon:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .lyr-icon:disabled:hover {
-    color: var(--faint);
-    background: none;
-    border-color: transparent;
-  }
-
   .lyr-settings {
     position: absolute;
-    top: calc(100% + 10px);
-    right: 0;
+    top: 50%;
+    right: calc(100% + 10px);
+    translate: 0 -50%;
     z-index: 30;
     min-width: 190px;
     background: var(--surface);
@@ -1020,7 +856,7 @@
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: none;
-    padding: calc(var(--fade-top) + 36px) 20px 12vh;
+    padding: calc(var(--fade-top) + 36px) 52px 12vh 20px;
     mask-image: linear-gradient(
       to bottom,
       transparent 0,
@@ -1379,17 +1215,13 @@
   }
 
   @media (max-width: 900px) {
-    .lyrics-page.fullscreen {
-      flex-direction: column;
-    }
     .art-col {
-      width: 100%;
+      display: none;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .line,
-    .lyr-icon,
     .dots span,
     .mini-switch span {
       transition: none !important;

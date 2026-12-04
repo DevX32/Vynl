@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
   import { onMount } from "svelte";
+  import { fade } from "svelte/transition";
   import { refreshLibrary } from "@state/library.svelte";
   import {
     getCurrentTrack,
@@ -8,9 +9,9 @@
   import { clearPlayError, seekOffset } from "@lib/playback.svelte";
   import { isInputField, shouldYieldToTarget } from "@state/shortcuts.svelte";
   import { getCurrentPlayError } from "@state/player.svelte";
-  import { getLyricsOpen, closeLyrics } from "@state/player.svelte";
+  import { getLyricsOpen, closeLyrics, toggleLyrics } from "@state/player.svelte";
   import NowPlayingArt from "./NowPlayingArt.svelte";
-  import LyricsOverlay from "./LyricsOverlay.svelte";
+  import LyricsPage from "../lyrics/LyricsPage.svelte";
   import ArtBackdrop from "../../components/ArtBackdrop.svelte";
 
   let {
@@ -63,23 +64,28 @@
   });
 </script>
 
-<section class="player-page">
+<section class="player-page" class:lyrics-open={getLyricsOpen()}>
   {#if track?.cover}
     <ArtBackdrop path={track.cover} />
   {/if}
   <div class="stage">
-    <div class="main-col">
-      <NowPlayingArt
-        current={track}
-        playing={getIsTrackPlaying()}
-        {playError}
-        {scanning}
-        showLyricsButton={false}
-      />
-      {#if getLyricsOpen()}
-        <LyricsOverlay onclose={closeLyrics} />
-      {/if}
-    </div>
+    {#if getLyricsOpen()}
+      <div class="stage-pane" in:fade={{ duration: 180 }} out:fade={{ duration: 120 }}>
+        <LyricsPage onclose={closeLyrics} fullscreen={true} />
+      </div>
+    {:else}
+      <div class="stage-pane" in:fade={{ duration: 180 }} out:fade={{ duration: 120 }}>
+        <NowPlayingArt
+          current={track}
+          playing={getIsTrackPlaying()}
+          {playError}
+          {scanning}
+          lyricsOpen={false}
+          onToggleLyrics={toggleLyrics}
+          showLyricsButton={false}
+        />
+      </div>
+    {/if}
   </div>
 </section>
 
@@ -100,16 +106,28 @@
     min-height: 0;
     min-width: 0;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
     position: relative;
     z-index: 2;
+    padding: 24px;
   }
 
-  .main-col {
-    position: relative;
-    min-width: 0;
+  .stage-pane {
+    grid-area: 1 / 1;
     min-height: 0;
+    min-width: 0;
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .player-page.lyrics-open .stage-pane {
+    align-items: stretch;
+    justify-content: stretch;
+  }
+
+  .stage :global(.lyrics-page.fullscreen) {
+    width: 100%;
+    height: 100%;
+    padding: 0;
   }
 </style>

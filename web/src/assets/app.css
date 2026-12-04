@@ -50,7 +50,7 @@
   --amber: #d9a15c;
   --accent-text: #161128;
   --vynl: #14141c;
-  --vynl-disc: min(272px, 32vh);
+  --vynl-disc: clamp(240px, 33vh, 360px);
   --scrollbar: rgba(240, 240, 240, 0.12);
   --scrollbar-hover: rgba(240, 240, 240, 0.22);
   --placeholder-glow: rgba(134, 133, 239, 0.08);
