@@ -131,7 +131,7 @@ function persist(): void {
 function commit(next: TasteEntry[]): void {
   _entries = next;
   persist();
-  scheduleCloudSyncPush();
+  scheduleCloudSyncPush(4000, { taste: true });
 }
 
 function mergeTaste(local: TasteEntry[], stored: TasteEntry[]): TasteEntry[] {

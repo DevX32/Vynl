@@ -129,7 +129,7 @@ export async function patchSettings(patch: Partial<Settings>): Promise<void> {
     _settings = updated;
     if (patch.theme !== undefined) applyTheme(updated.theme);
     if (patch.accentColor !== undefined) applyAccentColor(updated.accentColor);
-    scheduleCloudSyncPush();
+    scheduleCloudSyncPush(4000, { settings: true });
   });
   _settingsQueue = job.catch(() => {});
   job.catch(() => {

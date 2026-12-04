@@ -219,7 +219,8 @@ export const vynl = {
 
   syncNow: (): Promise<unknown> => cmd("sync_now", {}),
 
-  markSyncDirty: (): Promise<void> => cmd("sync_mark_dirty"),
+  markSyncDirty: (parts?: { settings?: boolean; playlists?: boolean; taste?: boolean }): Promise<void> =>
+    cmd("sync_mark_dirty", parts ?? {}),
 
   syncResolveMissingSource: (path: string): Promise<string | null> =>
     cmd("sync_resolve_missing_source", { path }),

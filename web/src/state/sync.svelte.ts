@@ -54,6 +54,7 @@ async function runCloudSyncPush(): Promise<void> {
   updateSyncing();
   try {
     await vynl.syncPush();
+    _pendingParts = { settings: false, playlists: false, taste: false };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     if (msg.includes("Conflict:")) {
@@ -73,9 +74,21 @@ async function runCloudSyncPush(): Promise<void> {
   }
 }
 
-export function scheduleCloudSyncPush(delay = 4000): void {
+let _pendingParts = { settings: false, playlists: false, taste: false };
+function markPendingParts(parts?: { settings?: boolean; playlists?: boolean; taste?: boolean }) {
+  if (!parts) { _pendingParts.settings = _pendingParts.playlists = _pendingParts.taste = true; return; }
+  if (parts.settings) _pendingParts.settings = true;
+  if (parts.playlists) _pendingParts.playlists = true;
+  if (parts.taste) _pendingParts.taste = true;
+}
+
+export function scheduleCloudSyncPush(
+  delay = 4000,
+  parts?: { settings?: boolean; playlists?: boolean; taste?: boolean },
+): void {
   if (!_status.signedIn) return;
-  void vynl.markSyncDirty().catch(() => {});
+  markPendingParts(parts);
+  void vynl.markSyncDirty(parts).catch(() => {});
   if (_pushTimer) clearTimeout(_pushTimer);
   _pushTimer = setTimeout(() => {
     _pushTimer = null;

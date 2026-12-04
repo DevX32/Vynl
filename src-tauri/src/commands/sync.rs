@@ -39,13 +39,30 @@ pub async fn sync_push(app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
     let output = output_dir_from_settings(&app)?;
     let settings = load_settings(&app)?;
+    match crate::services::sync::pull_sync_state(&user_data, &output).await {
+        Ok(_) => {}
+        Err(e) if e.contains(crate::services::sync::NO_REMOTE_STATE) => {}
+        Err(e) => {
+            crate::services::sync::record_sync_error(&user_data, &e);
+            return Err(e);
+        }
+    }
     crate::services::sync::push_sync_state(&user_data, &output, &settings).await
 }
 
 #[tauri::command]
-pub fn sync_mark_dirty(app: AppHandle) -> Result<(), String> {
+pub fn sync_mark_dirty(
+    app: AppHandle,
+    settings: Option<bool>,
+    playlists: Option<bool>,
+    taste: Option<bool>,
+) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
-    crate::services::sync::mark_sync_dirty(&user_data);
+    let all_none = settings.is_none() && playlists.is_none() && taste.is_none();
+    let s = settings.unwrap_or(all_none);
+    let p = playlists.unwrap_or(all_none);
+    let t = taste.unwrap_or(all_none);
+    crate::services::sync::mark_sync_dirty_parts(&user_data, s, p, t);
     Ok(())
 }
 
