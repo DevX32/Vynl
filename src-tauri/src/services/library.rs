@@ -220,7 +220,7 @@ fn extract_or_cache_cover(
 }
 
 pub fn remove_cached_cover(user_data_dir: &Path, track_id: Option<&str>, scan_path: &str) {
-    let mtime_ms = file_times(Path::new(scan_path)).0;
+    let mtime_ms = file_meta(Path::new(scan_path)).0;
     let candidates = [
         track_id.map(str::to_string),
         Some(track_hash(scan_path)),
@@ -259,13 +259,14 @@ fn epoch_ms(t: std::time::SystemTime) -> u64 {
         .unwrap_or(0)
 }
 
-fn file_times(file: &Path) -> (u64, u64) {
+fn file_meta(file: &Path) -> (u64, u64, u64) {
     match fs::metadata(file) {
         Ok(m) => (
             m.modified().map(epoch_ms).unwrap_or(0),
             m.created().map(epoch_ms).unwrap_or(0),
+            m.len(),
         ),
-        Err(_) => (0, 0),
+        Err(_) => (0, 0, 0),
     }
 }
 
@@ -276,7 +277,7 @@ fn resolve_added_at(hint: Option<u64>, created_ms: u64, mtime_ms: u64) -> u64 {
 }
 
 fn fallback_track(file: &Path, added_at_hint: Option<u64>) -> LibraryTrack {
-    let (mtime_ms, created_ms) = file_times(file);
+    let (mtime_ms, created_ms, size) = file_meta(file);
     let added_at_ms = resolve_added_at(added_at_hint, created_ms, mtime_ms);
 
     let hash = track_hash(&file.to_string_lossy());
@@ -306,6 +307,7 @@ fn fallback_track(file: &Path, added_at_hint: Option<u64>) -> LibraryTrack {
         lyrics: None,
         ext,
         mtime: Some(mtime_ms),
+        size: Some(size),
         added_at: Some(added_at_ms),
     }
 }
@@ -352,6 +354,7 @@ fn probe_file(file: &Path, user_data_dir: &Path, added_at_hint: Option<u64>) -> 
         lyrics: p.lyrics,
         ext: fallback.ext,
         mtime: fallback.mtime,
+        size: fallback.size,
         added_at: fallback.added_at,
     }
 }
@@ -417,12 +420,17 @@ fn scan_library_incremental_unlocked(
         let cached = existing_map.get(path_str.as_str());
 
         if let Some(cached) = cached {
-            let (current_mtime, current_created) = file_times(file);
+            let (current_mtime, current_created, current_size) = file_meta(file);
 
-            if cached.mtime == Some(current_mtime) && current_mtime > 0 {
+            let mtime_ok = cached.mtime == Some(current_mtime) && current_mtime > 0;
+            let size_ok = cached.size.is_none() || cached.size == Some(current_size);
+            if mtime_ok && size_ok {
                 let mut track = (*cached).clone();
                 if track.added_at.unwrap_or(0) == 0 {
                     track.added_at = Some(resolve_added_at(None, current_created, current_mtime));
+                }
+                if track.size.is_none() {
+                    track.size = Some(current_size);
                 }
                 cached_tracks.push(track);
                 continue;

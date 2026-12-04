@@ -287,6 +287,8 @@ pub struct LibraryTrack {
     pub ext: String,
     pub mtime: Option<u64>,
     #[serde(default)]
+    pub size: Option<u64>,
+    #[serde(default)]
     pub added_at: Option<u64>,
 }
 
