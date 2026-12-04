@@ -363,6 +363,11 @@ const _tracksCache = new Map<
   }
 >();
 
+function normPath(p: string): string {
+  const s = p.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\/i, "").replace(/\//g, "\\");
+  return s[1] === ":" || s.startsWith("\\\\") ? s.toLowerCase() : s;
+}
+
 export function tracksOf(pl: Playlist): LibraryTrack[] {
   const library = getLibrary();
   const catalogueRevision = getCatalogueRevision();
@@ -376,7 +381,7 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
 
   if (_pathSource !== library) {
     const next = new Map<string, LibraryTrack>();
-    for (const track of library) next.set(track.path, track);
+    for (const track of library) next.set(normPath(track.path), track);
     _pathSource = library;
     _pathMap = next;
   }
@@ -384,7 +389,7 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
   const localTracks: LibraryTrack[] = [];
   for (const path of pl.paths) {
     if (isCataloguePath(path)) continue;
-    const track = _pathMap.get(path);
+    const track = _pathMap.get(normPath(path));
     if (track) localTracks.push(track);
   }
   const localSongDurations = new Map<string, number[]>();

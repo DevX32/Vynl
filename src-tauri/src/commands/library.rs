@@ -47,7 +47,9 @@ pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
     let watcher_was_running = crate::services::library::watcher_running();
     crate::services::library::start_library_watcher(app.clone(), output.clone(), user_data.clone());
 
-    if let Some(cached) = crate::services::library::load_cache(&user_data) {
+    if let Some(cached) = crate::services::library::load_cache(&user_data)
+        && !cached.is_empty()
+    {
         if !watcher_was_running {
             let app_clone = app.clone();
             tokio::task::spawn_blocking(move || {
@@ -64,13 +66,9 @@ pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
         return Ok(cached);
     }
 
-    let app_clone = app.clone();
-    tokio::task::spawn_blocking(move || {
-        let result = crate::services::library::scan_library(&output, &user_data);
-        let _ = app_clone.emit("library-updated", &result);
-        result
-    });
-    Ok(Vec::new())
+    tokio::task::spawn_blocking(move || crate::services::library::scan_library(&output, &user_data))
+        .await
+        .map_err(|e| format!("Library scan failed: {e}"))
 }
 
 #[tauri::command]
