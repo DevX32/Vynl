@@ -57,17 +57,13 @@ pub fn find_song_on_disk(
     output_dir: &Path,
     user_data_dir: &Path,
     track: &TrackMeta,
+    existing: Option<&HashMap<String, Vec<(f64, PathBuf)>>>,
 ) -> Option<PathBuf> {
-    let key = song_key(&track.title, &track.artist);
-    for found in crate::services::library::scan_cached_library(output_dir, user_data_dir).0 {
-        if song_key(&found.title, &found.artist) != key {
-            continue;
-        }
-        if same_song(found.duration, track.duration) {
-            return Some(PathBuf::from(found.path));
-        }
+    if let Some(index) = existing {
+        return find_song_in_paths(index, track);
     }
-    None
+    let index = existing_song_paths(output_dir, user_data_dir);
+    find_song_in_paths(&index, track)
 }
 
 pub fn existing_songs(output_dir: &Path, user_data_dir: &Path) -> HashMap<String, Vec<f64>> {

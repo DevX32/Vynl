@@ -330,7 +330,7 @@ impl CatalogueService {
         }
 
         if !path.is_file() {
-            let found = downloader::find_song_on_disk(output, user_data, &meta);
+            let found = downloader::find_song_on_disk(output, user_data, &meta, None);
             let Some(found) = found else {
                 return Err("The track downloaded but its file could not be found.".into());
             };
