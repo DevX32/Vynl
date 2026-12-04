@@ -83,6 +83,34 @@ pub fn existing_songs(output_dir: &Path, user_data_dir: &Path) -> HashMap<String
     map
 }
 
+pub fn existing_song_paths(
+    output_dir: &Path,
+    user_data_dir: &Path,
+) -> HashMap<String, Vec<(f64, PathBuf)>> {
+    let mut map: HashMap<String, Vec<(f64, PathBuf)>> = HashMap::new();
+    for track in crate::services::library::scan_cached_library(output_dir, user_data_dir).0 {
+        if track.title.trim().is_empty() {
+            continue;
+        }
+        map.entry(song_key(&track.title, &track.artist))
+            .or_default()
+            .push((track.duration, PathBuf::from(track.path)));
+    }
+    map
+}
+
+pub fn find_song_in_paths(
+    existing: &HashMap<String, Vec<(f64, PathBuf)>>,
+    track: &TrackMeta,
+) -> Option<PathBuf> {
+    let key = song_key(&track.title, &track.artist);
+    existing
+        .get(&key)?
+        .iter()
+        .find(|(d, _)| same_song(*d, track.duration))
+        .map(|(_, p)| p.clone())
+}
+
 pub fn is_already_on_disk(existing: &HashMap<String, Vec<f64>>, track: &TrackMeta) -> bool {
     let Some(durations) = existing.get(&song_key(&track.title, &track.artist)) else {
         return false;

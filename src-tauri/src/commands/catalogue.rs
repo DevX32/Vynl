@@ -54,16 +54,11 @@ pub async fn check_duplicates(
     let settings = load_settings(&app)?;
     let user_data = user_data_dir(&app)?;
     let output = Path::new(&settings.output_dir);
-    let existing = crate::services::downloader::existing_songs(output, &user_data);
+    let existing = crate::services::downloader::existing_song_paths(output, &user_data);
     let mut result = HashMap::new();
     for track in &collection.tracks {
-        if crate::services::downloader::is_already_on_disk(&existing, track) {
-            let path = crate::services::downloader::find_song_on_disk(output, &user_data, track);
-            result.insert(
-                track.id.clone(),
-                path.map(|p| p.to_string_lossy().to_string())
-                    .unwrap_or_default(),
-            );
+        if let Some(path) = crate::services::downloader::find_song_in_paths(&existing, track) {
+            result.insert(track.id.clone(), path.to_string_lossy().to_string());
         }
     }
     Ok(result)

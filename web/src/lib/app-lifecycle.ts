@@ -71,11 +71,13 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
   } finally {
     hideSplash();
   }
+  let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleRefresh = () => {
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => { refreshTimer = null; void refreshPlaylists(); void refreshLibrary(); }, 800);
+  };
   const off = vynl.onDownloadEvent((e) => {
-    if (e.type === "finished") {
-      void refreshPlaylists();
-      void refreshLibrary();
-    }
+    if (e.type === "finished") scheduleRefresh();
   });
   void import("@tauri-apps/api/event").then(({ listen }) => {
     listen("sync:remote-changed", () => {
@@ -98,7 +100,7 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
       console.warn("sync status failed", e);
     }
   })();
-  return () => { off(); stopCloudSyncPolling(); };
+  return () => { off(); stopCloudSyncPolling(); if (refreshTimer) clearTimeout(refreshTimer); };
 }
 
 export function setupApp(opts: {
