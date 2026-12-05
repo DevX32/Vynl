@@ -1,4 +1,4 @@
-import { getCurrentTrack, getCurrentTime, removeFromUserQueue, removeFromContextQueue, reorderContextQueue, reorderUserQueue, setNowPlaying, advanceContextIndex, pickNextId, pickPrevId, getUserQueuePaths, getContextQueuePaths, getContextIndex, recordShuffleTrack, nowPlayingFromTrack, findTrackById, peekNextId, isSeekDragging } from "@state/now-playing.svelte";
+import { getCurrentTrack, getCurrentTime, removeFromUserQueue, removeFromContextQueue, reorderContextQueue, reorderUserQueue, setNowPlaying, advanceContextIndex, pickNextId, pickPrevId, getUserQueuePaths, getContextQueuePaths, getContextIndex, recordShuffleTrack, nowPlayingFromTrack, findTrackById, peekNextId, isSeekDragging, hasPath, samePath } from "@state/now-playing.svelte";
 import { getCrossfade, getCurrentLoop, getCurrentShuffle, setPlayError } from "@state/player.svelte";
 import type { LoopMode } from "@state/player.svelte";
 import { getSleepMode } from "@state/sleep-timer.svelte";
@@ -41,7 +41,7 @@ function resolveNextTrack(
 }
 
 function consumeNextTrack(nextTrack: LibraryTrack): void {
-  if (getUserQueuePaths().includes(nextTrack.path)) {
+  if (hasPath(getUserQueuePaths(), nextTrack.path)) {
     removeFromUserQueue(nextTrack.path);
   }
   advanceContextIndex(nextTrack.id);
@@ -81,7 +81,7 @@ export function maybeStartCrossfade(position: number): boolean {
   if (remaining <= 0 || remaining > fade + CROSSFADE_TAIL) return false;
 
   const nextTrack = resolveNextTrack(true, true);
-  if (!nextTrack || nextTrack.path === np.path) return false;
+  if (!nextTrack || samePath(nextTrack.path, np.path)) return false;
   if (nextTrack.duration > 0 && nextTrack.duration < fade) return false;
 
   const nextVideoId = catalogueIdOf(nextTrack.path);
@@ -157,7 +157,7 @@ export function prev(): void {
   const prevTrack = findTrackById(prevId);
   if (!prevTrack) return;
 
-  if (getUserQueuePaths().includes(prevTrack.path)) {
+  if (hasPath(getUserQueuePaths(), prevTrack.path)) {
     removeFromUserQueue(prevTrack.path);
   }
   advanceContextIndex(prevId);
@@ -178,7 +178,7 @@ export function clearPlayError(): void {
 }
 
 export function removeQueueTrack(path: string): void {
-  if (getUserQueuePaths().includes(path)) {
+  if (hasPath(getUserQueuePaths(), path)) {
     removeFromUserQueue(path);
   } else {
     removeFromContextQueue(path);
@@ -186,7 +186,7 @@ export function removeQueueTrack(path: string): void {
 }
 
 export function reorderQueueTrack(fromPath: string, toPath: string): void {
-  if (getUserQueuePaths().includes(fromPath)) {
+  if (hasPath(getUserQueuePaths(), fromPath)) {
     reorderUserQueue(fromPath, toPath);
   } else {
     reorderContextQueue(fromPath, toPath);

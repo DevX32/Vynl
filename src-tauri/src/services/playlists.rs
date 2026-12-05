@@ -465,10 +465,14 @@ pub fn add_to_playlist(output_dir: &Path, id: &str, paths: &[String]) -> Result<
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
     let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
-    let mut existing: std::collections::HashSet<String> = pl.paths.iter().cloned().collect();
+    let mut existing: std::collections::HashSet<String> = pl
+        .paths
+        .iter()
+        .map(|p| crate::services::util::norm_path_key(p))
+        .collect();
     let mut added: Vec<String> = Vec::new();
     for p in paths {
-        if existing.insert(p.clone()) {
+        if existing.insert(crate::services::util::norm_path_key(p)) {
             pl.paths.push(p.clone());
             added.push(p.clone());
         }
@@ -497,7 +501,8 @@ pub fn add_local_replacing_stream(
     }
     pl.paths.retain(|p| p != &stream_path);
     pl.streams.retain(|t| t.id != video_id);
-    if !pl.paths.iter().any(|p| p == path) {
+    let path_key = crate::services::util::norm_path_key(path);
+    if !pl.paths.iter().any(|p| crate::services::util::norm_path_key(p) == path_key) {
         pl.paths.push(path.to_string());
         record_marks(&mut pl, &[path.to_string()], &[]);
     }
@@ -523,15 +528,16 @@ pub fn add_stream_to_playlist(
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
     let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
     let path = format!("{CATALOGUE_PREFIX}{video_id}");
-    if let Some(local) = local_path
-        && pl.paths.iter().any(|p| p == local)
-    {
-        record_marks(&mut pl, &[], std::slice::from_ref(&path));
-        pl.paths.retain(|p| p != &path);
-        pl.streams.retain(|t| t.id != video_id);
-        touch(&mut pl);
-        write_playlist(output_dir, &pl)?;
-        return Ok(pl);
+    if let Some(local) = local_path {
+        let local_key = crate::services::util::norm_path_key(local);
+        if pl.paths.iter().any(|p| crate::services::util::norm_path_key(p) == local_key) {
+            record_marks(&mut pl, &[], std::slice::from_ref(&path));
+            pl.paths.retain(|p| p != &path);
+            pl.streams.retain(|t| t.id != video_id);
+            touch(&mut pl);
+            write_playlist(output_dir, &pl)?;
+            return Ok(pl);
+        }
     }
     if !pl.paths.contains(&path) {
         pl.paths.push(path.clone());
@@ -557,7 +563,11 @@ pub fn add_streams_to_playlist(
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
     let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
     let mut added: Vec<String> = Vec::new();
-    let mut paths: HashSet<String> = pl.paths.iter().cloned().collect();
+    let mut paths: HashSet<String> = pl
+        .paths
+        .iter()
+        .map(|p| crate::services::util::norm_path_key(p))
+        .collect();
     let mut stream_index: HashMap<String, usize> = pl
         .streams
         .iter()
@@ -570,7 +580,7 @@ pub fn add_streams_to_playlist(
             continue;
         }
         let path = format!("{CATALOGUE_PREFIX}{video_id}");
-        if paths.insert(path.clone()) {
+        if paths.insert(crate::services::util::norm_path_key(&path)) {
             pl.paths.push(path.clone());
             added.push(path);
         }
@@ -597,7 +607,9 @@ pub fn remove_from_playlist(
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
     let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
-    pl.paths.retain(|p| p != track_path);
+    let key = crate::services::util::norm_path_key(track_path);
+    pl.paths
+        .retain(|p| crate::services::util::norm_path_key(p) != key);
     if let Some(video_id) = track_path.strip_prefix(CATALOGUE_PREFIX) {
         pl.streams.retain(|t| t.id != video_id);
     }

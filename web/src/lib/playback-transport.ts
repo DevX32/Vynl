@@ -1,4 +1,4 @@
-import { getCurrentTrack, getCurrentTime, patchNowPlaying, setNowPlaying, updatePlaying, clearUserQueue, removeFromUserQueue, advanceContextIndex, getUserQueuePaths, setContextQueue, recordShuffleTrack, nowPlayingFromTrack, findTrackById } from "@state/now-playing.svelte";
+import { getCurrentTrack, getCurrentTime, patchNowPlaying, setNowPlaying, updatePlaying, clearUserQueue, removeFromUserQueue, advanceContextIndex, getUserQueuePaths, setContextQueue, recordShuffleTrack, nowPlayingFromTrack, findTrackById, hasPath, pathIndex } from "@state/now-playing.svelte";
 import { getCurrentVolume, getCurrentMuted, getCurrentShuffle, getPlaybackSpeed, getReplayGain, setPlayError, setVolume } from "@state/player.svelte";
 import { vynl } from "@lib/vynl";
 import { clamp01 } from "@lib/pointer";
@@ -140,10 +140,10 @@ export function playTrack(
 
   if (contextPaths && contextPaths.length > 0) {
     clearUserQueue();
-    const startIdx = contextPaths.indexOf(track.path);
+    const startIdx = pathIndex(contextPaths, track.path);
     setContextQueue(contextPaths, startIdx >= 0 ? startIdx : 0, track.path);
   } else {
-    if (getUserQueuePaths().includes(track.path)) {
+    if (hasPath(getUserQueuePaths(), track.path)) {
       removeFromUserQueue(track.path);
     }
     advanceContextIndex(track.id);

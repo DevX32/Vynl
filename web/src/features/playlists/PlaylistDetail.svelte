@@ -538,12 +538,12 @@
             oncontextmenu={(e) => showTrackCtx(e, i)}
             onclick={() => {
               if (shouldSkipClick()) return;
-              requestPlay(trk.id, pl.paths);
+              requestPlay(trk.id, currentTracks.map((track) => track.path));
             }}
             onkeydown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                requestPlay(trk.id, pl.paths);
+                requestPlay(trk.id, currentTracks.map((track) => track.path));
               }
             }}
           >

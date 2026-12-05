@@ -104,6 +104,21 @@ export function getCurrentTime(): number {
   return currentTime;
 }
 
+function normPath(p: string): string {
+  const s = p.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\/i, "").replace(/\//g, "\\");
+  return s[1] === ":" || s.startsWith("\\\\") ? s.toLowerCase() : s;
+}
+export function pathIndex(paths: readonly string[], target: string): number {
+  const t = normPath(target);
+  return paths.findIndex((p) => normPath(p) === t);
+}
+export function hasPath(paths: readonly string[], target: string): boolean {
+  return pathIndex(paths, target) >= 0;
+}
+export function samePath(a: string, b: string): boolean {
+  return normPath(a) === normPath(b);
+}
+
 let _librarySource: LibraryTrack[] | null = null;
 let _libraryPathMap = new Map<string, LibraryTrack>();
 let _catalogueRevision = -1;
@@ -118,14 +133,14 @@ function libraryByPath(): Map<string, LibraryTrack> {
   let dirty = _pathMapDirty;
 
   if (_librarySource !== library) {
-    _libraryPathMap = new Map(library.map((track) => [track.path, track]));
+    _libraryPathMap = new Map(library.map((track) => [normPath(track.path), track]));
     _librarySource = library;
     dirty = true;
   }
 
   if (_catalogueRevision !== catalogueRevision) {
     _cataloguePathMap = new Map(
-      getCatalogueTracks().map((track) => [track.path, track]),
+      getCatalogueTracks().map((track) => [normPath(track.path), track]),
     );
     _catalogueRevision = catalogueRevision;
     dirty = true;
@@ -152,7 +167,7 @@ export function findTrackById(
 
 function findTrackByPath(path: string | null | undefined): LibraryTrack | null {
   if (!path) return null;
-  const track = libraryByPath().get(path);
+  const track = libraryByPath().get(normPath(path));
   if (track) return track;
   const catalogueId = catalogueIdFromPath(path);
   return catalogueId ? getCatalogueTrack(catalogueId) : null;
@@ -175,7 +190,7 @@ function tracksForPaths(
 ): LibraryTrack[] {
   const result: LibraryTrack[] = [];
   for (const p of paths) {
-    const t = byPath.get(p);
+    const t = byPath.get(normPath(p));
     if (t && !seen.has(t.id)) {
       seen.add(t.id);
       result.push(t);
@@ -201,15 +216,17 @@ function startShuffleSession(
   currentPath: string | null = contextQueue[startIndex] ?? null,
 ): void {
   const byPath = libraryByPath();
+  const cur = currentPath ? normPath(currentPath) : null;
   _shuffleScope =
     contextQueue.length > 0
       ? [...contextQueue]
       : getLibrary().map((track) => track.path);
   const seen = new Set<string>();
   const upcoming = _shuffleScope.filter((path) => {
-    if (path === currentPath || seen.has(path)) return false;
-    if (!byPath.has(path)) return false;
-    seen.add(path);
+    const n = normPath(path);
+    if (n === cur || seen.has(n)) return false;
+    if (!byPath.has(n)) return false;
+    seen.add(n);
     return true;
   });
 
@@ -220,12 +237,14 @@ function startShuffleSession(
 
 function refillShuffleSession(currentPath: string | null): void {
   const byPath = libraryByPath();
-  const queued = new Set(_userQueue);
+  const cur = currentPath ? normPath(currentPath) : null;
+  const queued = new Set(_userQueue.map(normPath));
   const seen = new Set<string>();
   const candidates = _shuffleScope.filter((path) => {
-    if (path === currentPath || seen.has(path)) return false;
-    if (!byPath.has(path)) return false;
-    seen.add(path);
+    const n = normPath(path);
+    if (n === cur || seen.has(n)) return false;
+    if (!byPath.has(n)) return false;
+    seen.add(n);
     return true;
   });
 
@@ -233,9 +252,9 @@ function refillShuffleSession(currentPath: string | null): void {
   if (
     _shuffleUpcoming.length === 0 &&
     currentPath &&
-    !queued.has(currentPath) &&
-    _shuffleScope.includes(currentPath) &&
-    byPath.has(currentPath)
+    !queued.has(cur!) &&
+    hasPath(_shuffleScope, currentPath) &&
+    byPath.has(normPath(currentPath))
   ) {
     _shuffleUpcoming = [currentPath];
   }
@@ -245,16 +264,16 @@ function takeShufflePath(
   currentPath: string | null,
   loop: LoopMode,
 ): string | null {
-  const scope = new Set(_shuffleScope);
+  const scope = new Set(_shuffleScope.map(normPath));
   const byPath = libraryByPath();
   _shuffleUpcoming = _shuffleUpcoming.filter(
-    (path) => scope.has(path) && byPath.has(path),
+    (path) => scope.has(normPath(path)) && byPath.has(normPath(path)),
   );
 
   if (_shuffleUpcoming.length === 0 && loop === "all") {
     refillShuffleSession(currentPath);
     _shuffleUpcoming = _shuffleUpcoming.filter(
-      (path) => scope.has(path) && byPath.has(path),
+      (path) => scope.has(normPath(path)) && byPath.has(normPath(path)),
     );
   }
 
@@ -264,15 +283,17 @@ function takeShufflePath(
 }
 
 export function recordShuffleTrack(path: string): void {
-  _shuffleUpcoming = _shuffleUpcoming.filter((queued) => queued !== path);
+  const t = normPath(path);
+  _shuffleUpcoming = _shuffleUpcoming.filter((queued) => normPath(queued) !== t);
 
-  if (_shuffleRedo[0] === path) {
+  if (_shuffleRedo[0] && normPath(_shuffleRedo[0]) === t) {
     _shuffleRedo = _shuffleRedo.slice(1);
     return;
   }
 
   _shuffleRedo = [];
-  if (_shuffleHistory[_shuffleHistory.length - 1] !== path) {
+  const last = _shuffleHistory[_shuffleHistory.length - 1];
+  if (!last || normPath(last) !== t) {
     _shuffleHistory = [..._shuffleHistory, path].slice(-SHUFFLE_HISTORY_LIMIT);
   }
 }
@@ -479,36 +500,36 @@ function refreshQueues(): void {
 
   let changed = false;
 
-  const userQueue = _userQueue.filter((path) => byPath.has(path));
+  const userQueue = _userQueue.filter((path) => byPath.has(normPath(path)));
   if (userQueue.length !== _userQueue.length) {
     _userQueue = userQueue;
     changed = true;
   }
 
-  const contextQueue = _contextQueue.filter((path) => byPath.has(path));
+  const contextQueue = _contextQueue.filter((path) => byPath.has(normPath(path)));
   if (contextQueue.length !== _contextQueue.length) {
     _contextQueue = contextQueue;
     changed = true;
   }
 
-  const scope = _shuffleScope.filter((path) => byPath.has(path));
+  const scope = _shuffleScope.filter((path) => byPath.has(normPath(path)));
   if (scope.length !== _shuffleScope.length) _shuffleScope = scope;
-  const scopePaths = new Set(scope);
+  const scopePaths = new Set(scope.map(normPath));
   const upcoming = _shuffleUpcoming.filter(
-    (path) => byPath.has(path) && scopePaths.has(path),
+    (path) => byPath.has(normPath(path)) && scopePaths.has(normPath(path)),
   );
   if (upcoming.length !== _shuffleUpcoming.length) {
     _shuffleUpcoming = upcoming;
     changed = true;
   }
 
-  const history = _shuffleHistory.filter((path) => byPath.has(path));
+  const history = _shuffleHistory.filter((path) => byPath.has(normPath(path)));
   if (history.length !== _shuffleHistory.length) {
     _shuffleHistory = history;
     changed = true;
   }
 
-  const redo = _shuffleRedo.filter((path) => byPath.has(path));
+  const redo = _shuffleRedo.filter((path) => byPath.has(normPath(path)));
   if (redo.length !== _shuffleRedo.length) {
     _shuffleRedo = redo;
     changed = true;
@@ -516,7 +537,7 @@ function refreshQueues(): void {
 
   if (contextQueue.length > 0) {
     const currentPath = _state?.path ?? null;
-    const at = currentPath ? contextQueue.indexOf(currentPath) : -1;
+    const at = currentPath ? pathIndex(contextQueue, currentPath) : -1;
     const next =
       at >= 0
         ? at
@@ -538,21 +559,21 @@ onLibraryChanged(() => {
 });
 
 export function addToQueue(path: string): void {
-  if (!_userQueue.includes(path)) {
+  if (!hasPath(_userQueue, path)) {
     _userQueue = [..._userQueue, path];
     flushNowPlaying();
   }
 }
 
 export function addToQueueFront(path: string): void {
-  if (!_userQueue.includes(path)) {
+  if (!hasPath(_userQueue, path)) {
     _userQueue = [path, ..._userQueue];
     flushNowPlaying();
   }
 }
 
 export function removeFromUserQueue(path: string): void {
-  const idx = _userQueue.indexOf(path);
+  const idx = pathIndex(_userQueue, path);
   if (idx < 0) return;
   const next = [..._userQueue];
   next.splice(idx, 1);
@@ -561,16 +582,18 @@ export function removeFromUserQueue(path: string): void {
 }
 
 function findContextSlot(path: string): number {
+  const t = normPath(path);
   const after = _contextQueue.findIndex(
-    (p, i) => i > _contextIndex && p === path,
+    (p, i) => i > _contextIndex && normPath(p) === t,
   );
   if (after >= 0) return after;
-  return _contextQueue.findIndex((p, i) => i < _contextIndex && p === path);
+  return _contextQueue.findIndex((p, i) => i < _contextIndex && normPath(p) === t);
 }
 
 export function removeFromContextQueue(path: string): void {
   const idx = findContextSlot(path);
-  const inUpcoming = _shuffleUpcoming.includes(path);
+  const t = normPath(path);
+  const inUpcoming = _shuffleUpcoming.some((p) => normPath(p) === t);
   if (idx < 0 && !inUpcoming) return;
 
   if (idx >= 0) {
@@ -581,21 +604,21 @@ export function removeFromContextQueue(path: string): void {
     flushNowPlaying();
   }
   if (inUpcoming) {
-    _shuffleUpcoming = _shuffleUpcoming.filter((queued) => queued !== path);
+    _shuffleUpcoming = _shuffleUpcoming.filter((queued) => normPath(queued) !== t);
   }
 }
 
 export function reorderUserQueue(fromPath: string, toPath: string): void {
-  const from = _userQueue.indexOf(fromPath);
-  const to = _userQueue.indexOf(toPath);
+  const from = pathIndex(_userQueue, fromPath);
+  const to = pathIndex(_userQueue, toPath);
   if (from === to || from < 0 || to < 0) return;
   _userQueue = moveItem(_userQueue, from, to);
   flushNowPlaying();
 }
 
 export function reorderContextQueue(fromPath: string, toPath: string): void {
-  const shuffleFrom = _shuffleUpcoming.indexOf(fromPath);
-  const shuffleTo = _shuffleUpcoming.indexOf(toPath);
+  const shuffleFrom = pathIndex(_shuffleUpcoming, fromPath);
+  const shuffleTo = pathIndex(_shuffleUpcoming, toPath);
   if (shuffleFrom >= 0 && shuffleTo >= 0 && shuffleFrom !== shuffleTo) {
     _shuffleUpcoming = moveItem(_shuffleUpcoming, shuffleFrom, shuffleTo);
   }
@@ -626,7 +649,7 @@ export function pickNextId(
   loop: LoopMode,
 ): string | null {
   const byPath = libraryByPath();
-  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(path);
+  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(normPath(path));
 
   if (loop === "one" && currentId) {
     return currentId;
@@ -694,7 +717,7 @@ export function peekNextId(
   loop: LoopMode,
 ): string | null {
   const byPath = libraryByPath();
-  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(path);
+  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(normPath(path));
 
   if (loop === "one" && currentId) return currentId;
 
@@ -758,7 +781,7 @@ export function peekPrevId(
   loop: LoopMode,
 ): string | null {
   const byPath = libraryByPath();
-  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(path);
+  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(normPath(path));
 
   if (shuffle) {
     const currentPath = findTrackById(currentId)?.path;
@@ -797,7 +820,7 @@ export function pickPrevId(
   loop: LoopMode,
 ): string | null {
   const byPath = libraryByPath();
-  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(path);
+  const trackAt = (path: string): LibraryTrack | undefined => byPath.get(normPath(path));
 
   if (shuffle) {
     const currentPath = findTrackById(currentId)?.path;
@@ -838,7 +861,7 @@ export function pickPrevId(
 export function advanceContextIndex(newTrackId: string): void {
   const track = findTrackById(newTrackId);
   if (!track) return;
-  const idx = _contextQueue.indexOf(track.path);
+  const idx = pathIndex(_contextQueue, track.path);
   if (idx >= 0) {
     _contextIndex = idx;
   }
