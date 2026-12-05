@@ -13,9 +13,13 @@ let _unlisten: (() => void) | null = null;
 let _checkedOnce = false;
 let _checkedAt: number | null = null;
 let _restartTimer: ReturnType<typeof setTimeout> | null = null;
+let _checkTimer: ReturnType<typeof setInterval> | null = null;
+let _retryTimer: ReturnType<typeof setTimeout> | null = null;
 
 const RESTART_DELAY_MS = 900;
 const RESTART_FALLBACK_MS = 10_000;
+const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000;
+const STALE_CHECK_MS = 30 * 60 * 1000;
 
 export function getUpdateCheckedAt(): number | null {
   return _checkedAt;
@@ -89,11 +93,31 @@ function ensureListener(): void {
   });
 }
 
+function checkIfStale(): void {
+  if (_checkedAt && Date.now() - _checkedAt < STALE_CHECK_MS) return;
+  void checkForAppUpdate(true, false);
+}
+
 export async function initAppUpdate(): Promise<void> {
   ensureListener();
   if (_checkedOnce) return;
   _checkedOnce = true;
   await checkForAppUpdate();
+  if (!_checkTimer) {
+    _checkTimer = setInterval(() => { void checkForAppUpdate(true, false); }, CHECK_INTERVAL_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") checkIfStale(); };
+    const onOnline = () => checkIfStale();
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
+    import.meta.hot?.dispose(() => {
+      if (_checkTimer) { clearInterval(_checkTimer); _checkTimer = null; }
+      if (_retryTimer) { clearTimeout(_retryTimer); _retryTimer = null; }
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
+    });
+  }
 }
 
 export async function checkForAppUpdate(
@@ -102,19 +126,26 @@ export async function checkForAppUpdate(
 ): Promise<void> {
   if (_checking) return;
   _checking = true;
+  let failed = false;
   try {
     const next = await vynl.checkAppUpdate(force);
     applyStatus(next);
     if (next.error) {
+      failed = true;
       if (notify) toasts.error(t("update.checkFailed", { error: next.error }));
-    } else if (notify && !next.available) {
-      toasts.success(t("update.upToDate"));
+    } else {
+      if (_retryTimer) { clearTimeout(_retryTimer); _retryTimer = null; }
+      if (notify && !next.available) toasts.success(t("update.upToDate"));
     }
   } catch (e) {
+    failed = true;
     if (notify) toasts.error(t("update.checkFailed", { error: errText(e) }));
   } finally {
     _checking = false;
     _checkedAt = Date.now();
+    if (failed && !_retryTimer && !notify) {
+      _retryTimer = setTimeout(() => { _retryTimer = null; void checkForAppUpdate(true, false); }, 60_000);
+    }
   }
 }
 
