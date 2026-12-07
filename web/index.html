@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Vynl</title>
+    <script src="/boot.js"></script>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/Sora-Variable.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/splash.css" />
+  </head>
+  <body>
+    <div id="splash">
+      <div class="logo-wrap">
+        <img class="logo" src="/icon.png" alt="Vynl" />
+      </div>
+      <div class="label-wrap">
+        <span class="letter">V</span>
+        <span class="letter">Y</span>
+        <span class="letter">N</span>
+        <span class="letter">L</span>
+      </div>
+    </div>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

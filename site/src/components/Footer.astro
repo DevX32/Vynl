@@ -1,0 +1,23 @@
+---
+const year = new Date().getFullYear()
+---
+
+<footer class="footer">
+  <div class="container">
+    <p class="copyright">© {year} Vynl</p>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    position: relative;
+    z-index: 1;
+    padding-block: 40px 32px;
+  }
+
+  .copyright {
+    color: var(--faint);
+    font-size: 14.5px;
+    text-align: center;
+  }
+</style>

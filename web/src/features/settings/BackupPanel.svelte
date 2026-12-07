@@ -1,0 +1,185 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { Download, RefreshCw } from "lucide-svelte";
+  import { t } from "@lib/i18n";
+  import { vynl } from "@lib/vynl";
+  import { toasts } from "@lib/notch";
+  import { getCurrentPlaylists, refreshPlaylists } from "@state/playlists.svelte";
+  import Button from "@components/Button.svelte";
+  import SettingRow from "./SettingRow.svelte";
+  import type { ExportSummary } from "@lib/types";
+
+  let exporting = $state(false);
+  let lastExport = $state<ExportSummary | null>(null);
+  let trackCount = $state<number | null>(null);
+  let libraryError = $state<string | null>(null);
+
+  const playlistCount = $derived(getCurrentPlaylists().length);
+
+  const busy = $derived(exporting || trackCount === null || trackCount === 0);
+
+  const exportHint = $derived.by(() => {
+    if (libraryError) return libraryError;
+    const base =
+      trackCount === null
+        ? t("common.loading")
+        : trackCount === 0
+          ? t("backup.nothingToExport")
+          : t("backup.contentsHint", {
+              tracks: trackCount,
+              playlists: playlistCount,
+            });
+    if (!lastExport) return base;
+    if (lastExport.playlistCount > 0) {
+      return `${base} ${t("backup.lastExportPlaylists", {
+        tracks: lastExport.trackCount,
+        playlists: lastExport.playlistCount,
+        bytes: fmtBytes(lastExport.bytes),
+        format: lastExport.format.toUpperCase(),
+      })}`;
+    }
+    return `${base} ${t("backup.lastExport", {
+      tracks: lastExport.trackCount,
+      bytes: fmtBytes(lastExport.bytes),
+      format: lastExport.format.toUpperCase(),
+    })}`;
+  });
+
+  async function loadLibrary(): Promise<void> {
+    libraryError = null;
+    trackCount = null;
+    try {
+      const [tracks] = await Promise.all([vynl.getLibrary(), refreshPlaylists()]);
+      trackCount = tracks.length;
+    } catch {
+      trackCount = 0;
+      libraryError = t("backup.libraryLoadFailed");
+    }
+  }
+
+  onMount(() => {
+    void loadLibrary();
+  });
+
+  function fmtBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function runExport(): Promise<void> {
+    if (exporting) return;
+    exporting = true;
+    try {
+      const result = await vynl.exportBackup();
+      if (!result) return;
+      lastExport = result;
+      const params = {
+        tracks: result.trackCount,
+        playlists: result.playlistCount,
+        path: result.path,
+      };
+      toasts.success(
+        result.playlistCount > 0 ? t("backup.savedPlaylists", params) : t("backup.saved", params),
+        6000,
+      );
+    } catch (e) {
+      toasts.error(
+        t("backup.failed", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+        6000,
+      );
+    } finally {
+      exporting = false;
+    }
+  }
+</script>
+
+<div class="panel">
+  <div class="group-head first">
+    <span class="label mono">{t("backup.title")}</span>
+  </div>
+  <div class="section flush">
+    <div class="hint mono">{t("backup.hint")}</div>
+  </div>
+
+  <div class="rows">
+    <SettingRow label={t("backup.contents")} hint={exportHint}>
+      {#snippet control()}
+        <div class="export-controls">
+          {#if libraryError}
+            <Button size="sm" variant="ghost" onclick={() => void loadLibrary()}>
+              <RefreshCw size={13} stroke-width={1.5} />
+              {t("common.retry")}
+            </Button>
+          {:else}
+            <Button size="sm" disabled={busy} onclick={runExport}>
+              <Download size={13} stroke-width={1.5} />
+              {exporting ? t("backup.exporting") : t("backup.export")}
+            </Button>
+          {/if}
+        </div>
+      {/snippet}
+    </SettingRow>
+  </div>
+</div>
+
+<style>
+  .panel {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .section {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .section.flush {
+    padding-top: 10px;
+  }
+
+  .group-head {
+    padding: 14px 16px 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .panel > .group-head.first {
+    padding-top: 16px;
+  }
+
+  .rows {
+    border-top: 1px solid var(--line);
+  }
+
+  .rows > :global(.row + .row) {
+    border-top: 1px solid var(--line);
+  }
+
+  .export-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .label {
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+  }
+
+  .hint {
+    font-size: 11px;
+    color: var(--faint);
+    line-height: 1.5;
+  }
+</style>

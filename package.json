@@ -1,0 +1,39 @@
+{
+  "name": "vynl",
+  "version": "1.0.0",
+  "description": "A minimal music player",
+  "author": "DevX32",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "svelte-check",
+    "format": "prettier --write \"web/src/**/*.{ts,svelte,css}\"",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
+    "@tauri-apps/cli": "^2.11.4",
+    "lightningcss": "^1.33.0",
+    "prettier": "^3.10.2",
+    "prettier-plugin-svelte": "^4.2.0",
+    "svelte": "^5.57.0",
+    "svelte-check": "^4.7.6",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.6"
+  },
+  "dependencies": {
+    "@blobatar/svelte": "^2.7.0",
+    "@tauri-apps/api": "^2.12.1",
+    "@tauri-apps/plugin-clipboard-manager": "~2.5.0",
+    "@tauri-apps/plugin-deep-link": "^2.6.3",
+    "@tauri-apps/plugin-log": "~2.10.2",
+    "@tauri-apps/plugin-opener": "~2.7.3",
+    "@tauri-apps/plugin-process": "~2.4.0",
+    "blobatar": "^2.7.0",
+    "lucide-svelte": "^1.0.1"
+  }
+}

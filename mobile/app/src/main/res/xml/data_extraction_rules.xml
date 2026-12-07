@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="vynl.xml" />
+        <exclude domain="sharedpref" path="vynl_cloud.xml" />
+        <exclude domain="sharedpref" path="vynl_pending_tombstones.xml" />
+        <exclude domain="sharedpref" path="vynl_avatar.xml" />
+        <exclude domain="database" path="vynl.db" />
+        <exclude domain="database" path="vynl.db-shm" />
+        <exclude domain="database" path="vynl.db-wal" />
+        <exclude domain="file" path="music/" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="vynl.xml" />
+        <exclude domain="sharedpref" path="vynl_cloud.xml" />
+        <exclude domain="sharedpref" path="vynl_pending_tombstones.xml" />
+        <exclude domain="sharedpref" path="vynl_avatar.xml" />
+        <exclude domain="database" path="vynl.db" />
+        <exclude domain="database" path="vynl.db-shm" />
+        <exclude domain="database" path="vynl.db-wal" />
+        <exclude domain="file" path="music/" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,677 @@
+use crate::commands::types::{ALL_TOOLS, ToolNameEnum, ToolState, ToolStatus};
+use crate::services::{process, util};
+use std::cmp::Ordering;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::str::FromStr;
+use std::sync::OnceLock;
+use std::time::Duration;
+use tauri::{AppHandle, Emitter};
+use tokio::io::AsyncWriteExt;
+
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+const PROBE_CACHE_TTL: Duration = Duration::from_secs(10);
+const TOOL_PATH_TTL: Duration = Duration::from_secs(60);
+const PROGRESS_EMIT_STEP: f64 = 1.0;
+
+fn bin_dir(user_data_dir: &Path) -> PathBuf {
+    user_data_dir.join("bin")
+}
+
+pub fn user_data_search_roots(user_data_dir: &Path) -> Vec<PathBuf> {
+    std::iter::once(user_data_dir.to_path_buf())
+        .chain(legacy_user_data_dirs(user_data_dir))
+        .collect()
+}
+
+fn legacy_user_data_dirs(current: &Path) -> Vec<PathBuf> {
+    const LEGACY_IDS: &[&str] = &["vynl.app"];
+
+    let Some(parent) = current.parent() else {
+        return Vec::new();
+    };
+
+    LEGACY_IDS
+        .iter()
+        .map(|id| parent.join(id))
+        .filter(|legacy| legacy != current && legacy.exists())
+        .collect()
+}
+
+fn tmp_dir(user_data_dir: &Path) -> PathBuf {
+    user_data_dir.join("tmp")
+}
+
+fn exe_name(name: &str) -> String {
+    if cfg!(target_os = "windows") {
+        format!("{}.exe", name)
+    } else {
+        name.to_string()
+    }
+}
+
+fn parse_tool(name: &str) -> Result<ToolNameEnum, String> {
+    ToolNameEnum::from_str(name)
+}
+
+fn tool_exe(tool: ToolNameEnum) -> String {
+    exe_name(tool.as_str())
+}
+
+fn run_which(shell_cmd: Command) -> Option<String> {
+    let mut command = process::hidden_std(shell_cmd);
+    command
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+
+    let output = command.output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let line = stdout.lines().next()?.trim();
+    if line.is_empty() {
+        None
+    } else {
+        Some(line.to_string())
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+const FALLBACK_BIN_DIRS: &[&str] = &[
+    "/usr/local/bin",
+    "/usr/bin",
+    "/bin",
+    "/opt/homebrew/bin",
+    "/home/linuxbrew/.linuxbrew/bin",
+    "/snap/bin",
+    "/var/lib/flatpak/exports/bin",
+];
+
+#[cfg(not(target_os = "windows"))]
+fn which_in_login_shell(name: &str) -> Option<String> {
+    let shell = "/bin/sh";
+    let mut cmd = Command::new(shell);
+    cmd.arg("-c").arg("command -v $1").arg("--").arg(name);
+    run_which(cmd)
+}
+
+#[cfg(not(target_os = "windows"))]
+fn which_in_common_dirs(name: &str) -> Option<String> {
+    FALLBACK_BIN_DIRS
+        .iter()
+        .map(|dir| Path::new(dir).join(name))
+        .find(|path| path.is_file())
+        .map(|path| path.to_string_lossy().to_string())
+}
+
+fn which(name: &str) -> Option<String> {
+    if cfg!(target_os = "windows") {
+        let mut cmd = Command::new("where");
+        cmd.arg(name);
+        return run_which(cmd);
+    }
+
+    let mut cmd = Command::new("which");
+    cmd.arg(name);
+    if let Some(found) = run_which(cmd) {
+        return Some(found);
+    }
+
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(found) = which_in_login_shell(name) {
+            return Some(found);
+        }
+        if let Some(found) = which_in_common_dirs(name) {
+            return Some(found);
+        }
+    }
+
+    None
+}
+
+fn parse_version(tool: ToolNameEnum, raw: &str) -> Option<String> {
+    let line = raw.trim();
+    if line.is_empty() {
+        return None;
+    }
+
+    let candidate = match tool {
+        ToolNameEnum::YtDlp => line,
+    };
+
+    let token = candidate.trim_start_matches(['v', 'V']);
+    if token.is_empty() {
+        None
+    } else {
+        Some(token.to_string())
+    }
+}
+
+async fn version_of(bin: &str, args: &[&str]) -> Option<String> {
+    let mut command = process::hidden_tokio(tokio::process::Command::new(bin));
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+
+    let output = tokio::time::timeout(PROBE_TIMEOUT, command.output())
+        .await
+        .ok()?
+        .ok()?;
+    let combined = format!(
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let line = combined.lines().next()?.trim();
+    if line.is_empty() {
+        None
+    } else {
+        Some(line.to_string())
+    }
+}
+
+fn resolve_binary(name: &str, user_data_dir: &Path) -> Option<String> {
+    let exe = exe_name(name);
+
+    for dir in user_data_search_roots(user_data_dir) {
+        let local = bin_dir(&dir).join(&exe);
+        if local.exists() {
+            return Some(local.to_string_lossy().to_string());
+        }
+    }
+
+    if let Some(system_path) = which(name) {
+        return Some(system_path);
+    }
+
+    None
+}
+
+fn numeric_version(v: &str) -> Option<Vec<u32>> {
+    let token = v
+        .split(|c: char| !c.is_ascii_digit() && c != '.')
+        .find(|t| !t.is_empty())?;
+    let parts: Vec<u32> = token
+        .split('.')
+        .map(str::parse)
+        .collect::<Result<_, _>>()
+        .ok()?;
+    (parts.len() >= 2).then_some(parts)
+}
+
+fn compare_versions(a: &[u32], b: &[u32]) -> Ordering {
+    for i in 0..a.len().max(b.len()) {
+        match a
+            .get(i)
+            .copied()
+            .unwrap_or(0)
+            .cmp(&b.get(i).copied().unwrap_or(0))
+        {
+            Ordering::Equal => continue,
+            other => return other,
+        }
+    }
+    Ordering::Equal
+}
+
+fn has_update(installed: &str, latest_tag: &str) -> Option<bool> {
+    let latest = numeric_version(latest_tag)?;
+    let current = numeric_version(installed)?;
+    Some(compare_versions(&latest, &current) == Ordering::Greater)
+}
+
+fn update_repo(tool: ToolNameEnum) -> &'static str {
+    match tool {
+        ToolNameEnum::YtDlp => "yt-dlp/yt-dlp",
+    }
+}
+
+async fn download_file(
+    client: &reqwest::Client,
+    url: &str,
+    dest: &Path,
+    app_handle: &AppHandle,
+    tool: ToolNameEnum,
+) -> Result<(), String> {
+    let resp = client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("HTTP request failed: {e}"))?;
+
+    if !resp.status().is_success() {
+        let status = resp.status();
+        let body = resp.text().await.unwrap_or_default();
+        let _ = tokio::fs::remove_file(dest).await;
+        return Err(format!(
+            "HTTP {status}: {}",
+            body.chars().take(300).collect::<String>()
+        ));
+    }
+
+    let total = resp.content_length().filter(|n| *n > 0);
+    let mut received: u64 = 0;
+    let mut last_emitted = f64::NEG_INFINITY;
+
+    let mut stream = resp;
+    let mut file = tokio::fs::File::create(dest)
+        .await
+        .map_err(|e| format!("Failed to create file: {e}"))?;
+    emit_status(
+        app_handle,
+        &ToolStatus::downloading(tool, total.map(|_| 0.0)),
+    );
+
+    while let Some(chunk) = stream.chunk().await.map_err(|e| {
+        let _ = std::fs::remove_file(dest);
+        format!("Stream read failed: {e}")
+    })? {
+        file.write_all(&chunk)
+            .await
+            .map_err(|e| format!("Write failed: {e}"))?;
+        received += chunk.len() as u64;
+
+        let Some(total) = total else { continue };
+        let progress = (received as f64 / total as f64 * 100.0).min(100.0);
+        if progress - last_emitted < PROGRESS_EMIT_STEP {
+            continue;
+        }
+        last_emitted = progress;
+
+        emit_status(app_handle, &ToolStatus::downloading(tool, Some(progress)));
+    }
+
+    file.flush()
+        .await
+        .map_err(|e| format!("Flush failed: {e}"))?;
+    Ok(())
+}
+
+fn emit_status(app_handle: &AppHandle, status: &ToolStatus) {
+    let _ = app_handle.emit("vynl:tools:update", status);
+}
+
+async fn check_single_tool(tool: ToolNameEnum, user_data_dir: PathBuf) -> ToolStatus {
+    let name = tool.as_str();
+
+    let bin = match tokio::task::spawn_blocking(move || resolve_binary(name, &user_data_dir)).await
+    {
+        Ok(bin) => bin,
+        Err(_) => return ToolStatus::failed(tool, "probe failed"),
+    };
+
+    let Some(path) = bin else {
+        return ToolStatus::new(tool, ToolState::Missing);
+    };
+
+    let version = version_of(&path, tool.version_args())
+        .await
+        .and_then(|raw| parse_version(tool, &raw));
+
+    ToolStatus::new(tool, ToolState::Ok).found(path, version)
+}
+
+struct ProbeCache {
+    user_data_dir: PathBuf,
+    at: std::time::Instant,
+    statuses: Vec<ToolStatus>,
+}
+
+fn probe_cache() -> &'static tokio::sync::Mutex<Option<ProbeCache>> {
+    static CACHE: OnceLock<tokio::sync::Mutex<Option<ProbeCache>>> = OnceLock::new();
+    CACHE.get_or_init(|| tokio::sync::Mutex::new(None))
+}
+
+async fn probe_all(
+    user_data_dir: &Path,
+    app_handle: &AppHandle,
+    use_cache: bool,
+) -> Vec<ToolStatus> {
+    if use_cache {
+        let guard = probe_cache().lock().await;
+        if let Some(cache) = guard.as_ref()
+            && cache.user_data_dir == user_data_dir
+            && cache.at.elapsed() < PROBE_CACHE_TTL
+        {
+            return cache.statuses.clone();
+        }
+    }
+
+    let dir = user_data_dir.to_path_buf();
+    let mut set = tokio::task::JoinSet::new();
+    for tool in ALL_TOOLS {
+        set.spawn(check_single_tool(tool, dir.clone()));
+    }
+
+    let mut statuses = Vec::with_capacity(ALL_TOOLS.len());
+    while let Some(joined) = set.join_next().await {
+        let Ok(status) = joined else { continue };
+        emit_status(app_handle, &status);
+        statuses.push(status);
+    }
+
+    *probe_cache().lock().await = Some(ProbeCache {
+        user_data_dir: user_data_dir.to_path_buf(),
+        at: std::time::Instant::now(),
+        statuses: statuses.clone(),
+    });
+
+    statuses
+}
+
+pub async fn check_tools(user_data_dir: &Path, app_handle: &AppHandle) -> Vec<ToolStatus> {
+    probe_all(user_data_dir, app_handle, true).await
+}
+
+struct ToolPathEntry {
+    name: String,
+    user_data_dir: PathBuf,
+    path: Option<String>,
+    at: std::time::Instant,
+}
+
+fn tool_path_cache() -> &'static std::sync::Mutex<Vec<ToolPathEntry>> {
+    static CACHE: OnceLock<std::sync::Mutex<Vec<ToolPathEntry>>> = OnceLock::new();
+    CACHE.get_or_init(|| std::sync::Mutex::new(Vec::new()))
+}
+
+fn cached_tool_path(name: &str, user_data_dir: &Path) -> Option<Option<String>> {
+    let cache = tool_path_cache().lock().unwrap_or_else(|e| e.into_inner());
+    cache
+        .iter()
+        .find(|e| {
+            e.name == name && e.user_data_dir == user_data_dir && e.at.elapsed() < TOOL_PATH_TTL
+        })
+        .map(|e| e.path.clone())
+}
+
+fn store_tool_path(name: &str, user_data_dir: &Path, path: Option<String>) -> Option<String> {
+    let mut cache = tool_path_cache().lock().unwrap_or_else(|e| e.into_inner());
+    cache.retain(|e| !(e.name == name && e.user_data_dir == user_data_dir));
+    cache.push(ToolPathEntry {
+        name: name.to_string(),
+        user_data_dir: user_data_dir.to_path_buf(),
+        path: path.clone(),
+        at: std::time::Instant::now(),
+    });
+    path
+}
+
+pub fn invalidate_tool_path_cache(name: Option<&str>) {
+    let mut cache = tool_path_cache().lock().unwrap_or_else(|e| e.into_inner());
+    match name {
+        Some(n) => cache.retain(|e| e.name != n),
+        None => cache.clear(),
+    }
+}
+
+pub fn get_tool_path(name: &str, user_data_dir: &Path) -> Option<String> {
+    if let Some(cached) = cached_tool_path(name, user_data_dir) {
+        return cached;
+    }
+    store_tool_path(name, user_data_dir, resolve_binary(name, user_data_dir))
+}
+
+pub fn remove_unused_binaries(user_data_dir: &Path) {
+    const UNUSED: &[&str] = &["ffmpeg", "ffprobe"];
+
+    for dir in user_data_search_roots(user_data_dir) {
+        for name in UNUSED {
+            let path = bin_dir(&dir).join(exe_name(name));
+            if path.is_file() {
+                let _ = fs::remove_file(&path);
+            }
+        }
+    }
+
+    invalidate_tool_path_cache(None);
+}
+
+struct ScratchDir(PathBuf);
+
+impl ScratchDir {
+    fn create(parent: &Path) -> Result<Self, String> {
+        let unique = format!(
+            "install-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or_default()
+        );
+        let path = parent.join(unique);
+        fs::create_dir_all(&path).map_err(|e| format!("Failed to create temp dir: {e}"))?;
+        Ok(Self(path))
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for ScratchDir {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+async fn promote(staged: &Path, dest: &Path) -> Result<(), String> {
+    let (staged, dest) = (staged.to_path_buf(), dest.to_path_buf());
+    tokio::task::spawn_blocking(move || -> std::io::Result<()> {
+        if fs::rename(&staged, &dest).is_ok() {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = fs::set_permissions(&dest, fs::Permissions::from_mode(0o755));
+            }
+            return Ok(());
+        }
+        let tmp = dest.with_extension(format!(
+            "staged-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or_default()
+        ));
+        fs::copy(&staged, &tmp)?;
+        let staged_size = fs::metadata(&tmp).map(|m| m.len()).unwrap_or(0);
+        if staged_size == 0 {
+            let _ = fs::remove_file(&tmp);
+            return Err(std::io::Error::other("the copied binary was empty"));
+        }
+        #[cfg(windows)]
+        {
+            let _ = fs::remove_file(&dest);
+        }
+        fs::rename(&tmp, &dest)?;
+        fs::remove_file(&staged)?;
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&dest, fs::Permissions::from_mode(0o755));
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| format!("Task join error: {e}"))?
+    .map_err(|e| format!("Failed to install binary: {e}"))?;
+
+    Ok(())
+}
+
+pub(crate) async fn verify_github_asset_sha256(
+    client: &reqwest::Client,
+    repo: &str,
+    filename: &str,
+    path: &Path,
+) -> Result<(), String> {
+    use sha2::Digest;
+
+    let release = latest_release(client, repo).await?;
+    let asset = release
+        .get("assets")
+        .and_then(|a| a.as_array())
+        .and_then(|assets| {
+            assets.iter().find(|a| {
+                a.get("name")
+                    .and_then(|n| n.as_str())
+                    .is_some_and(|n| n == filename)
+            })
+        })
+        .ok_or_else(|| format!("GitHub release for {repo} does not contain {filename}"))?;
+    let digest = asset
+        .get("digest")
+        .and_then(|d| d.as_str())
+        .ok_or_else(|| {
+            format!("GitHub release for {repo} does not publish a digest for {filename}")
+        })?;
+    let expected = digest
+        .strip_prefix("sha256:")
+        .ok_or_else(|| format!("unsupported digest format for {filename}: {digest}"))?;
+
+    let data = tokio::fs::read(path).await.map_err(|e| e.to_string())?;
+    let mut hasher = sha2::Sha256::new();
+    hasher.update(&data);
+    let actual = format!("{:x}", hasher.finalize());
+    if !actual.eq_ignore_ascii_case(expected) {
+        return Err(format!(
+            "checksum mismatch for {filename} (expected {expected}, got {actual})"
+        ));
+    }
+    Ok(())
+}
+
+async fn install_ytdlp(
+    client: &reqwest::Client,
+    bd: &Path,
+    td: &Path,
+    app_handle: &AppHandle,
+) -> Result<(), String> {
+    let filename = if cfg!(target_os = "windows") {
+        "yt-dlp.exe"
+    } else {
+        "yt-dlp"
+    };
+    let url = format!("https://github.com/yt-dlp/yt-dlp/releases/latest/download/{filename}");
+    let scratch = ScratchDir::create(td)?;
+    let staged = scratch.path().join(tool_exe(ToolNameEnum::YtDlp));
+    download_file(client, &url, &staged, app_handle, ToolNameEnum::YtDlp).await?;
+    verify_github_asset_sha256(client, "yt-dlp/yt-dlp", filename, &staged).await?;
+    promote(&staged, &bd.join(tool_exe(ToolNameEnum::YtDlp))).await
+}
+
+async fn latest_release(client: &reqwest::Client, repo: &str) -> Result<serde_json::Value, String> {
+    let url = format!("https://api.github.com/repos/{repo}/releases/latest");
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Failed to fetch release info: {e}"))?;
+
+    let status = resp.status();
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read release info: {e}"))?;
+
+    if !status.is_success() {
+        return Err(format!(
+            "GitHub returned {status} for {repo}: {}",
+            body.chars().take(200).collect::<String>()
+        ));
+    }
+
+    serde_json::from_str(&body).map_err(|e| format!("Invalid release JSON: {e}"))
+}
+
+fn install_lock() -> &'static tokio::sync::Mutex<()> {
+    static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
+}
+
+pub async fn install_tool(
+    user_data_dir: &Path,
+    name: &str,
+    app_handle: AppHandle,
+) -> Result<(), String> {
+    let tool = parse_tool(name)?;
+    let _guard = install_lock().lock().await;
+    emit_status(&app_handle, &ToolStatus::downloading(tool, Some(0.0)));
+
+    let bd = bin_dir(user_data_dir);
+    let td = tmp_dir(user_data_dir);
+    fs::create_dir_all(&bd).map_err(|e| format!("Failed to create bin dir: {e}"))?;
+    fs::create_dir_all(&td).map_err(|e| format!("Failed to create tmp dir: {e}"))?;
+
+    let client = util::github_client(Duration::from_secs(30))?;
+
+    match tool {
+        ToolNameEnum::YtDlp => {
+            install_ytdlp(&client, &bd, &td, &app_handle).await?;
+        }
+    }
+
+    invalidate_tool_path_cache(None);
+
+    let final_statuses = probe_all(user_data_dir, &app_handle, false).await;
+    let status = final_statuses
+        .iter()
+        .find(|s| s.name == tool)
+        .ok_or_else(|| format!("Tool {name} not found after install"))?;
+    if !matches!(status.state, ToolState::Ok) {
+        return Err(format!(
+            "Tool {name} was installed but cannot run{}",
+            status.error.as_deref().unwrap_or("")
+        ));
+    }
+
+    Ok(())
+}
+
+pub async fn check_for_updates(user_data_dir: &Path, app_handle: &AppHandle) -> Vec<ToolStatus> {
+    let mut statuses = check_tools(user_data_dir, app_handle).await;
+
+    let Ok(client) = util::github_client(Duration::from_secs(30)) else {
+        return statuses;
+    };
+
+    for tool in ALL_TOOLS {
+        let Some(status) = statuses
+            .iter_mut()
+            .find(|s| s.name == tool && s.installed && s.version.is_some())
+        else {
+            continue;
+        };
+
+        let Some(current) = status.version.clone() else {
+            continue;
+        };
+        if numeric_version(&current).is_none() {
+            continue;
+        }
+
+        let Ok(release) = latest_release(&client, update_repo(tool)).await else {
+            continue;
+        };
+        let Some(latest_tag) = release["tag_name"].as_str() else {
+            continue;
+        };
+        let Some(available) = has_update(&current, latest_tag) else {
+            continue;
+        };
+
+        status.update_available = Some(available);
+        emit_status(app_handle, status);
+    }
+
+    statuses
+}

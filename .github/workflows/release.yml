@@ -1,0 +1,226 @@
+﻿name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_BODY: |
+    - **Windows** (.exe, Windows 10+) - SmartScreen may warn (unsigned)
+    - **Linux** (.AppImage, .deb, .rpm)
+    - **Android** - APKs by CPU: arm64-v8a (most phones), armeabi-v7a / x86_64 (older/Intel).
+
+jobs:
+  verify:
+    name: Verify version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: check
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          conf="$(jq -r '.version' src-tauri/tauri.conf.json)"
+          cargo="$(sed -n 's/^version = "\(.*\)"/\1/p' src-tauri/Cargo.toml | head -n1)"
+          pkg="$(jq -r '.version' package.json)"
+          phone="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' mobile/app/build.gradle.kts | head -n1)"
+          echo "tag=$tag tauri=$conf cargo=$cargo package=$pkg phone=$phone"
+          [ "$tag" = "$conf" ] || { echo "::error::Tag v$tag != tauri.conf.json ($conf)"; exit 1; }
+          [ "$tag" = "$cargo" ] || { echo "::error::Tag v$tag != Cargo.toml ($cargo)"; exit 1; }
+          [ "$tag" = "$pkg" ] || { echo "::error::Tag v$tag != package.json ($pkg)"; exit 1; }
+          [ "$tag" = "$phone" ] || { echo "::error::Tag v$tag != mobile versionName ($phone)"; exit 1; }
+          echo "version=$tag" >> "$GITHUB_OUTPUT"
+      - name: Ensure release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists."
+          else
+            gh release create "$TAG" --title "Vynl $VERSION" --notes "$RELEASE_BODY"
+          fi
+
+  desktop:
+    name: Desktop (${{ matrix.platform }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create Supabase config
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          AUTH_REDIRECT_URL: ${{ secrets.AUTH_REDIRECT_URL }}
+        run: |
+          [ -n "${SUPABASE_URL}" ] && [ -n "${SUPABASE_ANON_KEY}" ] || { echo "::error::Missing SUPABASE_URL/SUPABASE_ANON_KEY"; exit 1; }
+          printf 'url=%s\nanonKey=%s\nauthRedirectUrl=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "${AUTH_REDIRECT_URL:-}" > supabase.properties
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Install Linux deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config curl wget file \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev libxdo-dev libssl-dev libasound2-dev
+      - name: Build and upload
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: Vynl ${{ needs.verify.outputs.version }}
+          releaseBody: ${{ env.RELEASE_BODY }}
+          releaseDraft: false
+          prerelease: false
+
+  mobile:
+    name: Android
+    needs: desktop
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create Supabase config
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          AUTH_REDIRECT_URL: ${{ secrets.AUTH_REDIRECT_URL }}
+        run: |
+          [ -n "${SUPABASE_URL}" ] && [ -n "${SUPABASE_ANON_KEY}" ] || { echo "::error::Missing SUPABASE_URL/SUPABASE_ANON_KEY"; exit 1; }
+          printf 'url=%s\nanonKey=%s\nauthRedirectUrl=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "${AUTH_REDIRECT_URL:-}" > supabase.properties
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0" "ndk;28.2.13676358"
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: mobile/rust -> target
+      - run: cargo install cargo-ndk --locked
+      - name: Decode keystore
+        working-directory: mobile
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "${KEYSTORE_B64:-}" ] || { echo "::warning::ANDROID_KEYSTORE_BASE64 not set - using debug signing"; exit 0; }
+          [ -n "${STORE_PASS:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASS:-}" ] || { echo "::error::Missing Android signing secrets"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/keystore/release.jks"
+          cat > key.properties <<EOF
+          storeFile=$RUNNER_TEMP/keystore/release.jks
+          storePassword=${STORE_PASS}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASS}
+          EOF
+      - name: Build APKs
+        working-directory: mobile
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+        run: ./gradlew :app:assembleRelease --no-daemon
+      - name: Upload APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5 6; do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            [ "$attempt" -lt 6 ] || { echo "::error::Release $TAG not found"; exit 1; }
+            sleep 15
+          done
+          version="${TAG#v}"
+          for apk in app-arm64-v8a-release.apk app-armeabi-v7a-release.apk app-x86_64-release.apk; do
+            path="mobile/app/build/outputs/apk/release/$apk"
+            [ -f "$path" ] || { echo "::error::Missing $path"; exit 1; }
+            abi="${apk#app-}"; abi="${abi%-release.apk}"
+            renamed="Vynl-mobile-${version}-${abi}.apk"
+            mv "$path" "mobile/app/build/outputs/apk/release/$renamed"
+            gh release upload "$TAG" "mobile/app/build/outputs/apk/release/$renamed" --clobber
+          done
+      - name: Upload mobile manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' mobile/app/build.gradle.kts | head -n1)"
+          build="$(sed -n 's/.*versionCode = \([0-9]*\).*/\1/p' mobile/app/build.gradle.kts | head -n1)"
+          base="https://github.com/$GH_REPO/releases/download/$TAG"
+          jq -n \
+            --arg version "$version" \
+            --argjson build "${build:-0}" \
+            --arg notes "$RELEASE_BODY" \
+            --arg base "$base" \
+            --arg short "$version" \
+            --argjson builds "$(jq -n --argjson base "${build:-0}" '{ "armeabi-v7a": ($base + 1000), "arm64-v8a": ($base + 2000), "x86_64": ($base + 4000) }')" \
+            '{version:$version,build:$build,builds:$builds,notes:$notes,apks:{"arm64-v8a":"\($base)/Vynl-mobile-\($short)-arm64-v8a.apk","armeabi-v7a":"\($base)/Vynl-mobile-\($short)-armeabi-v7a.apk","x86_64":"\($base)/Vynl-mobile-\($short)-x86_64.apk"}}' \
+            > "$RUNNER_TEMP/latest-mobile.json"
+          gh release upload "$TAG" "$RUNNER_TEMP/latest-mobile.json" --clobber
+
+  publish:
+    name: Publish
+    needs: [desktop, mobile]
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Delete failed release
+        if: needs.desktop.result != 'success' || needs.mobile.result != 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release delete "$TAG" --yes || true
+      - name: Publish release
+        if: needs.desktop.result == 'success' && needs.mobile.result == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release edit "$TAG" --draft=false
+      - name: Rebuild site
+        if: needs.desktop.result == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main
