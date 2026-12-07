@@ -22,6 +22,7 @@ export function miniTrackSnapshot(
   playing: boolean,
   shuffle: boolean,
   loop: "off" | "all" | "one",
+  lyricsOpen: boolean,
 ): MiniSyncState {
   return {
     track: track
@@ -38,6 +39,7 @@ export function miniTrackSnapshot(
     playing,
     shuffle,
     loop,
+    lyricsOpen,
   };
 }
 

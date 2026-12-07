@@ -9,7 +9,8 @@
     PhysicalSize,
   } from "@tauri-apps/api/window";
   import {
-    Maximize2,
+    Expand,
+    MicVocal,
     Music2,
     Pause,
     Play,
@@ -33,11 +34,13 @@
   } from "@lib/mini-sync";
   import { blobSrc, fmtTime } from "../../lib/format";
   import { t } from "@lib/i18n";
+  import { isInstrumental, toLyricLines } from "@lib/lyrics/parse";
+  import type { LyricLine } from "@lib/lyrics/parse";
   import type { MiniSyncState } from "@lib/types";
 
   const win = getCurrentWindow();
 
-  const WINDOW_SIZE = 240;
+  const WINDOW_SIZE = 280;
   const RIM_R = 88;
   const RIM_C = 2 * Math.PI * RIM_R;
 
@@ -45,6 +48,9 @@
   let playing = $state(false);
   let shuffle = $state(false);
   let loopMode = $state<"off" | "all" | "one">("off");
+  let lyricsOpen = $state(false);
+  let lyricLines = $state<LyricLine[]>([]);
+  let lyricsTrackPath = "";
   let time = $state(0);
   let smoothTime = $state(0);
   let tickAt = 0;
@@ -55,6 +61,7 @@
   let seeking = $state(false);
   let showVol = $state(false);
   let menuOpen = $state(false);
+  let ringAnim = 0;
 
   const VOLUME_KEY = "vynl.volume";
   const MUTED_KEY = "vynl.muted";
@@ -116,6 +123,51 @@
     return Math.min(1, Math.max(0, ratio));
   }
 
+  function activeLyricIndex(list: LyricLine[], t: number): number {
+    let lo = 0;
+    let hi = list.length - 1;
+    let idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const time = list[mid].time;
+      if (time >= 0 && time <= t) {
+        idx = mid;
+        lo = mid + 1;
+      } else if (time > t) hi = mid - 1;
+      else lo = mid + 1;
+    }
+    if (idx >= 0 && idx === list.length - 1 && t - list[idx].time > 10) return -1;
+    return idx;
+  }
+
+  async function loadMiniLyrics(next: MiniSyncState["track"]): Promise<void> {
+    const path = next?.path ?? "";
+    if (path === lyricsTrackPath) return;
+    lyricsTrackPath = path;
+    lyricLines = [];
+    if (!next) return;
+    const local = await vynl.lyricsLocal(path).catch(() => null);
+    if (lyricsTrackPath !== path) return;
+    let res = local;
+    if (!res) {
+      res = await vynl
+        .lyricsFetch({
+          title: next.title,
+          artist: next.artist,
+          album: next.album,
+          duration: next.duration,
+        })
+        .catch(() => null);
+      if (lyricsTrackPath !== path) return;
+    }
+    lyricLines = res ? toLyricLines(res) : [];
+  }
+
+  $effect(() => {
+    const next = track;
+    void loadMiniLyrics(next);
+  });
+
   function previewSeekAt(ratio: number): void {
     if (duration <= 0) return;
     previewTime = clampRatio(ratio) * duration;
@@ -123,12 +175,19 @@
 
   let seekGuard: { target: number; until: number } | null = null;
 
+  function stopRingAnim(): void {
+    if (ringAnim) cancelAnimationFrame(ringAnim);
+    ringAnim = 0;
+  }
+
   function commitSeek(value: number): void {
     if (!Number.isFinite(value)) return;
-    time = smoothTime = Math.min(duration, Math.max(0, value));
+    stopRingAnim();
+    const next = Math.min(duration, Math.max(0, value));
+    time = smoothTime = next;
     tickAt = performance.now();
-    seekGuard = { target: time, until: tickAt + 1500 };
-    sendMiniCommand({ type: "seek", value: time });
+    seekGuard = { target: next, until: tickAt + 1500 };
+    sendMiniCommand({ type: "seek", value: next });
   }
 
   function onSeekKeyDown(e: KeyboardEvent): void {
@@ -202,7 +261,7 @@
     lastTs = ts;
     if (dt > 0 && playing && !seeking && tickAt) {
       const elapsed = ts - tickAt;
-      if (elapsed < 500) {
+      if (elapsed < 2000) {
         const live = time + elapsed / 1000;
         smoothTime = duration > 0 ? Math.min(duration, live) : live;
       }
@@ -224,13 +283,25 @@
   const displayTime = $derived(seeking ? previewTime : smoothTime);
   const seekRatio = $derived(duration > 0 ? Math.min(1, displayTime / duration) : 0);
   const volPct = $derived(Math.round(volume * 100));
+  const lyricsSynced = $derived(lyricLines.some((l) => l.time >= 0));
+  const activeLyric = $derived.by(() => {
+    if (!lyricsOpen || lyricLines.length === 0) return "";
+    if (!lyricsSynced) {
+      const line = lyricLines.find((l) => l.text.trim() && !isInstrumental(l.text));
+      return line?.text ?? "";
+    }
+    const idx = activeLyricIndex(lyricLines, smoothTime);
+    if (idx < 0) return "";
+    const line = lyricLines[idx];
+    return isInstrumental(line.text) ? "♪" : line.text;
+  });
 
   const seekRad = $derived(((seekRatio * 360 - 90) * Math.PI) / 180);
   const headX = $derived(110 + RIM_R * Math.cos(seekRad));
   const headY = $derived(110 + RIM_R * Math.sin(seekRad));
 
-  const RING_R = 72;
-  const RING_STEP = 360 / 7;
+  const RING_R = 84;
+  const RING_STEP = 360 / 8;
 
   function slot(i: number): string {
     const rad = ((i * RING_STEP - 90) * Math.PI) / 180;
@@ -320,9 +391,45 @@
         if (stale) position = time;
         else seekGuard = null;
       }
+      if (tick.duration && tick.duration > 0) duration = tick.duration;
+      const endedByReset =
+        !tick.finished &&
+        !tick.playing &&
+        !seekGuard &&
+        duration > 0 &&
+        smoothTime > duration - 2 &&
+        tick.position < 0.5;
+      if (tick.finished || endedByReset) {
+        playing = false;
+        tickAt = 0;
+        time = duration;
+        stopRingAnim();
+        const from = smoothTime;
+        const start = performance.now();
+        const toFull = Math.max(0, duration - from) > 0.5 ? 180 : 0;
+        const total = toFull + 500;
+        const step = (now: number): void => {
+          const elapsed = now - start;
+          if (toFull > 0 && elapsed < toFull) {
+            smoothTime = from + (duration - from) * (elapsed / toFull);
+          } else {
+            const p = Math.min(1, (elapsed - toFull) / 500);
+            const ease = 1 - Math.pow(1 - p, 3);
+            smoothTime = duration * (1 - ease);
+          }
+          if (elapsed < total) ringAnim = requestAnimationFrame(step);
+          else {
+            smoothTime = 0;
+            ringAnim = 0;
+          }
+        };
+        ringAnim = requestAnimationFrame(step);
+        return;
+      }
+      if (tick.playing) stopRingAnim();
+      if (ringAnim) return;
       time = position;
       tickAt = performance.now();
-      if (tick.duration && tick.duration > 0) duration = tick.duration;
       playing = tick.playing && !tick.finished;
       if (!playing) smoothTime = tick.position;
     });
@@ -333,16 +440,27 @@
     void listen<MiniSyncState>(MINI_STATE_EVENT, (e) => {
       const nextState = e.payload;
       if (!nextState) return;
+      const changed = nextState.track?.id !== track?.id;
       track = nextState.track;
       playing = nextState.playing;
       if (!playing) smoothTime = time;
       shuffle = nextState.shuffle ?? false;
       loopMode = nextState.loop ?? "off";
+      lyricsOpen = nextState.lyricsOpen ?? false;
       if (nextState.track) {
         duration = nextState.track.duration;
+        if (changed) {
+          stopRingAnim();
+          time = 0;
+          smoothTime = 0;
+          tickAt = 0;
+        }
       } else {
+        stopRingAnim();
         duration = 0;
-        time = smoothTime = 0;
+        time = 0;
+        smoothTime = 0;
+        tickAt = 0;
       }
     }).then((fn) => {
       if (disposed) fn();
@@ -429,6 +547,7 @@
       offSync?.();
       offClose?.();
       clearVolTimer();
+      stopRingAnim();
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKey);
@@ -460,7 +579,7 @@
   </div>
 
   <div class="sheen" aria-hidden="true"></div>
-  <div class="menu-scrim" class:show={menuOpen} aria-hidden="true"></div>
+  <div class="menu-scrim" class:show={menuOpen || (lyricsOpen && !!track)} aria-hidden="true"></div>
 
   <svg class="rim" viewBox="0 0 220 220">
     <circle class="rim-track" cx="110" cy="110" r={RIM_R} />
@@ -469,27 +588,27 @@
       cx="110"
       cy="110"
       r={RIM_R}
-      stroke-dasharray={RIM_C}
-      stroke-dashoffset={RIM_C * (1 - seekRatio)}
+      stroke-dasharray={`${RIM_C * seekRatio} ${RIM_C}`}
       transform="rotate(-90 110 110)"
+      opacity={seekRatio > 0 ? 1 : 0}
     />
     {#if duration > 0}
-      <g class="rim-head" aria-hidden="true" style:transform={`translate(${headX}px, ${headY}px)`}>
+      <g class="rim-head" aria-hidden="true" transform={`translate(${headX} ${headY})`}>
         <rect
           class="rim-glow"
-          x="-7.5"
-          y="-7.5"
-          width="15"
-          height="15"
-          rx="5"
+          x="-6"
+          y="-6"
+          width="12"
+          height="12"
+          rx="4"
           transform="rotate(45)"
         />
         <rect
           class="rim-diamond"
-          x="-4.5"
-          y="-4.5"
-          width="9"
-          height="9"
+          x="-3.5"
+          y="-3.5"
+          width="7"
+          height="7"
           rx="2"
           transform="rotate(45)"
         />
@@ -518,6 +637,12 @@
       <span>{fmtTime(displayTime)}</span>
       <span class="time-sep">/</span>
       <span class="time-total">{fmtTime(duration)}</span>
+    </div>
+  {/if}
+
+  {#if lyricsOpen && activeLyric && !menuOpen}
+    <div class="mini-lyric" aria-hidden="true">
+      <span class="mini-lyric-text">{activeLyric}</span>
     </div>
   {/if}
 
@@ -593,7 +718,7 @@
       onclick={expand}
       aria-label={t("player.expandPlayer")}
     >
-      <Maximize2 size={15} stroke-width={1.6} />
+      <Expand size={15} stroke-width={1.6} />
     </button>
     <button
       class="radial-btn"
@@ -607,12 +732,23 @@
     </button>
     <button
       class="radial-btn"
-      style={slot(6)}
+      style={slot(7)}
       onclick={() => sendMiniCommand({ type: "prev" })}
       aria-label={t("player.previous")}
       disabled={!track}
     >
       <SkipBack size={15} fill="currentColor" stroke-width={0} />
+    </button>
+    <button
+      class="radial-btn"
+      class:on={lyricsOpen}
+      style={slot(6)}
+      onclick={() => sendMiniCommand({ type: "toggleLyrics" })}
+      aria-label={t("player.lyrics")}
+      aria-pressed={lyricsOpen}
+      disabled={!track}
+    >
+      <MicVocal size={15} stroke-width={1.6} />
     </button>
   </div>
 
@@ -640,7 +776,7 @@
 
   .disc {
     position: absolute;
-    inset: 13px;
+    inset: 15px;
     border-radius: 50%;
     background:
       radial-gradient(circle at 34% 22%, rgba(255, 255, 255, 0.07), transparent 42%),
@@ -661,8 +797,8 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 90px;
-    height: 90px;
+    width: 106px;
+    height: 106px;
     transform: translate(-50%, -50%);
     border-radius: 50%;
     object-fit: cover;
@@ -696,7 +832,7 @@
 
   .sheen {
     position: absolute;
-    inset: 13px;
+    inset: 15px;
     z-index: 3;
     border-radius: 50%;
     background: conic-gradient(
@@ -827,13 +963,39 @@
     color: var(--faint);
   }
 
+  .mini-lyric {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    z-index: 12;
+    width: min(154px, calc(100% - 40px));
+    transform: translate(-50%, -50%);
+    padding: 0;
+    pointer-events: none;
+    text-align: center;
+  }
+
+  .mini-lyric-text {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.45;
+    letter-spacing: 0.01em;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+  }
+
   .trigger {
     position: absolute;
     left: 50%;
     top: 50%;
     z-index: 10;
-    width: 92px;
-    height: 92px;
+    width: 108px;
+    height: 108px;
     transform: translate(-50%, -50%);
     border: none;
     border-radius: 50%;
@@ -843,7 +1005,6 @@
     transition: box-shadow 0.15s;
   }
 
-  .trigger:hover,
   .trigger.open {
     box-shadow:
       0 0 0 1px var(--hover-border),
@@ -944,7 +1105,7 @@
 
   .menu-scrim {
     position: absolute;
-    inset: 13px;
+    inset: 15px;
     z-index: 5;
     border-radius: 50%;
     background: var(--overlay-bg);

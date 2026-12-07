@@ -4,7 +4,7 @@
   import { nav, navigate, goBack, goForward, setSidebarOpen } from "@lib/app-nav.svelte";
   import { vynl } from "./lib/vynl";
   import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
-  import { getCurrentLoop, getCurrentShuffle } from "@state/player.svelte";
+  import { getCurrentLoop, getCurrentShuffle, getLyricsOpen } from "@state/player.svelte";
   import { miniTrackSnapshot, sendMiniState } from "@lib/mini-sync";
   import MiniPlayer from "./features/player/MiniPlayer.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
@@ -54,6 +54,7 @@
         getIsTrackPlaying(),
         getCurrentShuffle(),
         getCurrentLoop(),
+        getLyricsOpen(),
       ),
     );
   });

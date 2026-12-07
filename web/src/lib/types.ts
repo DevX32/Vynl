@@ -414,10 +414,21 @@ export interface MiniSyncState {
   playing: boolean;
   shuffle: boolean;
   loop: "off" | "all" | "one";
+  lyricsOpen: boolean;
 }
 
 export type MiniCommand =
-  | { type: "toggle" | "next" | "prev" | "toggleMute" | "expand" | "toggleShuffle" | "toggleLoop" }
+  | {
+      type:
+        | "toggle"
+        | "next"
+        | "prev"
+        | "toggleMute"
+        | "expand"
+        | "toggleShuffle"
+        | "toggleLoop"
+        | "toggleLyrics";
+    }
   | { type: "seek"; value: number }
   | { type: "volume"; value: number };
 

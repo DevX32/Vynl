@@ -4,7 +4,9 @@ import { toggle, next, prev, setVolumeAt, seekToTime } from "@lib/playback.svelt
 import {
   getCurrentLoop,
   getCurrentShuffle,
+  getLyricsOpen,
   toggleLoop,
+  toggleLyrics,
   toggleMute,
   toggleShuffle,
 } from "@state/player.svelte";
@@ -23,6 +25,7 @@ function currentSnapshot(): MiniSyncState {
     getIsTrackPlaying(),
     getCurrentShuffle(),
     getCurrentLoop(),
+    getLyricsOpen(),
   );
 }
 
@@ -51,6 +54,9 @@ export function initMiniBridge(): () => void {
         break;
       case "toggleLoop":
         toggleLoop();
+        break;
+      case "toggleLyrics":
+        toggleLyrics();
         break;
       case "seek":
         if (Number.isFinite(cmd.value)) seekToTime(cmd.value);
