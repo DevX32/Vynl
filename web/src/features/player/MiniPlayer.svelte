@@ -642,7 +642,11 @@
 
   {#if lyricsOpen && activeLyric && !menuOpen}
     <div class="mini-lyric" aria-hidden="true">
-      <span class="mini-lyric-text">{activeLyric}</span>
+      {#key activeLyric}
+        <span class="mini-lyric-text" in:fade={{ duration: 220 }} out:fade={{ duration: 140 }}>
+          {activeLyric}
+        </span>
+      {/key}
     </div>
   {/if}
 
@@ -885,7 +889,6 @@
   }
 
   .mini:hover .rim-head,
-  .mini:focus-within .rim-head,
   .mini.seeking .rim-head {
     opacity: 1;
   }
@@ -944,8 +947,7 @@
       visibility 0.18s;
   }
 
-  .mini:hover .time,
-  .mini:focus-within .time {
+  .mini:hover .time {
     opacity: 1;
     visibility: visible;
   }
@@ -968,6 +970,8 @@
     left: 50%;
     top: 50%;
     z-index: 12;
+    display: grid;
+    place-items: center;
     width: min(154px, calc(100% - 40px));
     transform: translate(-50%, -50%);
     padding: 0;
@@ -976,15 +980,12 @@
   }
 
   .mini-lyric-text {
-    display: -webkit-box;
-    -webkit-line-clamp: 4;
-    line-clamp: 4;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    grid-area: 1 / 1;
     color: var(--text);
     font-size: 14px;
     line-height: 1.45;
     letter-spacing: 0.01em;
+    white-space: pre-line;
     overflow-wrap: anywhere;
     text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
   }
