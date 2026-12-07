@@ -372,26 +372,30 @@ function connect(code: string, create: boolean, name: string): void {
           _manualClose = true;
           _connecting = false;
           resetRoom();
-          _error = t(keys[msg.code] ?? "listenAlong.roomEnded");
-          emit({ type: "closed", text: _error });
+          _error = null;
+          const msgText = t(keys[msg.code] ?? "listenAlong.roomEnded");
+          toasts.error(msgText);
+          emit({ type: "closed", text: msgText });
         } else if (msg.code === "bad") {
           emit({ type: "notice", text });
+          toasts.warning(text);
         } else if (msg.code === "denied" || msg.code === "rate") {
           emit({ type: "notice", text });
           toasts.warning(
             msg.code === "rate" ? t("listenAlong.slowDown") : t("listenAlong.hostOnly"),
           );
         } else {
-          _error = text;
+          _error = null;
           _connecting = false;
+          toasts.error(text);
           emit({ type: "closed", text });
         }
         break;
       }
       case "ended":
         leaveJam();
-        _error = t("listenAlong.roomEnded");
-        emit({ type: "closed", text: _error });
+        toasts.info(t("listenAlong.roomEnded"));
+        emit({ type: "closed", text: t("listenAlong.roomEnded") });
         break;
     }
   };
@@ -408,8 +412,10 @@ function connect(code: string, create: boolean, name: string): void {
     if (!wasConnected) {
       _connecting = false;
       resetRoom();
-      _error = _error || "Could not connect to relay";
-      emit({ type: "closed", text: _error });
+      const text = _error || "Could not connect to relay";
+      _error = null;
+      toasts.error(text);
+      emit({ type: "closed", text });
       return;
     }
     if (Date.now() - _lastStart > 120000) _retries = 0;
@@ -417,8 +423,9 @@ function connect(code: string, create: boolean, name: string): void {
     if (_retries > 6) {
       _connecting = false;
       resetRoom();
-      _error = "Connection lost";
-      emit({ type: "closed", text: _error });
+      _error = null;
+      toasts.error("Connection lost");
+      emit({ type: "closed", text: "Connection lost" });
       return;
     }
     emit({ type: "reconnecting" });
@@ -442,7 +449,8 @@ export function joinJam(code: string, name: string): boolean {
   if (_connecting || _connected) return true;
   const normalized = normalizeJamCode(code);
   if (!normalized) {
-    _error = "Invalid room code";
+    _error = null;
+    toasts.error("Invalid room code");
     return false;
   }
   connect(normalized, false, name);
