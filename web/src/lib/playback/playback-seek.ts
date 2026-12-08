@@ -8,7 +8,12 @@
 } from "@state/now-playing.svelte";
 import { vynl } from "@lib/api/vynl";
 import { catalogueIdFromPath as catalogueIdOf } from "@lib/api/catalogue";
+import { isJamConnected, isJamHost } from "@state/listen-together.svelte";
 import { normalizeDuration } from "./playback-utils";
+
+function jamGuestLocked(): boolean {
+  return isJamConnected() && !isJamHost();
+}
 
 export const seekState = {
   pending: false,
@@ -108,7 +113,7 @@ function requestSeek(time: number): void {
 }
 
 export function seekRatio(ratio: number, total?: number): void {
-  if (!getCurrentTrack() || !Number.isFinite(ratio)) return;
+  if (jamGuestLocked() || !getCurrentTrack() || !Number.isFinite(ratio)) return;
   const duration = normalizeDuration(total);
   if (duration <= 0) {
     cancelSeek();
@@ -129,12 +134,13 @@ export function seekFlush(): void {
   if (target !== null) requestSeek(target);
 }
 
-export function seekToTime(time: number): void {
+export function seekToTime(time: number, sync = false): void {
+  if (!sync && jamGuestLocked()) return;
   requestSeek(time);
 }
 
 export function seekOffset(delta: number): void {
-  if (!Number.isFinite(delta)) return;
+  if (jamGuestLocked() || !Number.isFinite(delta)) return;
   const base = freshTarget() ?? getCurrentTime();
   requestSeek(base + delta);
 }

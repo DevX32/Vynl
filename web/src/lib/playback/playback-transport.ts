@@ -29,6 +29,7 @@ import { clamp01 } from "@lib/ui/pointer";
 import { catalogueIdFromPath as catalogueIdOf } from "@lib/api/catalogue";
 import { t } from "@lib/i18n";
 import type { CatalogueStreamInfo } from "@lib/api/types";
+import { isJamConnected, isJamGuestControl, isJamHost, jamGuestRequest } from "@state/listen-together.svelte";
 import { isSeekUnsupported, extractVideoId } from "./playback-utils";
 import { cancelSeek } from "./playback-seek";
 import { updateMediaSession } from "./playback-media";
@@ -42,6 +43,14 @@ import {
 } from "./playback-reconcile";
 import { retryState, clearRetry, handlePlayReject } from "./playback-retry";
 import { ps } from "./playback-state";
+
+function jamGuestLocked(): boolean {
+  return isJamConnected() && !isJamHost();
+}
+
+function jamGuestControlled(): boolean {
+  return jamGuestLocked() && isJamGuestControl();
+}
 export function applyVolume(): void {
   const raw = getCurrentMuted() ? 0 : getCurrentVolume();
   void vynl.playerSetVolume(Math.round(raw * 100)).catch(() => {});
@@ -143,7 +152,32 @@ export function loadAndPlayNative(path: string, gen: number, seekTo?: number): v
     });
 }
 
-export function playTrack(id: string, contextPaths?: string[], seekTo?: number): void {
+export function playTrack(
+  id: string,
+  contextPaths?: string[],
+  seekTo?: number,
+  sync = false,
+): void {
+  if (!sync && jamGuestLocked()) {
+    if (jamGuestControlled()) {
+      const track = findTrackById(id);
+      if (!track) return;
+      const vid = catalogueIdOf(track.path) ?? extractVideoId((track as any).sourceUrl ?? "");
+      if (vid) {
+        jamGuestRequest({
+          k: "play",
+          track: {
+            id: vid,
+            title: track.title,
+            artist: track.artist,
+            duration: track.duration > 0 ? track.duration : null,
+            cover: track.cover ?? null,
+          },
+        });
+      }
+    }
+    return;
+  }
   const track = findTrackById(id);
   if (!track) {
     setPlayError(t("error.couldNotPlay"));
@@ -205,7 +239,8 @@ async function resumeOrPlay(
   }
 }
 
-export function pausePlayback(): void {
+export function pausePlayback(sync = false): void {
+  if (!sync && jamGuestLocked()) return;
   const generation = ps.playGeneration;
   ps.resumeToken += 1;
   const token = ps.resumeToken;
@@ -226,7 +261,8 @@ export function pausePlayback(): void {
     });
 }
 
-export function toggle(): void {
+export function toggle(sync = false): void {
+  if (!sync && jamGuestLocked()) return;
   if (reconcileIsStale()) {
     playbackPhase.pendingPlayGeneration = null;
     playbackPhase.playReconcileStartedAt = 0;
@@ -235,7 +271,7 @@ export function toggle(): void {
   if (!np) return;
   const effectivelyPlaying = np.playing !== ps.pauseIntent > 0 || ps.resumePending > 0;
   if (effectivelyPlaying) {
-    pausePlayback();
+    pausePlayback(sync);
   } else {
     const seekTo = getCurrentTime() || 0;
     if (np.path) {

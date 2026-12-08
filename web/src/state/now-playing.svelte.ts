@@ -13,7 +13,11 @@ import {
 import { hydrateTaste, recordTastePlay } from "./taste.svelte";
 import { isSameSong } from "@lib/util/format";
 import type { LoopMode } from "./player.svelte";
-import { isJamGuestControl } from "./listen-together.svelte";
+import { isJamConnected, isJamHost } from "./listen-together.svelte";
+
+function jamGuestLocked(): boolean {
+  return isJamConnected() && !isJamHost();
+}
 
 let _state = $state<NowPlaying | null>(null);
 let _userQueue = $state<string[]>([]);
@@ -155,7 +159,7 @@ function libraryByPath(): Map<string, LibraryTrack> {
 export function findTrackById(id: string | null | undefined): LibraryTrack | null {
   if (!id) return null;
   libraryByPath();
-  return _idMap.get(id) ?? null;
+  return _idMap.get(id) ?? getCatalogueTrack(id) ?? null;
 }
 
 function findTrackByPath(path: string | null | undefined): LibraryTrack | null {
@@ -541,7 +545,7 @@ onLibraryChanged(() => {
 });
 
 export function addToQueue(path: string): void {
-  if (isJamGuestControl()) return;
+  if (jamGuestLocked()) return;
   if (!hasPath(_userQueue, path)) {
     _userQueue = [..._userQueue, path];
     flushNowPlaying();
@@ -549,7 +553,7 @@ export function addToQueue(path: string): void {
 }
 
 export function addToQueueFront(path: string): void {
-  if (isJamGuestControl()) return;
+  if (jamGuestLocked()) return;
   if (!hasPath(_userQueue, path)) {
     _userQueue = [path, ..._userQueue];
     flushNowPlaying();

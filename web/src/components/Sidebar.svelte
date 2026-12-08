@@ -335,10 +335,9 @@
       {/each}
 
       {#if playlists.length === 0 && sidebarOpen}
-        <button class="rail-empty" onclick={onNewPlaylist}>
-          <span class="rail-empty-icon"><Plus size={15} stroke-width={1.5} /></span>
+        <div class="rail-empty">
           <span>{t("common.noPlaylistsYet")}</span>
-        </button>
+        </div>
       {/if}
     </div>
   </div>
@@ -686,32 +685,12 @@
   .rail-empty {
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
     width: 100%;
-    padding: 10px 8px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
+    padding: 14px 8px;
     color: var(--faint);
     font-size: 11px;
-    text-align: left;
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      color 0.15s;
-  }
-
-  .rail-empty:hover {
-    background: var(--bg-raise);
-    color: var(--dim);
-  }
-
-  .rail-empty-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: inherit;
-    flex-shrink: 0;
+    text-align: center;
   }
 
   .sidebar.collapsed .rail {

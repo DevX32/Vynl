@@ -168,14 +168,16 @@ export function registerCatalogueTracks(tracks: readonly CatalogueTrack[]): void
     if (!track.id) continue;
     const entry = libraryTrackOf(track);
     const current = next.get(entry.id);
-    const mergedEntry =
-      current && entry.duration <= 0 && current.duration > 0
-        ? {
-            ...entry,
-            duration: current.duration,
-            cover: entry.cover ?? current.cover,
-          }
-        : entry;
+    const mergedEntry = current
+      ? {
+          ...entry,
+          title: entry.title || current.title,
+          artist: entry.artist || current.artist,
+          album: entry.album || current.album,
+          duration: entry.duration > 0 ? entry.duration : current.duration,
+          cover: entry.cover ?? current.cover,
+        }
+      : entry;
     if (!current || !sameMetadata(current, mergedEntry)) changed = true;
     next.set(entry.id, mergedEntry);
   }

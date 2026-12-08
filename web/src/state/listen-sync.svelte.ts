@@ -33,6 +33,7 @@ import {
 } from "@state/listen-together.svelte";
 import { next, pausePlayback, playTrack, prev, seekToTime, toggle } from "@lib/playback/playback.svelte";
 import { catalogueIdFromPath, cataloguePath } from "@lib/api/catalogue";
+import { extractVideoId } from "@lib/playback/playback-utils";
 
 let started = false;
 let offJam: (() => void) | null = null;
@@ -41,16 +42,20 @@ let lastMismatchVid = "";
 let mismatchAttempts = 0;
 let lastSyncAt = 0;
 
+function trackVid(track: { path: string; sourceUrl?: string | null } | null | undefined): string {
+  if (!track) return "";
+  return catalogueIdFromPath(track.path) ?? extractVideoId(track.sourceUrl ?? "") ?? "";
+}
+
 function currentVid(): string {
-  const track = getCurrentTrack();
-  return catalogueIdFromPath(track?.path) ?? "";
+  return trackVid(getCurrentTrack());
 }
 
 function hostQueueItems(): JamQueueItem[] {
   const items: JamQueueItem[] = [];
   const seen = new Set<string>();
   for (const track of [...getUserQueue(), ...getContextQueueTracks()]) {
-    const vid = catalogueIdFromPath(track.path);
+    const vid = trackVid(track);
     if (!vid || seen.has(vid)) continue;
     seen.add(vid);
     items.push({
@@ -58,6 +63,7 @@ function hostQueueItems(): JamQueueItem[] {
       title: track.title,
       artist: track.artist,
       duration: track.duration > 0 ? track.duration : null,
+      cover: track.cover ?? null,
     });
   }
   return items;
@@ -78,6 +84,7 @@ function sendState(force = false): void {
         title: cur.title,
         artist: cur.artist,
         duration: cur.duration > 0 ? cur.duration : null,
+        cover: cur.cover ?? null,
       });
     }
   }
@@ -111,12 +118,12 @@ function sendTick(): void {
 
 function alignPlaying(playing: boolean, vid: string): void {
   if (playing) {
-    if (!getIsTrackPlaying()) toggle();
+    if (!getIsTrackPlaying()) toggle(true);
     return;
   }
-  if (getIsTrackPlaying()) pausePlayback();
+  if (getIsTrackPlaying()) pausePlayback(true);
   window.setTimeout(() => {
-    if (currentVid() === vid && getIsTrackPlaying()) pausePlayback();
+    if (currentVid() === vid && getIsTrackPlaying()) pausePlayback(true);
   }, 800);
 }
 
@@ -142,7 +149,7 @@ function applyState(state: JamState, ts: number): void {
         artists: [{ name: i.artist ?? "", id: null }],
         album: null,
         duration: i.duration ?? null,
-        cover: null,
+        cover: i.cover ?? null,
         explicit: false,
       })),
     );
@@ -153,14 +160,15 @@ function applyState(state: JamState, ts: number): void {
       state.id,
       items.map((i) => cataloguePath(i.id)),
       pos,
+      true,
     );
   } else {
     const paths = items.map((i) => cataloguePath(i.id));
     if (paths.length > 0 && paths.join("\n") !== getContextQueuePaths().join("\n")) {
       setContextQueue(paths, Math.max(0, state.index ?? 0), cataloguePath(state.id), true);
     }
-    if (!isSeekDragging() && Math.abs(getCurrentTime() - pos) > 2.5) {
-      seekToTime(pos);
+    if (!isSeekDragging() && Math.abs(getCurrentTime() - pos) > 1.5) {
+      seekToTime(pos, true);
     }
   }
   alignPlaying(state.playing, state.id);
@@ -187,8 +195,8 @@ function applyTick(tick: JamTick, ts: number): void {
   lastMismatchVid = "";
   mismatchAttempts = 0;
   const pos = targetPos(tick.pos ?? 0, tick.playing, ts);
-  if (!isSeekDragging() && Math.abs(getCurrentTime() - pos) > 2.5) {
-    seekToTime(pos);
+  if (!isSeekDragging() && Math.abs(getCurrentTime() - pos) > 1.5) {
+    seekToTime(pos, true);
   }
   alignPlaying(tick.playing, tick.id);
 }
@@ -204,7 +212,7 @@ function registerOne(raw: any): boolean {
       artists: [{ name: raw.artist ?? "", id: null }],
       album: null,
       duration: typeof raw.duration === "number" ? raw.duration : null,
-      cover: null,
+      cover: typeof raw.cover === "string" ? raw.cover : null,
       explicit: false,
     },
   ]);
@@ -216,15 +224,21 @@ function handleReq(cmd: any): void {
   switch (cmd?.k) {
     case "toggle":
       toggle();
+      sendState(true);
       break;
     case "skip":
       next();
+      sendState(true);
       break;
     case "prev":
       prev();
+      sendState(true);
       break;
     case "seek":
-      if (typeof cmd.pos === "number") seekToTime(cmd.pos);
+      if (typeof cmd.pos === "number") {
+        seekToTime(cmd.pos);
+        sendState(true);
+      }
       break;
     case "sync": {
       const now = Date.now();
@@ -244,9 +258,27 @@ function handleReq(cmd: any): void {
           items.map((i) => cataloguePath(i.id)),
           0,
         );
+        sendState(true);
+      } else if (typeof cmd.vid === "string" && registerOne({ id: cmd.vid, ...cmd.track })) {
+        playTrack(cmd.vid, [cataloguePath(cmd.vid)], 0);
+        sendState(true);
       } else if (typeof cmd.vid === "string") {
         sendJamNotice(t("listenAlong.jumpMissed"));
       }
+      break;
+    }
+    case "play": {
+      if (!registerOne(cmd.track)) break;
+      const vid = cmd.track.id as string;
+      const items = hostQueueItems();
+      const existing = items.find((i) => i.id === vid);
+      if (existing) {
+        playTrack(vid, items.map((i) => cataloguePath(i.id)), 0);
+      } else {
+        const queue = [...items, { id: vid, title: cmd.track.title ?? "", artist: cmd.track.artist ?? "", duration: cmd.track.duration ?? null, cover: cmd.track.cover ?? null }];
+        playTrack(vid, queue.map((i) => cataloguePath(i.id)), 0);
+      }
+      sendState(true);
       break;
     }
     case "add":
@@ -256,6 +288,7 @@ function handleReq(cmd: any): void {
       if (registerOne(cmd.track)) {
         addToQueueFront(cataloguePath(cmd.track.id));
         next();
+        sendState(true);
       }
       break;
   }
@@ -304,7 +337,7 @@ export function initListenSync(): void {
     sendState();
   });
 
-  tickTimer = window.setInterval(sendTick, 5000);
+  tickTimer = window.setInterval(sendTick, 2000);
 }
 
 export function disposeListenSync(): void {

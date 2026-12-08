@@ -13,6 +13,7 @@ export interface JamQueueItem {
   title: string;
   artist: string;
   duration: number | null;
+  cover?: string | null;
 }
 export interface JamState {
   queue: JamQueueItem[];

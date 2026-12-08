@@ -31,12 +31,17 @@ import { getSleepMode } from "@state/sleep-timer.svelte";
 import { vynl } from "@lib/api/vynl";
 import { catalogueIdFromPath as catalogueIdOf } from "@lib/api/catalogue";
 import type { LibraryTrack } from "@lib/api/types";
+import { isJamConnected, isJamHost } from "@state/listen-together.svelte";
 import { seekState, seekToTime, cancelSeek } from "./playback-seek";
 import { updateMediaSession } from "./playback-media";
 import { prebufferState, schedulePrebuffers } from "./playback-prebuffer";
 import { playbackPhase, resetCrossfade, CROSSFADE_TAIL } from "./playback-reconcile";
 import { clearRetry } from "./playback-retry";
 import { ps } from "./playback-state";
+
+function jamGuestLocked(): boolean {
+  return isJamConnected() && !isJamHost();
+}
 type QueueDeps = {
   loadAndPlayNative: (path: string, gen: number, seekTo?: number) => void;
 };
@@ -145,14 +150,17 @@ export function maybeStartCrossfade(position: number): boolean {
 }
 
 export function next(): void {
+  if (jamGuestLocked()) return;
   advanceNext(false);
 }
 
 export function nextAutomatic(): void {
+  if (jamGuestLocked()) return;
   advanceNext(true);
 }
 
 export function prev(): void {
+  if (jamGuestLocked()) return;
   const curTime = getCurrentTime();
   if (curTime > 3) {
     seekToTime(0);
