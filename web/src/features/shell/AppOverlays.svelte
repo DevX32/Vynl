@@ -10,9 +10,9 @@
   import { getShowShortcutsOverlay } from "@state/shortcuts.svelte";
   import { getTagEditorOpen } from "@state/tag-editor.svelte";
   import { getMobileSyncUiOpen } from "@state/mobile-sync.svelte";
-  import { getCtxMenu, closeCtxMenu, ctxItems } from "@lib/app-ctx.svelte";
-  import type { StreamImportResult } from "@lib/types";
-  import type { Page } from "@lib/types";
+  import { getCtxMenu, closeCtxMenu, ctxItems } from "@lib/app/app-ctx.svelte";
+  import type { StreamImportResult } from "@lib/api/types";
+  import type { Page } from "@lib/api/types";
 
   let {
     showFullscreen = $bindable(),

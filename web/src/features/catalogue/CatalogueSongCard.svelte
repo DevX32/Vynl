@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Music } from "lucide-svelte";
-  import { blobSrc } from "@lib/format";
+  import { blobSrc } from "@lib/util/format";
   import { getCurrentTrack, matchesCurrentSong } from "@state/now-playing.svelte";
-  import type { CatalogueTrack } from "@lib/types";
+  import type { CatalogueTrack } from "@lib/api/types";
   import { t } from "@lib/i18n";
 
   let {

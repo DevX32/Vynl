@@ -14,7 +14,7 @@
   } from "lucide-svelte";
   import { getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
   import { listen } from "@tauri-apps/api/event";
-  import { MINI_CLOSED_EVENT } from "@lib/mini-sync";
+  import { MINI_CLOSED_EVENT } from "@lib/app/mini-sync";
   import { getCurrentTrack, getCurrentTime } from "@state/now-playing.svelte";
   import {
     getCurrentMuted,
@@ -23,11 +23,11 @@
     getLyricsOpen,
     toggleLyrics,
   } from "@state/player.svelte";
-  import { applyReplayGain, applySpeed, applyVolume } from "@lib/playback.svelte";
+  import { applyReplayGain, applySpeed, applyVolume } from "@lib/playback/playback.svelte";
   import { catalogueIdFromPath } from "@state/catalogue.svelte";
   import { getTasteLikedIds, toggleTasteLike } from "@state/taste.svelte";
-  import type { CatalogueTrack } from "@lib/types";
-  import { blobSrc, fmtTime } from "../../lib/format";
+  import type { CatalogueTrack } from "@lib/api/types";
+  import { blobSrc, fmtTime } from "../../lib/util/format";
   import { t, tp } from "@lib/i18n";
   import SeekSlider from "./SeekSlider.svelte";
   import TransportControls from "./TransportControls.svelte";
@@ -35,7 +35,7 @@
   import { getSidePanelOpen, toggleSidePanel } from "@state/side-panel.svelte";
   import { getCurrentPlaylists, saveStreamToPlaylist } from "@state/playlists.svelte";
   import PlaylistPicker from "@components/PlaylistPicker.svelte";
-  import { toasts } from "@lib/notch";
+  import { toasts } from "@lib/ui/notch";
 
   let {
     onOpenPlayer,

@@ -1,6 +1,6 @@
-import type { LibraryTrack } from "@lib/types";
-import { vynl } from "@lib/vynl";
-import { getErrorMessage } from "@lib/errors";
+import type { LibraryTrack } from "@lib/api/types";
+import { vynl } from "@lib/api/vynl";
+import { getErrorMessage } from "@lib/util/errors";
 
 let _library = $state<LibraryTrack[]>([]);
 let _libraryError = $state<string | null>(null);

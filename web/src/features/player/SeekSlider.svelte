@@ -1,8 +1,8 @@
 ﻿<script lang="ts">
   import { onDestroy } from "svelte";
   import { getCurrentTime, getCurrentTrack, setSeekDragging } from "@state/now-playing.svelte";
-  import { cancelSeek, seekFlush, seekOffset, seekRatio } from "@lib/playback.svelte";
-  import { pointerRatio } from "@lib/pointer";
+  import { cancelSeek, seekFlush, seekOffset, seekRatio } from "@lib/playback/playback.svelte";
+  import { pointerRatio } from "@lib/ui/pointer";
   import { t } from "@lib/i18n";
   import { isJamGuestControl, jamGuestRequest } from "@state/listen-together.svelte";
 

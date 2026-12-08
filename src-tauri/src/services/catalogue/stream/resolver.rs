@@ -214,7 +214,7 @@ impl UrlResolver {
             if itag == 251 {
                 let format = webm_format(&self.vynlmusic, video_id).await?;
                 if format.itag != 251 {
-                    return Err("YouTube no longer offers the WebM stream for this track".into());
+                    return Err("the WebM stream is no longer available for this track".into());
                 }
                 self.remember_format(video_id, &format);
                 return Ok(format);
@@ -226,7 +226,7 @@ impl UrlResolver {
                 )
             })?;
             if format.itag != itag {
-                return Err("YouTube changed the stream format for this track".into());
+                return Err("the stream format changed for this track".into());
             }
             self.remember_format(video_id, &format);
             return Ok(format);

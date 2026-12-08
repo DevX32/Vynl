@@ -122,7 +122,6 @@ pub struct Settings {
     pub filename_pattern: String,
     pub overwrite: bool,
     pub discord_rpc: bool,
-    pub confirm_matches: bool,
     pub minimize_to_tray: bool,
     pub accent_color: String,
     #[serde(default)]

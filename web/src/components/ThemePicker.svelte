@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check } from "lucide-svelte";
-  import { THEMES, type ThemeId } from "@lib/theme";
+  import { THEMES, type ThemeId } from "@lib/app/theme";
 
   let {
     value,

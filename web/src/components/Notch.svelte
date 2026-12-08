@@ -1,9 +1,13 @@
 <script lang="ts">
-  import { toasts } from "../lib/notch";
-  import { notchProgress, hideNotchProgress, showNotchProgress } from "../lib/notchProgress";
-  import { AlertTriangle, Check, Download, Info, Plus, X } from "lucide-svelte";
+  import { pickToast, toasts } from "../lib/ui/notch";
+  import { notchProgress, hideNotchProgress, showNotchProgress } from "../lib/ui/notchProgress";
+  import { AlertTriangle, Check, Download, Info, Moon, Plus, X } from "lucide-svelte";
   import { fly } from "svelte/transition";
   import { t } from "@lib/i18n";
+  import {
+    getSleepMode,
+    getSleepRemainingLabel,
+  } from "@state/sleep-timer.svelte";
 
   const tone: Record<string, string> = {
     success: "var(--green)",
@@ -39,9 +43,14 @@
     return () => obs.disconnect();
   });
 
-  const toast = $derived($toasts.at(-1) ?? null);
-  const Icon = $derived(toast ? (icons[toast.kind] ?? Info) : Info);
+  const toast = $derived(pickToast($toasts));
+  const urgentToast = $derived(
+    toast && (toast.kind === "error" || toast.kind === "warning") ? toast : null,
+  );
+  const Icon = $derived((urgentToast ?? toast) ? icons[(urgentToast ?? toast)!.kind] ?? Info : Info);
   const progress = $derived($notchProgress);
+  const sleepMode = $derived(getSleepMode());
+  const sleepLeft = $derived(getSleepRemainingLabel());
 </script>
 
 <div
@@ -51,7 +60,23 @@
   aria-live="polite"
   aria-atomic="false"
 >
-  {#if !splashActive && progress.active && !progress.hidden}
+  {#if !splashActive && urgentToast}
+    {@const current = urgentToast}
+    <button
+      type="button"
+      class="notch"
+      style:--tone={tone[current.kind] ?? tone.info}
+      aria-label={current.message}
+      in:fly={{ y: -12, duration: calm ? 0 : 200 }}
+      out:fly={{ y: -8, duration: calm ? 0 : 140 }}
+      onclick={() => toasts.dismiss(current.id)}
+    >
+      <span class="icon" aria-hidden="true">
+        <Icon size={14} strokeWidth={2.2} />
+      </span>
+      <p class="msg">{current.message}</p>
+    </button>
+  {:else if !splashActive && progress.active && !progress.hidden}
     <div
       class="notch notch-progress"
       style:--tone="var(--accent)"
@@ -115,6 +140,17 @@
       </span>
       <p class="msg">{current.message}</p>
     </button>
+  {:else if !splashActive && sleepMode !== "off"}
+    <div class="notch notch-sleep" role="status" aria-live="off" style:--tone="var(--accent)">
+      <span class="icon" aria-hidden="true">
+        <Moon size={14} strokeWidth={2.2} />
+      </span>
+      <p class="msg">
+        {sleepMode === "end"
+          ? t("player.sleepEndOfTrack")
+          : t("player.sleepRemaining", { time: sleepLeft })}
+      </p>
+    </div>
   {/if}
 </div>
 
@@ -175,6 +211,9 @@
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
+    cursor: default;
+  }
+  .notch-sleep {
     cursor: default;
   }
   .progress-row {

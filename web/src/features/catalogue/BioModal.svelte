@@ -4,7 +4,7 @@
   import { cubicIn, cubicOut } from "svelte/easing";
   import { t } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
-  import { splitWikiAttribution, blobSrc } from "@lib/format";
+  import { splitWikiAttribution, blobSrc } from "@lib/util/format";
 
   let {
     heading,

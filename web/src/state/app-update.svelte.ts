@@ -1,8 +1,8 @@
-import { vynl } from "@lib/vynl";
+import { vynl } from "@lib/api/vynl";
 import { t } from "@lib/i18n";
-import { toasts } from "@lib/notch";
-import { getErrorMessage } from "@lib/errors";
-import type { UpdateStatus } from "@lib/types";
+import { toasts } from "@lib/ui/notch";
+import { getErrorMessage } from "@lib/util/errors";
+import type { UpdateStatus } from "@lib/api/types";
 
 let _status = $state<UpdateStatus | null>(null);
 let _checking = $state(false);

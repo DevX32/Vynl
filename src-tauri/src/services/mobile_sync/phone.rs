@@ -50,7 +50,7 @@ fn clean(message: String) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct MobileTaste {
     pub liked: Vec<MobileTrack>,
-    pub summary: crate::services::taste::TasteSummary,
+    pub summary: crate::services::local::taste::TasteSummary,
 }
 
 pub fn router() -> Router<SharedState> {
@@ -65,11 +65,12 @@ pub fn router() -> Router<SharedState> {
 
 async fn taste_state(State(state): State<SharedState>) -> Response {
     let user_data = state.user_data.clone();
-    let entries = tokio::task::spawn_blocking(move || crate::services::taste::load(&user_data))
-        .await
-        .unwrap_or_default();
+    let entries =
+        tokio::task::spawn_blocking(move || crate::services::local::taste::load(&user_data))
+            .await
+            .unwrap_or_default();
 
-    let liked = crate::services::taste::liked(&entries)
+    let liked = crate::services::local::taste::liked(&entries)
         .into_iter()
         .map(|entry| MobileTrack {
             id: entry.track.id.clone(),
@@ -83,7 +84,7 @@ async fn taste_state(State(state): State<SharedState>) -> Response {
 
     Json(MobileTaste {
         liked,
-        summary: crate::services::taste::summary(&entries),
+        summary: crate::services::local::taste::summary(&entries),
     })
     .into_response()
 }

@@ -16,11 +16,11 @@
     getJamError,
     normalizeJamCode,
   } from "@state/listen-together.svelte";
-  import { resolveDisplayName } from "@lib/nickname.svelte";
+  import { resolveDisplayName } from "@lib/app/nickname.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { t } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
-  import { vynl } from "@lib/vynl";
+  import { toasts } from "@lib/ui/notch";
+  import { vynl } from "@lib/api/vynl";
   import { Copy, LoaderCircle, LogOut, Power, SlidersHorizontal } from "lucide-svelte";
 
   let codeInput = $state("");

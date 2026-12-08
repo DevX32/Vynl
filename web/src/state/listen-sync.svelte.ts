@@ -31,8 +31,8 @@ import {
   type JamState,
   type JamTick,
 } from "@state/listen-together.svelte";
-import { next, pausePlayback, playTrack, prev, seekToTime, toggle } from "@lib/playback.svelte";
-import { catalogueIdFromPath, cataloguePath } from "@lib/catalogue";
+import { next, pausePlayback, playTrack, prev, seekToTime, toggle } from "@lib/playback/playback.svelte";
+import { catalogueIdFromPath, cataloguePath } from "@lib/api/catalogue";
 
 let started = false;
 let offJam: (() => void) | null = null;

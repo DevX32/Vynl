@@ -1,5 +1,5 @@
 import { getCurrentVolume, toggleMute } from "@state/player.svelte";
-import { toggle, setVolumeAt } from "@lib/playback.svelte";
+import { toggle, setVolumeAt } from "@lib/playback/playback.svelte";
 import { closeEq, getEqOpen } from "@state/eq-state.svelte";
 import { jamGuestRequest } from "@state/listen-together.svelte";
 

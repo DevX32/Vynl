@@ -1,7 +1,7 @@
 ﻿<script lang="ts">
   import { getCurrentVolume } from "@state/player.svelte";
-  import { setVolumeAt } from "@lib/playback.svelte";
-  import { pointerRatio } from "@lib/pointer";
+  import { setVolumeAt } from "@lib/playback/playback.svelte";
+  import { pointerRatio } from "@lib/ui/pointer";
   import { t } from "@lib/i18n";
 
   let el = $state<HTMLDivElement | undefined>();

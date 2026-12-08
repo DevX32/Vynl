@@ -4,12 +4,12 @@
   import { getPlaylistStreamTracks } from "@state/playlists.svelte";
   import { getLikedStreamTracks } from "@state/taste.svelte";
   import { registerCatalogueTracks } from "@state/catalogue.svelte";
-  import type { LibraryTrack } from "@lib/types";
+  import type { LibraryTrack } from "@lib/api/types";
   import { requestPlay, getCurrentId, matchesCurrentSong } from "@state/now-playing.svelte";
   import { setShuffle } from "@state/player.svelte";
-  import { blobSrc, songKey } from "../../lib/format";
-  import { QUOTES } from "@lib/constants";
-  import { resolveDisplayName } from "@lib/nickname.svelte";
+  import { blobSrc, songKey } from "../../lib/util/format";
+  import { QUOTES } from "@lib/app/constants";
+  import { resolveDisplayName } from "@lib/app/nickname.svelte";
   import { t } from "@lib/i18n";
   import { getCurrentSettings } from "@state/settings.svelte";
 

@@ -11,7 +11,7 @@
     toggleLyrics,
     closeLyrics,
   } from "@state/player.svelte";
-  import { fmtTime } from "../../lib/format";
+  import { fmtTime } from "../../lib/util/format";
   import { t } from "@lib/i18n";
   import NowPlayingArt from "./NowPlayingArt.svelte";
   import LyricsOverlay from "./LyricsOverlay.svelte";

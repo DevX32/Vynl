@@ -12,7 +12,7 @@ pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
         return Ok(s.clone());
     }
     let user_data = user_data_dir(&app)?;
-    let s = crate::services::settings::get_settings(&user_data);
+    let s = crate::services::app::settings::get_settings(&user_data);
     *guard = Some(s.clone());
     Ok(s)
 }
@@ -20,7 +20,7 @@ pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
 #[tauri::command]
 pub async fn set_settings(patch: Settings, app: AppHandle) -> Result<Settings, String> {
     let user_data = user_data_dir(&app)?;
-    let next = crate::services::settings::set_settings(&user_data, patch)?;
+    let next = crate::services::app::settings::set_settings(&user_data, patch)?;
     let (launch_changed, media_keys_changed) = {
         let state = app.state::<AppState>();
         let mut guard = state.settings.lock().map_err(|e| e.to_string())?;
@@ -46,7 +46,7 @@ pub async fn set_settings(patch: Settings, app: AppHandle) -> Result<Settings, S
 
     crate::services::player::set_eq(next.eq_enabled, &next.eq_bands);
     crate::services::mobile_sync::refresh_output_root(&user_data).await;
-    crate::services::sync::mark_sync_dirty_parts(&user_data, true, false, false);
+    crate::services::cloud::sync::mark_sync_dirty_parts(&user_data, true, false, false);
     Ok(next)
 }
 
@@ -81,22 +81,24 @@ pub async fn rotate_mobile_sync_pin(
 }
 
 #[tauri::command]
-pub async fn taste_load(app: AppHandle) -> Result<Vec<crate::services::taste::TasteEntry>, String> {
+pub async fn taste_load(
+    app: AppHandle,
+) -> Result<Vec<crate::services::local::taste::TasteEntry>, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::taste::load(&user_data))
+    Ok(crate::services::local::taste::load(&user_data))
 }
 
 #[tauri::command]
 pub async fn taste_save(
-    entries: Vec<crate::services::taste::TasteEntry>,
+    entries: Vec<crate::services::local::taste::TasteEntry>,
     app: AppHandle,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let user_data = user_data_dir(&app)?;
         let output = output_dir_from_settings(&app)?;
         mirror_taste_to_liked(&output, &user_data, &entries, &app)?;
-        crate::services::taste::save(&user_data, &entries)?;
-        crate::services::sync::mark_sync_dirty_parts(&user_data, false, true, true);
+        crate::services::local::taste::save(&user_data, &entries)?;
+        crate::services::cloud::sync::mark_sync_dirty_parts(&user_data, false, true, true);
         Ok(())
     })
     .await
@@ -106,12 +108,12 @@ pub async fn taste_save(
 pub fn mirror_taste_to_liked(
     output_dir: &std::path::Path,
     user_data_dir: &std::path::Path,
-    entries: &[crate::services::taste::TasteEntry],
+    entries: &[crate::services::local::taste::TasteEntry],
     app: &AppHandle,
 ) -> Result<(), String> {
     let before: std::collections::HashSet<String> =
-        crate::services::taste::locked(user_data_dir, || {
-            crate::services::taste::load_unlocked(user_data_dir)
+        crate::services::local::taste::locked(user_data_dir, || {
+            crate::services::local::taste::load_unlocked(user_data_dir)
                 .iter()
                 .filter(|entry| entry.liked)
                 .map(|entry| format!("ytm:{}", entry.track.id))
@@ -127,39 +129,40 @@ pub fn mirror_taste_to_liked(
     if adds.is_empty() && removals.is_empty() {
         return Ok(());
     }
-    let now = crate::services::util::now_ms();
-    let id = crate::services::sync::LIKED_PLAYLIST_ID;
-    let mut playlist = match crate::services::playlists::get_reserved_playlist(output_dir, id) {
-        Some(found) => found,
-        None => {
-            let streams: Vec<crate::commands::types::CatalogueTrack> = entries
-                .iter()
-                .filter(|entry| entry.liked)
-                .map(|entry| entry.track.clone())
-                .collect();
-            let paths: Vec<String> = streams
-                .iter()
-                .map(|track| format!("ytm:{}", track.id))
-                .collect();
-            let created_at = entries
-                .iter()
-                .filter_map(|entry| entry.liked_at)
-                .min()
-                .map(|at| at.min(i64::MAX as u64) as i64)
-                .unwrap_or(now);
-            crate::commands::types::Playlist {
-                id: id.to_string(),
-                name: "Liked Songs".to_string(),
-                paths,
-                streams,
-                adds: Vec::new(),
-                removals: Vec::new(),
-                cover: None,
-                created_at,
-                updated_at: now,
+    let now = crate::services::common::util::now_ms();
+    let id = crate::services::cloud::sync::LIKED_PLAYLIST_ID;
+    let mut playlist =
+        match crate::services::local::playlists::get_reserved_playlist(output_dir, id) {
+            Some(found) => found,
+            None => {
+                let streams: Vec<crate::commands::types::CatalogueTrack> = entries
+                    .iter()
+                    .filter(|entry| entry.liked)
+                    .map(|entry| entry.track.clone())
+                    .collect();
+                let paths: Vec<String> = streams
+                    .iter()
+                    .map(|track| format!("ytm:{}", track.id))
+                    .collect();
+                let created_at = entries
+                    .iter()
+                    .filter_map(|entry| entry.liked_at)
+                    .min()
+                    .map(|at| at.min(i64::MAX as u64) as i64)
+                    .unwrap_or(now);
+                crate::commands::types::Playlist {
+                    id: id.to_string(),
+                    name: "Liked Songs".to_string(),
+                    paths,
+                    streams,
+                    adds: Vec::new(),
+                    removals: Vec::new(),
+                    cover: None,
+                    created_at,
+                    updated_at: now,
+                }
             }
-        }
-    };
+        };
     for key in &adds {
         let Some(id) = key.strip_prefix("ytm:") else {
             continue;
@@ -182,9 +185,9 @@ pub fn mirror_taste_to_liked(
             playlist.streams.retain(|track| track.id != id);
         }
     }
-    crate::services::playlists::record_marks(&mut playlist, &adds, &removals);
+    crate::services::local::playlists::record_marks(&mut playlist, &adds, &removals);
     playlist.updated_at = now;
-    crate::services::playlists::upsert_reserved_playlist(output_dir, &playlist)?;
+    crate::services::local::playlists::upsert_reserved_playlist(output_dir, &playlist)?;
     sync_playlist(app, &playlist);
     Ok(())
 }
@@ -197,27 +200,29 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
         guard.as_ref().map(|s| s.discord_rpc).unwrap_or(true)
     };
     if !enabled {
-        crate::services::rpc::update_presence(None);
+        crate::services::integrations::rpc::update_presence(None);
         return Ok(());
     }
     let Some(mut s) = state else {
-        crate::services::rpc::update_presence(None);
+        crate::services::integrations::rpc::update_presence(None);
         return Ok(());
     };
 
     let has_public_cover = s
         .cover
         .as_deref()
-        .is_some_and(crate::services::rpc::is_public_cover);
+        .is_some_and(crate::services::integrations::rpc::is_public_cover);
 
     if has_public_cover {
-        crate::services::rpc::update_presence(Some(&s));
+        crate::services::integrations::rpc::update_presence(Some(&s));
         return Ok(());
     }
 
-    if let Some(cover) = crate::services::artwork::cached(&s.artist, &s.album, &s.title).await {
+    if let Some(cover) =
+        crate::services::media::artwork::cached(&s.artist, &s.album, &s.title).await
+    {
         s.cover = cover;
-        crate::services::rpc::update_presence(Some(&s));
+        crate::services::integrations::rpc::update_presence(Some(&s));
         return Ok(());
     }
 
@@ -226,13 +231,13 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
     let title = s.title.clone();
     let duration = s.duration;
     s.cover = None;
-    crate::services::rpc::update_presence(Some(&s));
+    crate::services::integrations::rpc::update_presence(Some(&s));
 
     tauri::async_runtime::spawn(async move {
         if let Some(cover) =
-            crate::services::artwork::lookup(&artist, &album, &title, duration).await
+            crate::services::media::artwork::lookup(&artist, &album, &title, duration).await
         {
-            crate::services::rpc::patch_cover(&artist, &album, &title, cover);
+            crate::services::integrations::rpc::patch_cover(&artist, &album, &title, cover);
         }
     });
 
@@ -242,19 +247,19 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
 #[tauri::command]
 pub async fn save_now_playing(state: NowPlayingState, app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
-    crate::services::queue::save_now_playing(&user_data, &state)
+    crate::services::local::queue::save_now_playing(&user_data, &state)
 }
 
 #[tauri::command]
 pub async fn load_now_playing(app: AppHandle) -> Result<Option<NowPlayingState>, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::queue::load_now_playing(&user_data))
+    Ok(crate::services::local::queue::load_now_playing(&user_data))
 }
 
 #[tauri::command]
 pub async fn clear_now_playing(app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
-    crate::services::queue::clear_now_playing(&user_data)
+    crate::services::local::queue::clear_now_playing(&user_data)
 }
 
 #[tauri::command]

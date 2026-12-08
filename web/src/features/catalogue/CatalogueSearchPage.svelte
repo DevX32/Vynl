@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { Search, Play, Shuffle, AlertCircle, LoaderCircle, RefreshCw } from "lucide-svelte";
-  import type { CatalogueTrack, Page } from "@lib/types";
+  import type { CatalogueTrack, Page } from "@lib/api/types";
   import {
     cataloguePath,
     getCatalogueQuery,
@@ -24,8 +24,8 @@
   import { requestPlay } from "@state/now-playing.svelte";
   import { setShuffle } from "@state/player.svelte";
   import { t } from "@lib/i18n";
-  import { friendlyError } from "@lib/errors";
-  import { toasts } from "@lib/notch";
+  import { friendlyError } from "@lib/util/errors";
+  import { toasts } from "@lib/ui/notch";
   import SearchInput from "@components/SearchInput.svelte";
   import CatalogueTrackList from "./CatalogueTrackList.svelte";
   import CatalogueSongCard from "./CatalogueSongCard.svelte";

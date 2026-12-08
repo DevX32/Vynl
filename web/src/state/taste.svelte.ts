@@ -1,7 +1,7 @@
-import type { CatalogueTrack, LibraryTrack, TasteEntry } from "@lib/types";
-import { cataloguePath } from "@lib/catalogue";
-import { readStringSet } from "@lib/storage";
-import { vynl } from "@lib/vynl";
+import type { CatalogueTrack, LibraryTrack, TasteEntry } from "@lib/api/types";
+import { cataloguePath } from "@lib/api/catalogue";
+import { readStringSet } from "@lib/util/storage";
+import { vynl } from "@lib/api/vynl";
 import {
   getCatalogueTrack,
   enrichCatalogueTrack,

@@ -6,14 +6,14 @@ use super::types::*;
 #[tauri::command]
 pub fn media_update(
     state: Option<MediaUpdate>,
-    controller: tauri::State<'_, crate::services::media_controls::MediaController>,
+    controller: tauri::State<'_, crate::services::integrations::media_controls::MediaController>,
 ) {
     controller.update(state);
 }
 
 #[tauri::command]
 pub fn media_controls_ready(app: AppHandle) {
-    crate::services::media_controls::flush_early_actions(&app);
+    crate::services::integrations::media_controls::flush_early_actions(&app);
 }
 
 #[tauri::command]
@@ -112,10 +112,10 @@ pub async fn player_is_playing(generation: u64) -> Result<bool, String> {
 
 #[tauri::command]
 pub async fn cache_remote_audio(url: String, key: String) -> Result<String, String> {
-    crate::services::audio_cache::cache_remote_audio(&url, &key).await
+    crate::services::media::audio_cache::cache_remote_audio(&url, &key).await
 }
 
 #[tauri::command]
 pub async fn clear_audio_cache() -> Result<(), String> {
-    crate::services::audio_cache::clear_cache()
+    crate::services::media::audio_cache::clear_cache()
 }

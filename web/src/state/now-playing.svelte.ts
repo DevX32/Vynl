@@ -1,8 +1,8 @@
-import type { LibraryTrack, NowPlaying } from "@lib/types";
-import { RPC_THROTTLE } from "@lib/constants";
-import { moveItem } from "@lib/reorder";
-import { shuffle } from "@lib/shuffle";
-import { vynl } from "@lib/vynl";
+import type { LibraryTrack, NowPlaying } from "@lib/api/types";
+import { RPC_THROTTLE } from "@lib/app/constants";
+import { moveItem } from "@lib/ui/reorder";
+import { shuffle } from "@lib/util/shuffle";
+import { vynl } from "@lib/api/vynl";
 import { getLibrary, whenLibraryLoaded, onLibraryChanged } from "./library.svelte";
 import {
   catalogueIdFromPath,
@@ -11,7 +11,7 @@ import {
   getCatalogueTracks,
 } from "./catalogue.svelte";
 import { hydrateTaste, recordTastePlay } from "./taste.svelte";
-import { isSameSong } from "@lib/format";
+import { isSameSong } from "@lib/util/format";
 import type { LoopMode } from "./player.svelte";
 import { isJamGuestControl } from "./listen-together.svelte";
 

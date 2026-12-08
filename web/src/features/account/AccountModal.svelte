@@ -9,15 +9,15 @@
     saveAvatarCustom,
     randomAvatarSeed,
     avatarRevision,
-  } from "@lib/blobatar.svelte";
+  } from "@lib/media/blobatar.svelte";
   import { Blobatar } from "@blobatar/svelte";
   import { t } from "@lib/i18n";
-  import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/notch";
+  import { vynl } from "@lib/api/vynl";
+  import { toasts } from "@lib/ui/notch";
   import { refreshPlaylists } from "@state/playlists.svelte";
   import { hydrateTaste } from "@state/taste.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
-  import { resolveDisplayName } from "@lib/nickname.svelte";
+  import { resolveDisplayName } from "@lib/app/nickname.svelte";
   import {
     getSyncStatus,
     isCloudSyncing,

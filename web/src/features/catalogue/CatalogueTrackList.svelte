@@ -1,6 +1,6 @@
 ﻿<script lang="ts">
   import { ListMusic, ListPlus, Pause, Play, Clock } from "lucide-svelte";
-  import type { CatalogueTrack } from "@lib/types";
+  import type { CatalogueTrack } from "@lib/api/types";
   import {
     addToQueue,
     addToQueueFront,
@@ -8,17 +8,17 @@
     getIsTrackPlaying,
     matchesCurrentSong,
   } from "@state/now-playing.svelte";
-  import { toggle } from "@lib/playback.svelte";
+  import { toggle } from "@lib/playback/playback.svelte";
   import { getCurrentPlaylists, saveStreamToPlaylist } from "@state/playlists.svelte";
   import {
     cataloguePath,
     refreshAfterCatalogueSave,
     saveCatalogueTrack,
   } from "@state/catalogue.svelte";
-  import { fmtTime, stripAlbumSuffix } from "@lib/format";
+  import { fmtTime, stripAlbumSuffix } from "@lib/util/format";
   import { t, tp } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
-  import { vynl } from "@lib/vynl";
+  import { toasts } from "@lib/ui/notch";
+  import { vynl } from "@lib/api/vynl";
   import type { Snippet } from "svelte";
   import TrackCover from "@components/TrackCover.svelte";
   import EqualizerBars from "@components/EqualizerBars.svelte";

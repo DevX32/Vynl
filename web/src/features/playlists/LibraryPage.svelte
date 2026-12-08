@@ -12,7 +12,7 @@
     AlertCircle,
     Tag,
   } from "lucide-svelte";
-  import { vynl } from "../../lib/vynl";
+  import { vynl } from "../../lib/api/vynl";
   import { refreshLibrary, getLibrary, getLibraryError } from "@state/library.svelte";
   import {
     clearNowPlaying,
@@ -23,13 +23,13 @@
     addToQueue,
     addToQueueFront,
   } from "@state/now-playing.svelte";
-  import { toggle } from "@lib/playback.svelte";
+  import { toggle } from "@lib/playback/playback.svelte";
   import { setShuffle } from "@state/player.svelte";
   import { isInputField } from "@state/shortcuts.svelte";
   import { openTagEditor } from "@state/tag-editor.svelte";
-  import { fmtTotalDuration, fmtTime, totalSeconds, matchesQuery } from "../../lib/format";
+  import { fmtTotalDuration, fmtTime, totalSeconds, matchesQuery } from "../../lib/util/format";
   import { t, tp } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
+  import { toasts } from "@lib/ui/notch";
   import SearchInput from "../../components/SearchInput.svelte";
   import TrackCover from "../../components/TrackCover.svelte";
   import EqualizerBars from "../../components/EqualizerBars.svelte";

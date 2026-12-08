@@ -13,7 +13,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::units::Time;
 use vynlmusic::AudioFormat as YtAudioFormat;
 
-use crate::services::audio;
+use crate::services::media::audio;
 
 use super::buffer::{DEFAULT_CHANNELS, DEFAULT_RATE, StreamBuffer};
 use super::cache::{StreamCache, abandon_cache};
@@ -106,7 +106,7 @@ impl StreamSession {
                 }));
                 if result.is_err() {
                     log::error!("[Vynl] stream fetch thread panicked");
-                    failure.fail("the stream downloader crashed".into());
+                    failure.fail("the stream download failed".into());
                 }
             })
         {
@@ -114,7 +114,7 @@ impl StreamSession {
             buffer.close();
             let _ = std::fs::remove_file(&path);
             cache.finish(&video_id, &file_name, false);
-            return Err(format!("could not start the stream downloader: {error}"));
+            return Err(format!("could not start the stream: {error}"));
         }
 
         let decode_buffer = buffer.clone();
@@ -198,7 +198,9 @@ impl StreamSession {
 
     pub fn recently_underrun(&self, budget_ms: u64) -> bool {
         let last = self.underrun_ms.load(std::sync::atomic::Ordering::Relaxed);
-        last > 0 && crate::services::util::now_ms().saturating_sub(last as i64) < budget_ms as i64
+        last > 0
+            && crate::services::common::util::now_ms().saturating_sub(last as i64)
+                < budget_ms as i64
     }
 }
 

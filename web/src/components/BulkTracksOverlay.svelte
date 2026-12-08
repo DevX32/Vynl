@@ -5,7 +5,7 @@
   import { cubicIn, cubicOut } from "svelte/easing";
   import { t } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
-  import { stripAlbumSuffix } from "@lib/format";
+  import { stripAlbumSuffix } from "@lib/util/format";
   import SearchInput from "@components/SearchInput.svelte";
   import TrackCover from "@components/TrackCover.svelte";
 

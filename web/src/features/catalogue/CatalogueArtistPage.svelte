@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Play, Shuffle, User, AlertCircle, LoaderCircle } from "lucide-svelte";
-  import type { CatalogueAlbum, CatalogueArtist, CatalogueTrack, Page } from "@lib/types";
+  import type { CatalogueAlbum, CatalogueArtist, CatalogueTrack, Page } from "@lib/api/types";
   import { cataloguePath, loadCatalogueArtist } from "@state/catalogue.svelte";
   import { requestPlay } from "@state/now-playing.svelte";
   import { setShuffle } from "@state/player.svelte";
-  import { blobSrc, splitWikiAttribution } from "@lib/format";
+  import { blobSrc, splitWikiAttribution } from "@lib/util/format";
   import { t } from "@lib/i18n";
-  import { friendlyError } from "@lib/errors";
+  import { friendlyError } from "@lib/util/errors";
   import CatalogueTrackList from "./CatalogueTrackList.svelte";
   import CatalogueCard from "./CatalogueCard.svelte";
   import BioModal from "./BioModal.svelte";

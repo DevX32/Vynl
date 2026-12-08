@@ -1,15 +1,15 @@
 ﻿<script lang="ts">
   import { onMount } from "svelte";
-  import { setupApp } from "@lib/app-lifecycle";
-  import { nav, navigate, goBack, goForward, setSidebarOpen } from "@lib/app-nav.svelte";
-  import { vynl } from "./lib/vynl";
+  import { setupApp } from "@lib/app/app-lifecycle";
+  import { nav, navigate, goBack, goForward, setSidebarOpen } from "@lib/app/app-nav.svelte";
+  import { vynl } from "./lib/api/vynl";
   import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
   import { getCurrentLoop, getCurrentShuffle, getLyricsOpen } from "@state/player.svelte";
-  import { miniTrackSnapshot, sendMiniState } from "@lib/mini-sync";
+  import { miniTrackSnapshot, sendMiniState } from "@lib/app/mini-sync";
   import MiniPlayer from "./features/player/MiniPlayer.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { t } from "@lib/i18n";
-  import { toasts } from "./lib/notch";
+  import { toasts } from "./lib/ui/notch";
   import { toggleShortcutsOverlay } from "@state/shortcuts.svelte";
   import Onboarding from "./features/onboarding/Onboarding.svelte";
   import {
@@ -20,10 +20,10 @@
     reorderPlaylists,
     setCurrentPlaylist,
   } from "@state/playlists.svelte";
-  import { showCtx, showRailCtx } from "@lib/app-ctx.svelte";
+  import { showCtx, showRailCtx } from "@lib/app/app-ctx.svelte";
   import { setFailedTracks } from "@state/failed-imports.svelte";
   import { initListenSync, disposeListenSync } from "@state/listen-sync.svelte";
-  import type { StreamImportResult } from "./lib/types";
+  import type { StreamImportResult } from "./lib/api/types";
   import AppOverlays from "./features/shell/AppOverlays.svelte";
   import AppShell from "./features/shell/AppShell.svelte";
 

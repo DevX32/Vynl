@@ -12,7 +12,7 @@ use tauri::{AppHandle, Manager};
 use vynlmusic::YtMusic;
 
 use crate::commands::types::*;
-use crate::services::{downloader, playlists};
+use crate::services::{acquisition, local::playlists};
 
 use stream::{PreparedAudio, PreparedStream, StreamCache, UrlResolver};
 
@@ -313,7 +313,7 @@ impl CatalogueService {
             );
             let mut picks = HashMap::new();
             picks.insert(video_id.to_string(), 0i64);
-            downloader::download_collection_queued(
+            acquisition::download_collection_queued(
                 collection.clone(),
                 settings.clone(),
                 user_data,
@@ -330,12 +330,12 @@ impl CatalogueService {
 
             if !path.is_file()
                 && !path.with_extension("mp3").is_file()
-                && crate::services::history::HistoryLookup::load(user_data)
+                && crate::services::local::history::HistoryLookup::load(user_data)
                     .has_downloaded_same_song(&meta.title, &meta.artist)
             {
                 let mut force = settings.clone();
                 force.overwrite = true;
-                downloader::download_collection_queued(
+                acquisition::download_collection_queued(
                     collection,
                     force,
                     user_data,
@@ -360,7 +360,7 @@ impl CatalogueService {
         }
 
         if !path.is_file() {
-            let found = downloader::find_song_on_disk(output, user_data, &meta, None);
+            let found = acquisition::find_song_on_disk(output, user_data, &meta, None);
             let Some(found) = found else {
                 return Err("The track downloaded but its file could not be found.".into());
             };
@@ -421,7 +421,7 @@ fn local_file_for(
         track_number: None,
         url: format!("https://music.youtube.com/watch?v={video_id}"),
     };
-    let path = downloader::final_output_path_in(&meta, settings, output_dir);
+    let path = acquisition::final_output_path_in(&meta, settings, output_dir);
     (path, meta)
 }
 
@@ -527,7 +527,7 @@ pub async fn catalogue_cover(app: AppHandle, url: String) -> Result<String, Stri
         .path()
         .app_data_dir()
         .map_err(|e| format!("could not resolve the app data directory: {e}"))?;
-    crate::services::cover_cache::cache_cover(&user_data, &url).await
+    crate::services::media::cover_cache::cache_cover(&user_data, &url).await
 }
 
 pub async fn catalogue_album(id: String) -> Result<CatalogueAlbumDetail, String> {
@@ -586,7 +586,7 @@ async fn fetch_yt_playlist_collection(list_id: &str) -> Result<Collection, Strin
     let owner = first.playlist.author.clone();
     let cover = first.playlist.cover.clone();
     let mut tracks = first.tracks;
-    crate::services::progress::emit("resolve", 0, tracks.len());
+    crate::services::common::progress::emit("resolve", 0, tracks.len());
     let mut continuation = first.continuation.clone();
     let mut pages = 1usize;
     while let Some(token) = continuation.take() {
@@ -595,7 +595,7 @@ async fn fetch_yt_playlist_collection(list_id: &str) -> Result<Collection, Strin
         }
         let page = service()?.playlist_page(&token).await?;
         tracks.extend(page.tracks);
-        crate::services::progress::emit("resolve", tracks.len(), tracks.len());
+        crate::services::common::progress::emit("resolve", tracks.len(), tracks.len());
         continuation = page.continuation;
         pages += 1;
     }
@@ -771,7 +771,7 @@ pub async fn catalogue_save_to_playlist(
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
-    let settings = crate::services::settings::get_settings(&user_data);
+    let settings = crate::services::app::settings::get_settings(&user_data);
     let id = match playlist_id {
         Some(id) if !id.trim().is_empty() => id.trim().to_string(),
         _ => {
@@ -800,7 +800,7 @@ pub async fn catalogue_add_to_playlist(
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
-    let settings = crate::services::settings::get_settings(&user_data);
+    let settings = crate::services::app::settings::get_settings(&user_data);
     let result = service
         .add_to_playlist(
             &track,
@@ -828,7 +828,7 @@ pub async fn catalogue_download_tracks(
         .path()
         .app_data_dir()
         .map_err(|e| format!("Failed to resolve app data dir: {e}"))?;
-    let settings = crate::services::settings::get_settings(&user_data);
+    let settings = crate::services::app::settings::get_settings(&user_data);
     let output = Path::new(&output_dir);
 
     let resolved = match playlist_id {
@@ -868,7 +868,7 @@ pub async fn catalogue_download_tracks(
     let needed: Vec<&Item> = items.iter().filter(|it| !exists(&it.path)).collect();
     if !needed.is_empty() {
         let mut dl_settings = settings.clone();
-        let history = crate::services::history::HistoryLookup::load(&user_data);
+        let history = crate::services::local::history::HistoryLookup::load(&user_data);
         if needed
             .iter()
             .any(|it| history.has_downloaded_same_song(&it.meta.title, &it.meta.artist))
@@ -900,7 +900,7 @@ pub async fn catalogue_download_tracks(
             cover: None,
             tracks: needed.iter().map(|it| it.meta.clone()).collect(),
         };
-        if let Err(e) = downloader::download_collection_queued(
+        if let Err(e) = acquisition::download_collection_queued(
             collection,
             dl_settings,
             &user_data,
@@ -929,7 +929,7 @@ pub async fn catalogue_download_tracks(
             }
         }
         if !path.is_file() {
-            match downloader::find_song_on_disk(output, &user_data, &item.meta, None) {
+            match acquisition::find_song_on_disk(output, &user_data, &item.meta, None) {
                 Some(found) => path = found,
                 None => {
                     failed += 1;

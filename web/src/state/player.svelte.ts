@@ -1,5 +1,5 @@
 import { resetShuffleForMode } from "./now-playing.svelte";
-import { normalizeSpeed } from "@lib/playback";
+import { normalizeSpeed } from "@lib/playback/playback";
 
 export type LoopMode = "off" | "all" | "one";
 

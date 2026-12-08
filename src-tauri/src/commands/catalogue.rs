@@ -7,9 +7,9 @@ use super::user_data_dir;
 
 #[tauri::command]
 pub async fn resolve(url: String, app: AppHandle) -> Result<Collection, String> {
-    let generation = crate::services::progress::set_emitter(Some(app.clone()));
-    let result = crate::services::downloader::resolve_link(&url).await;
-    crate::services::progress::clear_emitter(generation);
+    let generation = crate::services::common::progress::set_emitter(Some(app.clone()));
+    let result = crate::services::acquisition::resolve_link(&url).await;
+    crate::services::common::progress::clear_emitter(generation);
     result
 }
 
@@ -21,30 +21,30 @@ pub async fn search_tracks(
 ) -> Result<Vec<SearchResult>, String> {
     let l = limit.unwrap_or(20).clamp(1, 50);
     let o = offset.unwrap_or(0).min(10_000);
-    crate::services::internal::search_tracks(&query, l, o).await
+    crate::services::integrations::internal::search_tracks(&query, l, o).await
 }
 
 #[tauri::command]
 pub async fn cancel_stream_import() {
-    crate::services::downloader::cancel_find();
+    crate::services::acquisition::cancel_find();
 }
 
 #[tauri::command]
 pub async fn get_tools(app: AppHandle) -> Result<Vec<ToolStatus>, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::tools::check_tools(&user_data, &app).await)
+    Ok(crate::services::app::tools::check_tools(&user_data, &app).await)
 }
 
 #[tauri::command]
 pub async fn check_tool_updates(app: AppHandle) -> Result<Vec<ToolStatus>, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::tools::check_for_updates(&user_data, &app).await)
+    Ok(crate::services::app::tools::check_for_updates(&user_data, &app).await)
 }
 
 #[tauri::command]
 pub async fn install_tool(name: String, app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
-    crate::services::tools::install_tool(&user_data, &name, app).await
+    crate::services::app::tools::install_tool(&user_data, &name, app).await
 }
 
 #[tauri::command]
@@ -165,7 +165,7 @@ pub async fn catalogue_add_to_playlist(
 
 #[tauri::command]
 pub async fn cancel_download() -> Result<(), String> {
-    crate::services::downloader::cancel_download().await;
+    crate::services::acquisition::cancel_download().await;
     Ok(())
 }
 

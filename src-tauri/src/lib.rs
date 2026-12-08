@@ -265,9 +265,11 @@ pub fn run() {
                 }
             }
 
-            app.manage(crate::services::update::UpdateState::default());
+            app.manage(crate::services::app::update::UpdateState::default());
 
-            app.manage(crate::services::media_controls::start(app.handle().clone()));
+            app.manage(crate::services::integrations::media_controls::start(
+                app.handle().clone(),
+            ));
 
             {
                 let app_handle = app.handle().clone();
@@ -276,14 +278,14 @@ pub fn run() {
                         let _ = win.destroy();
                     }
                     if let Ok(rt) = tokio::runtime::Runtime::new() {
-                        rt.block_on(crate::services::downloader::cancel_download());
+                        rt.block_on(crate::services::acquisition::cancel_download());
                     }
                     app_handle.exit(0);
                 });
             }
 
             let user_data = app.path().app_data_dir().unwrap_or_default();
-            let settings = crate::services::settings::get_settings(&user_data);
+            let settings = crate::services::app::settings::get_settings(&user_data);
             {
                 let allow = |path: &std::path::Path| {
                     if let Err(error) = app.asset_protocol_scope().allow_directory(path, true) {
@@ -307,7 +309,7 @@ pub fn run() {
                 apply_window_effects(&win);
             }
 
-            crate::services::tools::remove_unused_binaries(&user_data);
+            crate::services::app::tools::remove_unused_binaries(&user_data);
 
             let catalogued = crate::services::catalogue::init(&user_data);
             if let Err(error) = &catalogued {
@@ -321,16 +323,17 @@ pub fn run() {
                 let out = std::path::PathBuf::from(&settings.output_dir);
                 let st = settings.clone();
                 tauri::async_runtime::spawn(async move {
-                    if crate::services::sync::status(&ud).signed_in {
-                        match crate::services::sync::pull_sync_state(&ud, &out).await {
+                    if crate::services::cloud::sync::status(&ud).signed_in {
+                        match crate::services::cloud::sync::pull_sync_state(&ud, &out).await {
                             Ok(_) => {}
-                            Err(e) if e.contains(crate::services::sync::NO_REMOTE_STATE) => {}
+                            Err(e) if e.contains(crate::services::cloud::sync::NO_REMOTE_STATE) => {
+                            }
                             Err(e) => log::warn!("[Vynl sync] startup pull failed: {e}"),
                         }
                     }
-                    if crate::services::sync::is_sync_dirty(&ud)
+                    if crate::services::cloud::sync::is_sync_dirty(&ud)
                         && let Err(error) =
-                            crate::services::sync::push_sync_state(&ud, &out, &st).await
+                            crate::services::cloud::sync::push_sync_state(&ud, &out, &st).await
                     {
                         log::error!("[Vynl sync] retry of pending push failed: {error}");
                     }
@@ -352,7 +355,7 @@ pub fn run() {
             }
 
             tauri::async_runtime::spawn(async move {
-                let _ = crate::services::internal::warm_session().await;
+                let _ = crate::services::integrations::internal::warm_session().await;
             });
 
             {
@@ -450,6 +453,7 @@ pub fn run() {
             commands::resolve,
             commands::cancel_stream_import,
             commands::export_backup,
+            commands::import_backup,
             commands::sync_done,
             commands::get_settings,
             commands::set_settings,

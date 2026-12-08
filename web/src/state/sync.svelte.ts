@@ -1,5 +1,5 @@
-import { vynl } from "@lib/vynl";
-import type { SyncStatus } from "@lib/types";
+import { vynl } from "@lib/api/vynl";
+import type { SyncStatus } from "@lib/api/types";
 
 let _status = $state<SyncStatus>({
   signedIn: false,

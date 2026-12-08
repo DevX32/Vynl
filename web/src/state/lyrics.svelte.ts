@@ -1,6 +1,6 @@
-import type { LyricsResult } from "@lib/types";
-import { lruSet } from "@lib/cache";
-import { vynl } from "@lib/vynl";
+import type { LyricsResult } from "@lib/api/types";
+import { lruSet } from "@lib/util/cache";
+import { vynl } from "@lib/api/vynl";
 import { getCurrentTrack, getCurrentId } from "@state/now-playing.svelte";
 import { getSmoothTime } from "@state/media-clock.svelte";
 import type { LyricLine, Word } from "@lib/lyrics/parse";

@@ -13,7 +13,11 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, RwLock, oneshot};
 
 use crate::commands::types::{LibraryTrack, Playlist};
-use crate::services::{library, playlists, settings, util};
+use crate::services::{
+    app::settings,
+    common::util,
+    local::{library, playlists},
+};
 
 pub use server::MobileCatalogTrack;
 pub use server::MobilePlaylistDto;
@@ -445,6 +449,6 @@ pub fn load_playlists(user_data: &Path) -> Vec<Playlist> {
     playlists::list_playlists(&output)
         .into_iter()
         .filter_map(|meta| playlists::get_playlist(&output, &meta.id))
-        .filter(|playlist| playlist.id != crate::services::sync::LIKED_PLAYLIST_ID)
+        .filter(|playlist| playlist.id != crate::services::cloud::sync::LIKED_PLAYLIST_ID)
         .collect()
 }

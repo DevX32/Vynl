@@ -7,7 +7,7 @@
     toggleLoop,
     toggleShuffle,
   } from "@state/player.svelte";
-  import { next, prev, toggle } from "@lib/playback.svelte";
+  import { next, prev, toggle } from "@lib/playback/playback.svelte";
   import { jamGuestRequest } from "@state/listen-together.svelte";
   import { t } from "@lib/i18n";
 

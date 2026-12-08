@@ -4,18 +4,18 @@ import type {
   LibraryTrack,
   Playlist,
   PlaylistMeta,
-} from "@lib/types";
+} from "@lib/api/types";
 import { getLibrary, getLibraryRevision, onLibraryChanged, refreshLibrary } from "./library.svelte";
-import { moveItem } from "@lib/reorder";
+import { moveItem } from "@lib/ui/reorder";
 import { getCatalogueTrack, enrichLibraryTrack, getCatalogueRevision } from "./catalogue.svelte";
-import { songKey } from "@lib/format";
-import { evictOldest } from "@lib/cache";
+import { songKey } from "@lib/util/format";
+import { evictOldest } from "@lib/util/cache";
 import {
   catalogueIdFromPath as catalogueIdOf,
   cataloguePath,
   isCataloguePath,
-} from "@lib/catalogue";
-import { vynl } from "@lib/vynl";
+} from "@lib/api/catalogue";
+import { vynl } from "@lib/api/vynl";
 import { scheduleCloudSyncPush } from "./sync.svelte";
 import { recordTasteInterest } from "./taste.svelte";
 import { setFailedTracks } from "./failed-imports.svelte";

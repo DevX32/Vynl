@@ -1,9 +1,9 @@
 <script lang="ts">
   import { ListMusic, ThumbsDown } from "lucide-svelte";
-  import type { CatalogueTrack } from "@lib/types";
+  import type { CatalogueTrack } from "@lib/api/types";
   import { getCurrentPlaylists, saveStreamToPlaylist } from "@state/playlists.svelte";
   import { t, tp } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
+  import { toasts } from "@lib/ui/notch";
   import ContextMenu, { type CtxEntry } from "@components/ContextMenu.svelte";
   import PlaylistPicker from "@components/PlaylistPicker.svelte";
 

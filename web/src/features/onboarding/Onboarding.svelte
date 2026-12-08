@@ -1,14 +1,14 @@
 <script lang="ts">
   import { ArrowRight } from "lucide-svelte";
   import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
-  import { getNickname, rollNickname } from "@lib/nickname.svelte";
-  import { completeOnboarding } from "@lib/onboarding.svelte";
+  import { getNickname, rollNickname } from "@lib/app/nickname.svelte";
+  import { completeOnboarding } from "@lib/app/onboarding.svelte";
   import { LOCALES, getLocale, setLocale, t } from "@lib/i18n";
   import ThemePicker from "@components/ThemePicker.svelte";
   import ColorPicker from "@components/ColorPicker.svelte";
   import Button from "@components/Button.svelte";
-  import { ACCENT_PRESETS, applyAccentColor } from "@lib/color";
-  import { vynl } from "@lib/vynl";
+  import { ACCENT_PRESETS, applyAccentColor } from "@lib/util/color";
+  import { vynl } from "@lib/api/vynl";
 
   let { onComplete }: { onComplete: () => void } = $props();
 

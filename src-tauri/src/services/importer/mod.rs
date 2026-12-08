@@ -5,7 +5,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
 use crate::commands::types::*;
-use crate::services::{cover_cache, downloader, playlists};
+use crate::services::{acquisition, local::playlists, media::cover_cache};
 
 static IMPORT_BUSY: AtomicBool = AtomicBool::new(false);
 
@@ -126,9 +126,9 @@ pub async fn import_stream_playlist(
         }
     }
     let _busy_guard = BusyGuard;
-    let generation = crate::services::progress::set_emitter(Some(app.clone()));
+    let generation = crate::services::common::progress::set_emitter(Some(app.clone()));
     let result = do_import(collection, playlist_id, playlist_name, app).await;
-    crate::services::progress::clear_emitter(generation);
+    crate::services::common::progress::clear_emitter(generation);
     result
 }
 
@@ -183,7 +183,7 @@ async fn do_import(
                     artist: track.artist.clone(),
                 }),
             }
-            crate::services::progress::emit("match", index + 1, stream_tracks.len());
+            crate::services::common::progress::emit("match", index + 1, stream_tracks.len());
         }
     } else if !stream_tracks.is_empty() {
         let sub_collection = Collection {
@@ -194,13 +194,13 @@ async fn do_import(
             cover: collection.cover.clone(),
             tracks: stream_tracks.clone(),
         };
-        let matches = downloader::find_matches(&sub_collection, &user_data).await?;
-        if downloader::find_cancelled() {
+        let matches = acquisition::find_matches(&sub_collection, &user_data).await?;
+        if acquisition::find_cancelled() {
             return Err("Import cancelled.".into());
         }
         for track in &stream_tracks {
             let candidates = matches.get(&track.id).cloned().unwrap_or_default();
-            let ranked = downloader::filter_and_rank_candidates(candidates, track);
+            let ranked = acquisition::filter_and_rank_candidates(candidates, track);
             let video_id = ranked.first().and_then(|c| extract_video_id(&c.url));
             match video_id {
                 Some(id) => {
@@ -223,12 +223,12 @@ async fn do_import(
     let mut matched = picked.len() as u64;
     let total = collection.tracks.len() as u64;
 
-    crate::services::progress::emit("save", 1, 3);
+    crate::services::common::progress::emit("save", 1, 3);
 
     let requested_id = playlist_id
         .map(|id| id.trim().to_string())
         .filter(|id| !id.is_empty());
-    if requested_id.as_deref() == Some(crate::services::sync::LIKED_PLAYLIST_ID) {
+    if requested_id.as_deref() == Some(crate::services::cloud::sync::LIKED_PLAYLIST_ID) {
         return Err("the Liked Songs playlist is managed automatically".into());
     }
     let mut created_new = false;
@@ -283,7 +283,7 @@ async fn do_import(
         }
     }
 
-    crate::services::progress::emit("save", 2, 3);
+    crate::services::common::progress::emit("save", 2, 3);
 
     if created_new
         && let Some(cover_url) = collection
@@ -306,7 +306,7 @@ async fn do_import(
         }
     }
 
-    crate::services::progress::emit("save", 3, 3);
+    crate::services::common::progress::emit("save", 3, 3);
 
     crate::commands::sync_playlist(&app, &playlist);
 

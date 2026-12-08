@@ -1,5 +1,5 @@
 ﻿<script lang="ts">
-  import { eqBands, eqMaxDb, eqMinDb, eqResponseDb } from "@lib/eq-engine.svelte";
+  import { eqBands, eqMaxDb, eqMinDb, eqResponseDb } from "@lib/playback/eq-engine.svelte";
   import { t } from "@lib/i18n";
 
   interface Props {

@@ -15,11 +15,11 @@
     Disc3,
     FileUp,
   } from "lucide-svelte";
-  import type { Collection, StreamImportResult, ImportProgressEvent } from "@lib/types";
-  import { vynl } from "@lib/vynl";
-  import { friendlyVaultError } from "@lib/errors";
+  import type { Collection, StreamImportResult, ImportProgressEvent } from "@lib/api/types";
+  import { vynl } from "@lib/api/vynl";
+  import { friendlyVaultError } from "@lib/util/errors";
   import { t } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
+  import { toasts } from "@lib/ui/notch";
   import { focusTrap } from "@lib/actions/focus-trap";
   import Button from "@components/Button.svelte";
   import { getCurrentPlaylists, refreshPlaylistMeta } from "@state/playlists.svelte";

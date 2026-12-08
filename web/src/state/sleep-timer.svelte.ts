@@ -1,6 +1,6 @@
 import { t } from "@lib/i18n";
-import { toasts } from "@lib/notch";
-import { formatSleepRemaining } from "@lib/playback";
+import { toasts } from "@lib/ui/notch";
+import { formatSleepRemaining } from "@lib/playback/playback";
 
 type SleepTimerMode = "off" | "time" | "end";
 

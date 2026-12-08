@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "@lib/i18n";
-  import type { LyricsResult } from "@lib/types";
+  import type { LyricsResult } from "@lib/api/types";
   import { lyricsKindOf, setLyricsManual, toLyricLines } from "@state/lyrics.svelte";
 
   let { onClose }: { onClose: () => void } = $props();

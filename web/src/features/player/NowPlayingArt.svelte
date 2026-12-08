@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Music2, X } from "lucide-svelte";
   import { fade } from "svelte/transition";
-  import type { NowPlaying } from "../../lib/types";
-  import { blobSrc } from "../../lib/format";
+  import type { NowPlaying } from "../../lib/api/types";
+  import { blobSrc } from "../../lib/util/format";
   import { t } from "@lib/i18n";
 
   let {

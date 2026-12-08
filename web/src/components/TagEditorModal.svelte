@@ -3,12 +3,12 @@
   import { cubicIn, cubicOut } from "svelte/easing";
   import { X } from "lucide-svelte";
   import { t } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
-  import { friendlyError } from "@lib/errors";
+  import { toasts } from "@lib/ui/notch";
+  import { friendlyError } from "@lib/util/errors";
   import Button from "@components/Button.svelte";
   import { focusTrap } from "@lib/actions/focus-trap";
-  import { vynl } from "@lib/vynl";
-  import type { TrackTags } from "@lib/types";
+  import { vynl } from "@lib/api/vynl";
+  import type { TrackTags } from "@lib/api/types";
   import { closeTagEditor, getTagEditorPath } from "@state/tag-editor.svelte";
 
   const path = $derived(getTagEditorPath());

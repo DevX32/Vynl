@@ -1,4 +1,4 @@
-﻿import { toasts } from "@lib/notch";
+﻿import { toasts } from "@lib/ui/notch";
 import { t } from "@lib/i18n";
 
 export const JAM_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";

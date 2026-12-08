@@ -10,9 +10,9 @@ use super::{load_settings, output_dir_from_settings, require_deletable_path, use
 pub async fn list_playlists(app: AppHandle) -> Result<Vec<PlaylistMeta>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let output = output_dir_from_settings(&app)?;
-        Ok(crate::services::playlists::list_playlists(&output)
+        Ok(crate::services::local::playlists::list_playlists(&output)
             .into_iter()
-            .filter(|meta| meta.id != crate::services::sync::LIKED_PLAYLIST_ID)
+            .filter(|meta| meta.id != crate::services::cloud::sync::LIKED_PLAYLIST_ID)
             .collect())
     })
     .await
@@ -21,12 +21,14 @@ pub async fn list_playlists(app: AppHandle) -> Result<Vec<PlaylistMeta>, String>
 
 #[tauri::command]
 pub async fn get_playlist(id: String, app: AppHandle) -> Result<Option<Playlist>, String> {
-    if id == crate::services::sync::LIKED_PLAYLIST_ID {
+    if id == crate::services::cloud::sync::LIKED_PLAYLIST_ID {
         return Ok(None);
     }
     tauri::async_runtime::spawn_blocking(move || {
         let output = output_dir_from_settings(&app)?;
-        Ok(crate::services::playlists::get_playlist(&output, &id))
+        Ok(crate::services::local::playlists::get_playlist(
+            &output, &id,
+        ))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -37,13 +39,13 @@ pub async fn create_playlist(name: String, app: AppHandle) -> Result<Playlist, S
     let blocking_app = app.clone();
     let playlist = tauri::async_runtime::spawn_blocking(move || {
         let output = output_dir_from_settings(&blocking_app)?;
-        crate::services::playlists::create_playlist(&output, &name)
+        crate::services::local::playlists::create_playlist(&output, &name)
     })
     .await
     .map_err(|e| e.to_string())??;
     sync_playlist(&app, &playlist);
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(playlist)
 }
@@ -51,15 +53,15 @@ pub async fn create_playlist(name: String, app: AppHandle) -> Result<Playlist, S
 #[tauri::command]
 pub async fn reorder_playlists(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
     let output = output_dir_from_settings(&app)?;
-    crate::services::playlists::reorder_playlists(&output, &ids)?;
+    crate::services::local::playlists::reorder_playlists(&output, &ids)?;
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(())
 }
 
 pub(crate) fn ensure_not_hidden_playlist(id: &str) -> Result<(), String> {
-    if id == crate::services::sync::LIKED_PLAYLIST_ID {
+    if id == crate::services::cloud::sync::LIKED_PLAYLIST_ID {
         return Err("the Liked Songs playlist is managed automatically".into());
     }
     Ok(())
@@ -69,24 +71,24 @@ pub(crate) fn ensure_not_hidden_playlist(id: &str) -> Result<(), String> {
 pub async fn rename_playlist(id: String, name: String, app: AppHandle) -> Result<Playlist, String> {
     ensure_not_hidden_playlist(&id)?;
     let output = output_dir_from_settings(&app)?;
-    let playlist = crate::services::playlists::rename_playlist(&output, &id, &name)?;
+    let playlist = crate::services::local::playlists::rename_playlist(&output, &id, &name)?;
     sync_playlist(&app, &playlist);
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(playlist)
 }
 
 pub(crate) fn delete_track_file(user_data: &Path, path: &str, canonical: &Path) -> bool {
     let canonical_str = canonical.to_string_lossy().to_string();
-    crate::services::library::remove_cached_cover(user_data, None, path);
+    crate::services::local::library::remove_cached_cover(user_data, None, path);
     if fs::remove_file(canonical).is_err() {
         return false;
     }
     for ext in ["ttml", "lrc", "txt"] {
-        let sidecar = crate::services::lyrics::sidecar_path(&canonical_str, ext);
+        let sidecar = crate::services::local::lyrics::sidecar_path(&canonical_str, ext);
         let _ = fs::remove_file(sidecar);
-        let legacy = crate::services::lyrics::legacy_sidecar_path(&canonical_str, ext);
+        let legacy = crate::services::local::lyrics::legacy_sidecar_path(&canonical_str, ext);
         let _ = fs::remove_file(legacy);
     }
     true
@@ -125,7 +127,7 @@ pub async fn delete_playlist(id: String, app: AppHandle) -> Result<DeleteTracksR
     let user_data = user_data_dir(&app)?;
     let mut deleted = 0_u64;
     let mut failed = 0_u64;
-    if let Some(playlist) = crate::services::playlists::get_playlist(&output, &id) {
+    if let Some(playlist) = crate::services::local::playlists::get_playlist(&output, &id) {
         let signature: Vec<String> = playlist
             .paths
             .iter()
@@ -158,16 +160,16 @@ pub async fn delete_playlist(id: String, app: AppHandle) -> Result<DeleteTracksR
             }
         }
         if !stale.is_empty() {
-            crate::services::playlists::remove_paths_from_all(&output, &stale);
+            crate::services::local::playlists::remove_paths_from_all(&output, &stale);
         }
-        crate::services::playlists::delete_playlist(&output, &user_data, &id)?;
+        crate::services::local::playlists::delete_playlist(&output, &user_data, &id)?;
         sync_playlist_delete(&app, &id, Some(&tomb_name), Some(tomb_created), &signature);
     } else {
-        crate::services::playlists::delete_playlist(&output, &user_data, &id)?;
+        crate::services::local::playlists::delete_playlist(&output, &user_data, &id)?;
         sync_playlist_delete(&app, &id, None, None, &[]);
     }
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(DeleteTracksResult { deleted, failed })
 }
@@ -184,10 +186,11 @@ pub async fn add_to_playlist(
         .iter()
         .map(|p| require_deletable_path(p, &app).map(|c| c.to_string_lossy().to_string()))
         .collect::<Result<Vec<String>, String>>()?;
-    let playlist = crate::services::playlists::add_to_playlist(&output, &id, &validated_paths)?;
+    let playlist =
+        crate::services::local::playlists::add_to_playlist(&output, &id, &validated_paths)?;
     sync_playlist(&app, &playlist);
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(playlist)
 }
@@ -202,7 +205,8 @@ pub async fn remove_from_playlist(
     let output = output_dir_from_settings(&app)?;
     let user_data = user_data_dir(&app)?;
     if track_path.starts_with("ytm:") {
-        let playlist = crate::services::playlists::remove_from_playlist(&output, &id, &track_path)?;
+        let playlist =
+            crate::services::local::playlists::remove_from_playlist(&output, &id, &track_path)?;
         sync_playlist(&app, &playlist);
         return Ok(playlist);
     }
@@ -215,7 +219,8 @@ pub async fn remove_from_playlist(
             );
         }
     } else {
-        let playlist = crate::services::playlists::remove_from_playlist(&output, &id, &track_path)?;
+        let playlist =
+            crate::services::local::playlists::remove_from_playlist(&output, &id, &track_path)?;
         sync_playlist(&app, &playlist);
         return Ok(playlist);
     }
@@ -226,12 +231,12 @@ pub async fn remove_from_playlist(
             stale.push(canonical_str);
         }
     }
-    crate::services::playlists::remove_paths_from_all(&output, &stale);
-    let playlist = crate::services::playlists::get_playlist(&output, &id)
+    crate::services::local::playlists::remove_paths_from_all(&output, &stale);
+    let playlist = crate::services::local::playlists::get_playlist(&output, &id)
         .ok_or_else(|| "playlist not found".to_string())?;
     sync_playlist(&app, &playlist);
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(playlist)
 }
@@ -249,14 +254,14 @@ pub async fn move_in_playlist(
     ensure_not_hidden_playlist(&id)?;
     let output = output_dir_from_settings(&app)?;
     let output_clone = output.clone();
-    let playlist =
-        crate::services::playlists::get_playlist(&output, &id).ok_or("playlist not found")?;
+    let playlist = crate::services::local::playlists::get_playlist(&output, &id)
+        .ok_or("playlist not found")?;
     let len = playlist.paths.len() as i64;
     if from >= len {
         return Err("from index out of bounds".into());
     }
     let to = to.min(len - 1);
-    let playlist = crate::services::playlists::move_in_playlist(
+    let playlist = crate::services::local::playlists::move_in_playlist(
         &output_clone,
         &id,
         from as usize,
@@ -275,10 +280,11 @@ pub async fn set_playlist_cover(
     ensure_not_hidden_playlist(&id)?;
     let output = output_dir_from_settings(&app)?;
     let user_data = user_data_dir(&app)?;
-    let playlist = crate::services::playlists::set_playlist_cover(&output, &user_data, &id, cover)?;
+    let playlist =
+        crate::services::local::playlists::set_playlist_cover(&output, &user_data, &id, cover)?;
     sync_playlist(&app, &playlist);
     if let Ok(ud) = user_data_dir(&app) {
-        crate::services::sync::mark_sync_dirty_parts(&ud, false, true, false);
+        crate::services::cloud::sync::mark_sync_dirty_parts(&ud, false, true, false);
     }
     Ok(playlist)
 }
@@ -289,7 +295,7 @@ pub(crate) fn sync_playlist(app: &AppHandle, _playlist: &Playlist) {
     let Ok(user_data) = user_data_dir(app) else {
         return;
     };
-    if !crate::services::sync::status(&user_data).signed_in {
+    if !crate::services::cloud::sync::status(&user_data).signed_in {
         return;
     }
     let Ok(output) = output_dir_from_settings(app) else {
@@ -304,7 +310,8 @@ pub(crate) fn sync_playlist(app: &AppHandle, _playlist: &Playlist) {
         if generation != SYNC_PUSH_GENERATION.load(std::sync::atomic::Ordering::SeqCst) {
             return;
         }
-        if let Err(e) = crate::services::sync::push_sync_state(&user_data, &output, &settings).await
+        if let Err(e) =
+            crate::services::cloud::sync::push_sync_state(&user_data, &output, &settings).await
         {
             log::warn!("[Vynl sync] background push failed: {e}");
         }
@@ -321,8 +328,8 @@ pub(crate) fn sync_playlist_delete(
     let Ok(user_data) = user_data_dir(app) else {
         return;
     };
-    crate::services::sync::record_deleted_playlist(&user_data, id);
-    if !crate::services::sync::status(&user_data).signed_in {
+    crate::services::cloud::sync::record_deleted_playlist(&user_data, id);
+    if !crate::services::cloud::sync::status(&user_data).signed_in {
         return;
     }
     let Ok(output) = output_dir_from_settings(app) else {
@@ -332,7 +339,8 @@ pub(crate) fn sync_playlist_delete(
         return;
     };
     tauri::async_runtime::spawn(async move {
-        if let Err(e) = crate::services::sync::push_sync_state(&user_data, &output, &settings).await
+        if let Err(e) =
+            crate::services::cloud::sync::push_sync_state(&user_data, &output, &settings).await
         {
             log::warn!("[Vynl sync] background delete push failed: {e}");
         }
@@ -347,10 +355,10 @@ pub async fn save_playlist_cover(
     app: AppHandle,
 ) -> Result<String, String> {
     ensure_not_hidden_playlist(&id)?;
-    if !crate::services::playlists::validate_id(&id) {
+    if !crate::services::local::playlists::validate_id(&id) {
         return Err("invalid playlist id".into());
     }
-    if !crate::services::playlists::validate_cover_ext(&ext) {
+    if !crate::services::local::playlists::validate_cover_ext(&ext) {
         return Err("invalid image extension".into());
     }
     if data.len() > 10 * 1024 * 1024 {
@@ -369,7 +377,7 @@ pub async fn save_playlist_cover(
         return Err("data does not match image extension".into());
     }
     let user_data = user_data_dir(&app)?;
-    let covers_dir = crate::services::playlists::covers_dir(&user_data);
+    let covers_dir = crate::services::local::playlists::covers_dir(&user_data);
     fs::create_dir_all(&covers_dir).map_err(|e| e.to_string())?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

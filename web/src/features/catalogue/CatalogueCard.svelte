@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Disc3, ListMusic } from "lucide-svelte";
-  import { blobSrc } from "@lib/format";
+  import { blobSrc } from "@lib/util/format";
 
   let {
     title,

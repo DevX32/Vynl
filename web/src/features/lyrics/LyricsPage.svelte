@@ -4,7 +4,7 @@
   import { fade, fly } from "svelte/transition";
   import { t, getLocale } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
-  import { vynl } from "@lib/vynl";
+  import { vynl } from "@lib/api/vynl";
   import {
     getCurrentId,
     getCurrentTrack,

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { blobSrc } from "@lib/format";
+  import { blobSrc } from "@lib/util/format";
 
   let {
     src = null,

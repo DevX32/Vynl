@@ -312,7 +312,7 @@ async fn range_request(
     let mut current =
         reqwest::Url::parse(url).map_err(|_| FetchError::Other("invalid stream URL".into()))?;
     for _ in 0..=MAX_REDIRECT_HOPS {
-        let http = crate::services::util::bound_public_client(current.as_str())
+        let http = crate::services::common::util::bound_public_client(current.as_str())
             .map_err(FetchError::Other)?;
         let response = http
             .get(current.clone())

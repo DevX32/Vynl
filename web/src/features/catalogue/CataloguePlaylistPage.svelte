@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Play, Shuffle, ListMusic, AlertCircle, LoaderCircle } from "lucide-svelte";
-  import type { CataloguePlaylistDetail, CatalogueTrack, Page } from "@lib/types";
+  import type { CataloguePlaylistDetail, CatalogueTrack, Page } from "@lib/api/types";
   import {
     appendCataloguePlaylistPage,
     cataloguePath,
@@ -8,10 +8,10 @@
   } from "@state/catalogue.svelte";
   import { requestPlay } from "@state/now-playing.svelte";
   import { setShuffle } from "@state/player.svelte";
-  import { blobSrc, fmtTotalDuration, totalSeconds } from "@lib/format";
+  import { blobSrc, fmtTotalDuration, totalSeconds } from "@lib/util/format";
   import { t } from "@lib/i18n";
-  import { friendlyError } from "@lib/errors";
-  import { vynl } from "@lib/vynl";
+  import { friendlyError } from "@lib/util/errors";
+  import { vynl } from "@lib/api/vynl";
   import CatalogueTrackList from "./CatalogueTrackList.svelte";
 
   let {

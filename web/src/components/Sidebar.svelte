@@ -16,19 +16,19 @@
     Import,
   } from "lucide-svelte";
   import { Blobatar } from "@blobatar/svelte";
-  import { blobSrc } from "../lib/format";
-  import { avatarProps, avatarRevision } from "@lib/blobatar.svelte";
+  import { blobSrc } from "../lib/util/format";
+  import { avatarProps, avatarRevision } from "@lib/media/blobatar.svelte";
   import { t } from "@lib/i18n";
-  import { getErrorMessage } from "@lib/errors";
+  import { getErrorMessage } from "@lib/util/errors";
   import { getPlaylistCovers, markCoverFailed } from "@state/playlists.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { getSyncStatus, refreshSyncStatus, setSyncStatus } from "@state/sync.svelte";
-  import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/notch";
-  import { resolveDisplayName } from "@lib/nickname.svelte";
-  import { useDragList } from "@lib/drag-list.svelte";
+  import { vynl } from "@lib/api/vynl";
+  import { toasts } from "@lib/ui/notch";
+  import { resolveDisplayName } from "@lib/app/nickname.svelte";
+  import { useDragList } from "@lib/ui/drag-list.svelte";
   import { getLikedTracks } from "@state/taste.svelte";
-  import type { Page, PlaylistMeta } from "@lib/types";
+  import type { Page, PlaylistMeta } from "@lib/api/types";
 
   let {
     page,

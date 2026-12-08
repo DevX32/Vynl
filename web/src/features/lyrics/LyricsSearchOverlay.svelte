@@ -2,8 +2,8 @@
   import { untrack } from "svelte";
   import { Search, LoaderCircle } from "lucide-svelte";
   import { t } from "@lib/i18n";
-  import { vynl } from "@lib/vynl";
-  import type { LrcSearchResult, LyricsResult } from "@lib/types";
+  import { vynl } from "@lib/api/vynl";
+  import type { LrcSearchResult, LyricsResult } from "@lib/api/types";
   import { getCurrentId, getCurrentTrack } from "@state/now-playing.svelte";
   import { lyricsKindOf, setLyricsManual, toLyricLines } from "@state/lyrics.svelte";
 

@@ -7,12 +7,12 @@ import type {
   CatalogueSearchResults,
   CatalogueTrack,
   LibraryTrack,
-} from "@lib/types";
-import { vynl } from "@lib/vynl";
-import { evictOldest } from "@lib/cache";
-import { readStringSet } from "@lib/storage";
-import { shuffle } from "@lib/shuffle";
-import { CATALOGUE_PREFIX, cataloguePath, catalogueIdFromPath } from "@lib/catalogue";
+} from "@lib/api/types";
+import { vynl } from "@lib/api/vynl";
+import { evictOldest } from "@lib/util/cache";
+import { readStringSet } from "@lib/util/storage";
+import { shuffle } from "@lib/util/shuffle";
+import { CATALOGUE_PREFIX, cataloguePath, catalogueIdFromPath } from "@lib/api/catalogue";
 import { refreshLibrary } from "./library.svelte";
 import { refreshPlaylists } from "./playlists.svelte";
 

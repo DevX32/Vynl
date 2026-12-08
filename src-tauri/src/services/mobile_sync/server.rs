@@ -643,7 +643,7 @@ async fn track_synced_lyrics(
         return (StatusCode::NOT_FOUND, "track not found").into_response();
     };
 
-    if let Some(res) = crate::services::lyrics::local_lyrics(&track.path)
+    if let Some(res) = crate::services::local::lyrics::local_lyrics(&track.path)
         && let Some(kind) = result_lyrics_kind(&res.kind)
     {
         return Json(MobileLyrics {
@@ -684,9 +684,9 @@ async fn track_synced_lyrics(
     let ud = state.user_data.clone();
 
     let fetched = tokio::task::spawn_blocking(move || {
-        tauri::async_runtime::handle().block_on(crate::services::lyrics::fetch_lyrics_with_cache(
-            &lookup, &ud, false,
-        ))
+        tauri::async_runtime::handle().block_on(
+            crate::services::local::lyrics::fetch_lyrics_with_cache(&lookup, &ud, false),
+        )
     })
     .await
     .unwrap_or(Ok(None));
@@ -708,7 +708,7 @@ async fn track_synced_lyrics(
 
 fn embedded_lyrics_kind(text: &str) -> Option<&'static str> {
     use crate::commands::types::LyricsKind;
-    match crate::services::lyrics::lyrics_kind(text) {
+    match crate::services::local::lyrics::lyrics_kind(text) {
         LyricsKind::Ttml => Some("ttml"),
         LyricsKind::Lrc => Some("lrc"),
         LyricsKind::Txt => None,

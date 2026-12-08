@@ -159,7 +159,7 @@ impl Iterator for StreamSource {
             Pop::Sample(sample) => Some(sample),
             Pop::Underrun => {
                 self.underrun_ms.store(
-                    crate::services::util::now_ms().max(0) as u64,
+                    crate::services::common::util::now_ms().max(0) as u64,
                     std::sync::atomic::Ordering::Relaxed,
                 );
                 Some(0.0)

@@ -20,14 +20,15 @@ pub async fn delete_library_track(
     let user_data = user_data_dir(&app)?;
     let output = output_dir_from_settings(&app)?;
 
-    crate::services::library::remove_cached_cover(&user_data, id.as_deref(), &path);
+    crate::services::local::library::remove_cached_cover(&user_data, id.as_deref(), &path);
 
     fs::remove_file(&canonical_path).map_err(|e| format!("Failed to delete file: {e}"))?;
 
     for sidecar_ext in &["ttml", "lrc", "txt"] {
-        let sidecar = crate::services::lyrics::sidecar_path(&canonical_str, sidecar_ext);
+        let sidecar = crate::services::local::lyrics::sidecar_path(&canonical_str, sidecar_ext);
         let _ = fs::remove_file(sidecar);
-        let legacy = crate::services::lyrics::legacy_sidecar_path(&canonical_str, sidecar_ext);
+        let legacy =
+            crate::services::local::lyrics::legacy_sidecar_path(&canonical_str, sidecar_ext);
         let _ = fs::remove_file(legacy);
     }
 
@@ -35,7 +36,7 @@ pub async fn delete_library_track(
     if !stale.contains(&canonical_str) {
         stale.push(canonical_str);
     }
-    crate::services::playlists::remove_paths_from_all(&output, &stale);
+    crate::services::local::playlists::remove_paths_from_all(&output, &stale);
 
     Ok(())
 }
@@ -44,10 +45,14 @@ pub async fn delete_library_track(
 pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
     let user_data = user_data_dir(&app)?;
     let output = output_dir_from_settings(&app)?;
-    let watcher_was_running = crate::services::library::watcher_running();
-    crate::services::library::start_library_watcher(app.clone(), output.clone(), user_data.clone());
+    let watcher_was_running = crate::services::local::library::watcher_running();
+    crate::services::local::library::start_library_watcher(
+        app.clone(),
+        output.clone(),
+        user_data.clone(),
+    );
 
-    if let Some(cached) = crate::services::library::load_cache(&user_data)
+    if let Some(cached) = crate::services::local::library::load_cache(&user_data)
         && !cached.is_empty()
     {
         if !watcher_was_running {
@@ -56,7 +61,8 @@ pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
                 let ud = user_data_dir(&app_clone).ok();
                 let od = output_dir_from_settings(&app_clone).ok();
                 if let (Some(ud), Some(od)) = (ud, od) {
-                    let (result, changed) = crate::services::library::scan_cached_library(&od, &ud);
+                    let (result, changed) =
+                        crate::services::local::library::scan_cached_library(&od, &ud);
                     if changed {
                         let _ = app_clone.emit("library-updated", &result);
                     }
@@ -66,16 +72,18 @@ pub async fn get_library(app: AppHandle) -> Result<Vec<LibraryTrack>, String> {
         return Ok(cached);
     }
 
-    tokio::task::spawn_blocking(move || crate::services::library::scan_library(&output, &user_data))
-        .await
-        .map_err(|e| format!("Library scan failed: {e}"))
+    tokio::task::spawn_blocking(move || {
+        crate::services::local::library::scan_library(&output, &user_data)
+    })
+    .await
+    .map_err(|e| format!("Library scan failed: {e}"))
 }
 
 #[tauri::command]
 pub async fn delete_all_library_tracks(app: AppHandle) -> Result<DeleteTracksResult, String> {
     let output = output_dir_from_settings(&app)?;
     let user_data = user_data_dir(&app)?;
-    let files = crate::services::library::list_audio_files(&output);
+    let files = crate::services::local::library::list_audio_files(&output);
     let playlists_dir = output.join("playlists");
     let mut deleted = 0_u64;
     let mut failed = 0_u64;
@@ -100,7 +108,7 @@ pub async fn delete_all_library_tracks(app: AppHandle) -> Result<DeleteTracksRes
         }
     }
     if !stale.is_empty() {
-        crate::services::playlists::remove_paths_from_all(&output, &stale);
+        crate::services::local::playlists::remove_paths_from_all(&output, &stale);
     }
     prune_empty_dirs(&output);
     Ok(DeleteTracksResult { deleted, failed })
@@ -110,26 +118,26 @@ pub async fn delete_all_library_tracks(app: AppHandle) -> Result<DeleteTracksRes
 pub async fn library_read_tags(
     file: String,
     app: AppHandle,
-) -> Result<crate::services::audio::TrackTags, String> {
+) -> Result<crate::services::media::audio::TrackTags, String> {
     let validated = require_path_in_output(&file, &app)?;
-    Ok(crate::services::audio::read_tags(&validated))
+    Ok(crate::services::media::audio::read_tags(&validated))
 }
 
 #[tauri::command]
 pub async fn library_write_tags(
     file: String,
-    tags: crate::services::audio::TrackTags,
+    tags: crate::services::media::audio::TrackTags,
     app: AppHandle,
 ) -> Result<(), String> {
     let validated = require_path_in_output(&file, &app)?;
-    crate::services::audio::write_tags(&validated, &tags)
+    crate::services::media::audio::write_tags(&validated, &tags)
 }
 
 #[tauri::command]
 pub async fn clear_storage_cache(app: AppHandle) -> Result<u64, String> {
     let user_data = user_data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        Ok(crate::services::storage::clear_caches(&user_data))
+        Ok(crate::services::app::storage::clear_caches(&user_data))
     })
     .await
     .map_err(|e| format!("Could not clear the cache: {e}"))?
@@ -138,10 +146,10 @@ pub async fn clear_storage_cache(app: AppHandle) -> Result<u64, String> {
 #[tauri::command]
 pub async fn downloads_stats(
     app: AppHandle,
-) -> Result<crate::services::storage::DownloadsStats, String> {
+) -> Result<crate::services::app::storage::DownloadsStats, String> {
     let output = output_dir_from_settings(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        Ok(crate::services::storage::downloads_stats(&output))
+        Ok(crate::services::app::storage::downloads_stats(&output))
     })
     .await
     .map_err(|e| format!("Could not read the downloads folder: {e}"))?

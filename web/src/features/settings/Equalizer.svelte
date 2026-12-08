@@ -2,9 +2,9 @@
   import { RotateCcw } from "lucide-svelte";
   import { t } from "@lib/i18n";
   import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
-  import { clamp01 } from "@lib/pointer";
-  import { EQ_PRESETS, type EqPreset } from "@lib/constants";
-  import { eqBands, eqFlat, eqMaxDb, eqMinDb, eqResidualBoostDb } from "@lib/eq-engine.svelte";
+  import { clamp01 } from "@lib/ui/pointer";
+  import { EQ_PRESETS, type EqPreset } from "@lib/app/constants";
+  import { eqBands, eqFlat, eqMaxDb, eqMinDb, eqResidualBoostDb } from "@lib/playback/eq-engine.svelte";
   import EqCurve from "./EqCurve.svelte";
   import Button from "@components/Button.svelte";
   import Switch from "@components/Switch.svelte";

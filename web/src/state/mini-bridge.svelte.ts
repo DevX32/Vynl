@@ -1,6 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
-import { toggle, next, prev, setVolumeAt, seekToTime } from "@lib/playback.svelte";
+import { toggle, next, prev, setVolumeAt, seekToTime } from "@lib/playback/playback.svelte";
 import {
   getCurrentLoop,
   getCurrentShuffle,
@@ -15,9 +15,9 @@ import {
   MINI_REQUEST_STATE_EVENT,
   miniTrackSnapshot,
   sendMiniState,
-} from "@lib/mini-sync";
+} from "@lib/app/mini-sync";
 import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
-import type { MiniCommand, MiniSyncState } from "@lib/types";
+import type { MiniCommand, MiniSyncState } from "@lib/api/types";
 
 function currentSnapshot(): MiniSyncState {
   return miniTrackSnapshot(

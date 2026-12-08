@@ -1,13 +1,13 @@
-import type { Settings, ToolName, ToolStatus, AudioFormat } from "@lib/types";
-import { BITRATES } from "@lib/constants";
-import { evictOldest } from "@lib/cache";
-import { eqFlat, loadEqDesign } from "@lib/eq-engine.svelte";
-import { vynl } from "@lib/vynl";
-import { toasts } from "@lib/notch";
+import type { Settings, ToolName, ToolStatus, AudioFormat } from "@lib/api/types";
+import { BITRATES } from "@lib/app/constants";
+import { evictOldest } from "@lib/util/cache";
+import { eqFlat, loadEqDesign } from "@lib/playback/eq-engine.svelte";
+import { vynl } from "@lib/api/vynl";
+import { toasts } from "@lib/ui/notch";
 import { t } from "@lib/i18n";
-import { DEFAULT_ACCENT_COLOR, applyAccentColor } from "@lib/color";
-import { DEFAULT_THEME, applyTheme, isThemeId } from "@lib/theme";
-import { extractVibrantColor } from "@lib/art-color";
+import { DEFAULT_ACCENT_COLOR, applyAccentColor } from "@lib/util/color";
+import { DEFAULT_THEME, applyTheme, isThemeId } from "@lib/app/theme";
+import { extractVibrantColor } from "@lib/media/art-color";
 import { getCurrentTrack } from "./now-playing.svelte";
 import { scheduleCloudSyncPush } from "./sync.svelte";
 
@@ -19,7 +19,6 @@ function defaultSettings(): Settings {
     filenamePattern: "{track} - {title}",
     overwrite: false,
     discordRpc: true,
-    confirmMatches: false,
     minimizeToTray: false,
     theme: DEFAULT_THEME,
     accentColor: DEFAULT_ACCENT_COLOR,

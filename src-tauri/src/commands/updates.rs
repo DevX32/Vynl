@@ -3,7 +3,7 @@ use tauri::{AppHandle, Manager};
 use super::types::*;
 
 pub fn clear_pending_update(app: &AppHandle) -> Result<(), String> {
-    let state = app.state::<crate::services::update::UpdateState>();
+    let state = app.state::<crate::services::app::update::UpdateState>();
     let mut guard = state.pending.lock().map_err(|e| e.to_string())?;
     *guard = None;
     Ok(())
@@ -23,7 +23,7 @@ pub fn update_error_status(version: Option<String>, error: &str) -> UpdateStatus
 
 #[tauri::command]
 pub async fn check_app_update(app: AppHandle) -> Result<UpdateStatus, String> {
-    use crate::services::update as update_svc;
+    use crate::services::app::update as update_svc;
     match update_svc::check_for_update(&app).await {
         Ok(Some(update)) => {
             if update.version == env!("CARGO_PKG_VERSION") {
@@ -50,7 +50,7 @@ pub async fn check_app_update(app: AppHandle) -> Result<UpdateStatus, String> {
                 error: None,
             };
             {
-                let state = app.state::<crate::services::update::UpdateState>();
+                let state = app.state::<crate::services::app::update::UpdateState>();
                 let mut guard = state.pending.lock().map_err(|e| e.to_string())?;
                 *guard = Some(update);
             }
@@ -91,10 +91,10 @@ pub async fn check_app_update(app: AppHandle) -> Result<UpdateStatus, String> {
 
 #[tauri::command]
 pub async fn install_app_update(app: AppHandle) -> Result<(), String> {
-    use crate::services::update as update_svc;
+    use crate::services::app::update as update_svc;
 
     let update = {
-        let state = app.state::<crate::services::update::UpdateState>();
+        let state = app.state::<crate::services::app::update::UpdateState>();
         let mut guard = state.pending.lock().map_err(|e| e.to_string())?;
         guard.take()
     };

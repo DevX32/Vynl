@@ -1,4 +1,4 @@
-import type { LyricsResult } from "@lib/types";
+import type { LyricsResult } from "@lib/api/types";
 
 export type Word = {
   time: number;

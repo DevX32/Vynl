@@ -26,13 +26,13 @@
   import { getLibrary } from "@state/library.svelte";
   import { setShuffle } from "@state/player.svelte";
   import { registerCatalogueTracks, refreshAfterCatalogueSave } from "@state/catalogue.svelte";
-  import { fmtTotalDuration, fmtTime, totalSeconds, matchesQuery } from "../../lib/format";
-  import { blobSrc } from "../../lib/format";
-  import { useDragList } from "@lib/drag-list.svelte";
-  import { normalizeCoverImage } from "@lib/cover-image";
-  import { toasts } from "@lib/notch";
-  import { setNotchProgress, clearNotchProgress } from "@lib/notchProgress";
-  import { vynl } from "../../lib/vynl";
+  import { fmtTotalDuration, fmtTime, totalSeconds, matchesQuery } from "../../lib/util/format";
+  import { blobSrc } from "../../lib/util/format";
+  import { useDragList } from "@lib/ui/drag-list.svelte";
+  import { normalizeCoverImage } from "@lib/media/cover-image";
+  import { toasts } from "@lib/ui/notch";
+  import { setNotchProgress, clearNotchProgress } from "@lib/ui/notchProgress";
+  import { vynl } from "../../lib/api/vynl";
   import SearchInput from "../../components/SearchInput.svelte";
   import TrackCover from "../../components/TrackCover.svelte";
   import EqualizerBars from "../../components/EqualizerBars.svelte";
@@ -57,7 +57,7 @@
   } from "@state/playlists.svelte";
   import { t, tp } from "@lib/i18n";
   import { getFailedTracks, setFailedTracks } from "@state/failed-imports.svelte";
-  import type { Collection } from "@lib/types";
+  import type { Collection } from "@lib/api/types";
   import { focusTrap } from "@lib/actions/focus-trap";
   import BulkTracksOverlay from "@components/BulkTracksOverlay.svelte";
 

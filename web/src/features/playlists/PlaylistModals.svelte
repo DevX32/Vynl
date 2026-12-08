@@ -3,12 +3,12 @@
   import { fade, fly } from "svelte/transition";
   import { cubicIn, cubicOut } from "svelte/easing";
   import { Disc3, Image, ImageOff, Trash2, X } from "lucide-svelte";
-  import { vynl } from "@lib/vynl";
+  import { vynl } from "@lib/api/vynl";
   import { t } from "@lib/i18n";
-  import { toasts } from "@lib/notch";
-  import { blobSrc } from "@lib/format";
+  import { toasts } from "@lib/ui/notch";
+  import { blobSrc } from "@lib/util/format";
   import { focusTrap } from "@lib/actions/focus-trap";
-  import { normalizeCoverImage } from "@lib/cover-image";
+  import { normalizeCoverImage } from "@lib/media/cover-image";
   import {
     createPlaylist,
     deletePlaylist,

@@ -2,17 +2,17 @@
   import { onDestroy, onMount, untrack } from "svelte";
   import { RefreshCw } from "lucide-svelte";
   import { LOCALES, getLocale, setLocale, t, tp } from "@lib/i18n";
-  import { isCataloguePath } from "@lib/catalogue";
-  import { getNickname, rollNickname } from "@lib/nickname.svelte";
+  import { isCataloguePath } from "@lib/api/catalogue";
+  import { getNickname, rollNickname } from "@lib/app/nickname.svelte";
   import ColorPicker from "@components/ColorPicker.svelte";
   import ThemePicker from "@components/ThemePicker.svelte";
   import Button from "@components/Button.svelte";
   import Switch from "@components/Switch.svelte";
   import Dialog from "@components/Dialog.svelte";
   import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
-  import { ACCENT_PRESETS, applyAccentColor } from "@lib/color";
-  import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/notch";
+  import { ACCENT_PRESETS, applyAccentColor } from "@lib/util/color";
+  import { vynl } from "@lib/api/vynl";
+  import { toasts } from "@lib/ui/notch";
   import { refreshLibrary } from "@state/library.svelte";
   import { refreshPlaylists } from "@state/playlists.svelte";
   import MobileSyncSettings from "./MobileSyncSettings.svelte";
@@ -20,7 +20,7 @@
   import TasteSettings from "./TasteSettings.svelte";
   import Equalizer from "./Equalizer.svelte";
   import CrossfadeControl from "./CrossfadeControl.svelte";
-  import { SPEED_STEPS, SLEEP_STEPS, formatSpeed } from "@lib/playback";
+  import { SPEED_STEPS, SLEEP_STEPS, formatSpeed } from "@lib/playback/playback";
   import {
     getPlaybackSpeed,
     setPlaybackSpeed,
@@ -31,13 +31,12 @@
     cancelSleepTimer,
     getSleepMinutes,
     getSleepMode,
-    getSleepRemainingLabel,
     sleepAtEndOfTrack,
     startSleepTimer,
   } from "@state/sleep-timer.svelte";
   import { clearNowPlaying, getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
-  import { clearMediaCoverCache, toggle } from "@lib/playback.svelte";
-  import { clearResolvedCovers } from "@lib/format";
+  import { clearMediaCoverCache, toggle } from "@lib/playback/playback.svelte";
+  import { clearResolvedCovers } from "@lib/util/format";
 
   const settings = $derived(getCurrentSettings());
 
@@ -326,13 +325,6 @@
     <div class="section flush divider">
       <div class="label mono">{t("player.sleepTimer")}</div>
       <div class="hint mono">{t("player.sleepTimerHint")}</div>
-      {#if sleepMode === "time"}
-        <div class="hint mono">
-          {t("player.sleepRemaining", { time: getSleepRemainingLabel() })}
-        </div>
-      {:else if sleepMode === "end"}
-        <div class="hint mono">{t("player.sleepEndOfTrack")}</div>
-      {/if}
       <div class="chips">
         <Button size="sm" selected={sleepMode === "off"} onclick={cancelSleepTimer}>
           {t("common.off")}
@@ -364,16 +356,6 @@
             on={settings.overwrite}
             label={t("settings.overwriteToggle")}
             onclick={() => void patchSettings({ overwrite: !settings.overwrite })}
-          />
-        {/snippet}
-      </SettingRow>
-
-      <SettingRow label={t("settings.confirmMatches")} hint={t("settings.confirmMatchesHint")}>
-        {#snippet control()}
-          <Switch
-            on={settings.confirmMatches}
-            label={t("settings.confirmMatchesToggle")}
-            onclick={() => void patchSettings({ confirmMatches: !settings.confirmMatches })}
           />
         {/snippet}
       </SettingRow>

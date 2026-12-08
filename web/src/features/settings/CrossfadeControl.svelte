@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "@lib/i18n";
-  import { fmtDuration } from "@lib/format";
+  import { fmtDuration } from "@lib/util/format";
   import Button from "@components/Button.svelte";
   import { CROSSFADE_STEPS, getCrossfade, setCrossfade } from "@state/player.svelte";
 

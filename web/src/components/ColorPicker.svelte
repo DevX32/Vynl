@@ -3,8 +3,8 @@
   import { fade, fly } from "svelte/transition";
   import { cubicIn, cubicOut } from "svelte/easing";
   import { Pipette, Check, X } from "lucide-svelte";
-  import { isValidHexColor, normalizeHex, hexToHsv, hsvToHex } from "@lib/color";
-  import { clamp01, pointerRatio } from "@lib/pointer";
+  import { isValidHexColor, normalizeHex, hexToHsv, hsvToHex } from "@lib/util/color";
+  import { clamp01, pointerRatio } from "@lib/ui/pointer";
   import { t } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
 

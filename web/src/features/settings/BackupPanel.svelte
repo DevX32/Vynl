@@ -1,48 +1,50 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Download, RefreshCw } from "lucide-svelte";
+  import { RefreshCw } from "lucide-svelte";
   import { t } from "@lib/i18n";
-  import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/notch";
+  import { vynl } from "@lib/api/vynl";
+  import { toasts } from "@lib/ui/notch";
+  import { refreshLibrary } from "@state/library.svelte";
   import { getCurrentPlaylists, refreshPlaylists } from "@state/playlists.svelte";
   import Button from "@components/Button.svelte";
-  import SettingRow from "./SettingRow.svelte";
-  import type { ExportSummary } from "@lib/types";
+  import type { ExportSummary } from "@lib/api/types";
 
   let exporting = $state(false);
+  let importing = $state(false);
   let lastExport = $state<ExportSummary | null>(null);
   let trackCount = $state<number | null>(null);
   let libraryError = $state<string | null>(null);
 
   const playlistCount = $derived(getCurrentPlaylists().length);
 
-  const busy = $derived(exporting || trackCount === null || trackCount === 0);
+  const stats = $derived(
+    trackCount === null || libraryError
+      ? ""
+      : t("backup.stats", { tracks: trackCount, playlists: playlistCount }),
+  );
 
   const exportHint = $derived.by(() => {
     if (libraryError) return libraryError;
-    const base =
-      trackCount === null
-        ? t("common.loading")
-        : trackCount === 0
-          ? t("backup.nothingToExport")
-          : t("backup.contentsHint", {
-              tracks: trackCount,
-              playlists: playlistCount,
-            });
-    if (!lastExport) return base;
+    if (trackCount === null) return t("common.loading");
+    if (trackCount === 0) return t("backup.nothingToExport");
+    return t("backup.exportHint");
+  });
+
+  const lastExportLine = $derived.by(() => {
+    if (!lastExport) return "";
     if (lastExport.playlistCount > 0) {
-      return `${base} ${t("backup.lastExportPlaylists", {
+      return t("backup.lastExportPlaylists", {
         tracks: lastExport.trackCount,
         playlists: lastExport.playlistCount,
         bytes: fmtBytes(lastExport.bytes),
         format: lastExport.format.toUpperCase(),
-      })}`;
+      });
     }
-    return `${base} ${t("backup.lastExport", {
+    return t("backup.lastExport", {
       tracks: lastExport.trackCount,
       bytes: fmtBytes(lastExport.bytes),
       format: lastExport.format.toUpperCase(),
-    })}`;
+    });
   });
 
   async function loadLibrary(): Promise<void> {
@@ -94,35 +96,72 @@
       exporting = false;
     }
   }
+
+  async function runImport(): Promise<void> {
+    if (importing) return;
+    importing = true;
+    try {
+      const result = await vynl.importBackup();
+      if (!result) return;
+      await Promise.all([loadLibrary(), refreshLibrary(), refreshPlaylists()]);
+      toasts.success(
+        result.queued > 0
+          ? t("backup.restored", { tracks: result.queued })
+          : t("backup.restoredCurrent"),
+        6000,
+      );
+    } catch (e) {
+      toasts.error(
+        t("backup.restoreFailed", {
+          error: e instanceof Error ? e.message : String(e),
+        }),
+        6000,
+      );
+    } finally {
+      importing = false;
+    }
+  }
 </script>
 
 <div class="panel">
-  <div class="group-head first">
+  <div class="head">
     <span class="label mono">{t("backup.title")}</span>
-  </div>
-  <div class="section flush">
-    <div class="hint mono">{t("backup.hint")}</div>
+    {#if stats}<span class="stats mono">{stats}</span>{/if}
   </div>
 
-  <div class="rows">
-    <SettingRow label={t("backup.contents")} hint={exportHint}>
-      {#snippet control()}
-        <div class="export-controls">
-          {#if libraryError}
-            <Button size="sm" variant="ghost" onclick={() => void loadLibrary()}>
-              <RefreshCw size={13} stroke-width={1.5} />
-              {t("common.retry")}
-            </Button>
-          {:else}
-            <Button size="sm" disabled={busy} onclick={runExport}>
-              <Download size={13} stroke-width={1.5} />
-              {exporting ? t("backup.exporting") : t("backup.export")}
-            </Button>
-          {/if}
-        </div>
-      {/snippet}
-    </SettingRow>
-  </div>
+  <section class="block">
+    <div class="text">
+      <div class="block-title">{t("backup.exportTitle")}</div>
+      <p class="block-hint">{exportHint}</p>
+      {#if lastExportLine}
+        <p class="last mono">{lastExportLine}</p>
+      {/if}
+    </div>
+    <div class="action">
+      {#if libraryError}
+        <Button size="md" onclick={() => void loadLibrary()}>
+          <RefreshCw size={14} stroke-width={1.6} />
+          {t("common.retry")}
+        </Button>
+      {:else}
+        <Button size="md" disabled={exporting} onclick={runExport}>
+          {exporting ? t("backup.exporting") : t("backup.export")}
+        </Button>
+      {/if}
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="text">
+      <div class="block-title">{t("backup.restoreTitle")}</div>
+      <p class="block-hint">{t("backup.restoreHint")}</p>
+    </div>
+    <div class="action">
+      <Button size="md" disabled={importing} onclick={runImport}>
+        {importing ? t("backup.restoring") : t("backup.restore")}
+      </Button>
+    </div>
+  </section>
 </div>
 
 <style>
@@ -136,39 +175,13 @@
     overflow: hidden;
   }
 
-  .section {
-    padding: 16px;
+  .head {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .section.flush {
-    padding-top: 10px;
-  }
-
-  .group-head {
-    padding: 14px 16px 0;
-    display: flex;
-    align-items: center;
-  }
-
-  .panel > .group-head.first {
-    padding-top: 16px;
-  }
-
-  .rows {
-    border-top: 1px solid var(--line);
-  }
-
-  .rows > :global(.row + .row) {
-    border-top: 1px solid var(--line);
-  }
-
-  .export-controls {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 15px 16px 11px;
   }
 
   .label {
@@ -177,9 +190,47 @@
     letter-spacing: 0.1em;
   }
 
-  .hint {
+  .stats {
     font-size: 11px;
     color: var(--faint);
-    line-height: 1.5;
+  }
+
+  .block {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .text {
+    flex: 1 1 240px;
+    min-width: 0;
+  }
+
+  .block-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+
+  .block-hint {
+    margin: 4px 0 0;
+    font-size: 11px;
+    line-height: 1.55;
+    color: var(--faint);
+    overflow-wrap: anywhere;
+  }
+
+  .last {
+    margin: 6px 0 0;
+    font-size: 10.5px;
+    color: var(--dim);
+  }
+
+  .action {
+    flex-shrink: 0;
+    margin-left: auto;
   }
 </style>

@@ -5,7 +5,7 @@
   import PlaylistDetail from "../playlists/PlaylistDetail.svelte";
   import PlayerPage from "../player/PlayerPage.svelte";
   import SettingsPage from "../settings/SettingsPage.svelte";
-  import { catalogueRoute, type Page } from "@lib/types";
+  import { catalogueRoute, type Page } from "@lib/api/types";
 
   let {
     page,

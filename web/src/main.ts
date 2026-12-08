@@ -2,7 +2,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import "./assets/app.css";
 import "blobatar/motion.css";
-import { applyStoredTheme } from "./lib/theme";
+import { applyStoredTheme } from "./lib/app/theme";
 
 applyStoredTheme();
 

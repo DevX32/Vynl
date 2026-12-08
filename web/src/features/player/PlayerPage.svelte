@@ -3,7 +3,7 @@
   import { fade } from "svelte/transition";
   import { refreshLibrary } from "@state/library.svelte";
   import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
-  import { clearPlayError, seekOffset } from "@lib/playback.svelte";
+  import { clearPlayError, seekOffset } from "@lib/playback/playback.svelte";
   import { isInputField, shouldYieldToTarget } from "@state/shortcuts.svelte";
   import { getCurrentPlayError } from "@state/player.svelte";
   import { getLyricsOpen, closeLyrics, toggleLyrics } from "@state/player.svelte";

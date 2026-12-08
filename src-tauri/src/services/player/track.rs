@@ -32,7 +32,7 @@ impl TrackInput {
 pub(super) fn track_replay_gain(input: &TrackInput) -> Option<f32> {
     match input {
         TrackInput::File(path) | TrackInput::CatalogueFile(path) => {
-            crate::services::audio::replay_gain_db(path)
+            crate::services::media::audio::replay_gain_db(path)
         }
         TrackInput::Stream(_) => None,
     }
@@ -155,7 +155,7 @@ impl TrackSink {
         let replay_gain = ReplayGainControl::new(REPLAY_GAIN.load(Ordering::Relaxed), replay_db);
         let (source, total, session): DecodedStream = match input {
             TrackInput::File(path) | TrackInput::CatalogueFile(path) => {
-                let source = crate::services::audio::FileSource::open(&path)?;
+                let source = crate::services::media::audio::FileSource::open(&path)?;
                 let total = source.total_duration().map(|d| d.as_secs_f64());
                 (Box::new(source), total, None)
             }

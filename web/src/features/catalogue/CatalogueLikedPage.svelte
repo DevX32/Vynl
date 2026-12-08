@@ -10,7 +10,7 @@
     Plus,
     LoaderCircle,
   } from "lucide-svelte";
-  import type { CatalogueTrack, Page } from "@lib/types";
+  import type { CatalogueTrack, Page } from "@lib/api/types";
   import VirtualList from "@components/VirtualList.svelte";
   import {
     cataloguePath,
@@ -29,10 +29,10 @@
   import { setShuffle } from "@state/player.svelte";
   import { getLikedTracks, toggleTasteLike } from "@state/taste.svelte";
   import { getCurrentPlaylists, saveStreamToPlaylist } from "@state/playlists.svelte";
-  import { fmtTime, fmtTotalDuration, matchesQuery, totalSeconds } from "@lib/format";
+  import { fmtTime, fmtTotalDuration, matchesQuery, totalSeconds } from "@lib/util/format";
   import { t, tp } from "@lib/i18n";
-  import { vynl } from "@lib/vynl";
-  import { toasts } from "@lib/notch";
+  import { vynl } from "@lib/api/vynl";
+  import { toasts } from "@lib/ui/notch";
   import SearchInput from "@components/SearchInput.svelte";
   import TrackCover from "@components/TrackCover.svelte";
   import EqualizerBars from "@components/EqualizerBars.svelte";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { CataloguePageRoute, Page } from "@lib/types";
+  import type { CataloguePageRoute, Page } from "@lib/api/types";
   import CatalogueSearchPage from "./CatalogueSearchPage.svelte";
   import CatalogueAlbumPage from "./CatalogueAlbumPage.svelte";
   import CatalogueArtistPage from "./CatalogueArtistPage.svelte";

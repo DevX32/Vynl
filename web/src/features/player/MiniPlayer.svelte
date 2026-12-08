@@ -23,20 +23,20 @@
     VolumeOff,
   } from "lucide-svelte";
   import { getLibrary, refreshLibrary } from "@state/library.svelte";
-  import { vynl } from "@lib/vynl";
-  import { applyAccentColor } from "@lib/color";
-  import { applyTheme, THEME_STORAGE_KEY } from "@lib/theme";
+  import { vynl } from "@lib/api/vynl";
+  import { applyAccentColor } from "@lib/util/color";
+  import { applyTheme, THEME_STORAGE_KEY } from "@lib/app/theme";
   import {
     MINI_STATE_EVENT,
     requestMiniState,
     sendMiniCommand,
     sendMiniClosed,
-  } from "@lib/mini-sync";
-  import { blobSrc, fmtTime } from "../../lib/format";
+  } from "@lib/app/mini-sync";
+  import { blobSrc, fmtTime } from "../../lib/util/format";
   import { t } from "@lib/i18n";
   import { isInstrumental, toLyricLines } from "@lib/lyrics/parse";
   import type { LyricLine } from "@lib/lyrics/parse";
-  import type { MiniSyncState } from "@lib/types";
+  import type { MiniSyncState } from "@lib/api/types";
 
   const win = getCurrentWindow();
 

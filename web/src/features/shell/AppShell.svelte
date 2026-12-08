@@ -5,8 +5,8 @@
   import SidePanel from "../side-panel/SidePanel.svelte";
   import AppRoutes from "./AppRoutes.svelte";
   import { getSidePanelOpen } from "@state/side-panel.svelte";
-  import type { Page } from "@lib/types";
-  import type { PlaylistMeta } from "@lib/types";
+  import type { Page } from "@lib/api/types";
+  import type { PlaylistMeta } from "@lib/api/types";
 
   let {
     page,

@@ -209,7 +209,7 @@ impl Default for CatalogueClient {
 
 pub fn cover_of(thumbnails: &[vynlmusic::Thumbnail]) -> Option<String> {
     vynlmusic::best_thumbnail(thumbnails).map(|thumbnail| {
-        crate::services::cover_cache::normalize_cover_url(&thumbnail.url).into_owned()
+        crate::services::media::cover_cache::normalize_cover_url(&thumbnail.url).into_owned()
     })
 }
 
