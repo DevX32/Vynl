@@ -23,12 +23,12 @@ export default defineConfig({
     chunkSizeWarningLimit: 600,
     rollupOptions: {
       input: {
-        index: 'web/index.html'
+        index: resolve('./web/index.html')
       },
       output: {
-        manualChunks: {
-          'vendor-tauri': ['@tauri-apps/api'],
-          'vendor-icons': ['lucide-svelte']
+        manualChunks(id) {
+          if (id.includes('@tauri-apps')) return 'vendor-tauri'
+          if (id.includes('lucide-svelte')) return 'vendor-icons'
         }
       }
     }
