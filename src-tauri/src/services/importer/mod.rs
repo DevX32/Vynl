@@ -228,7 +228,7 @@ async fn do_import(
     let requested_id = playlist_id
         .map(|id| id.trim().to_string())
         .filter(|id| !id.is_empty());
-    if requested_id.as_deref() == Some(crate::services::cloud::sync::LIKED_PLAYLIST_ID) {
+    if requested_id.as_deref() == Some(crate::services::local::playlists::LIKED_PLAYLIST_ID) {
         return Err("the Liked Songs playlist is managed automatically".into());
     }
     let mut created_new = false;
@@ -308,7 +308,6 @@ async fn do_import(
 
     crate::services::common::progress::emit("save", 3, 3);
 
-    crate::commands::sync_playlist(&app, &playlist);
 
     Ok(StreamImportResult {
         playlist,

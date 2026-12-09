@@ -216,15 +216,10 @@ pub fn run() {
     gtk_log_filter::install();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show_main_window(app);
-            let state = app.state::<commands::AppState>();
-            let mut pending = state
-                .pending_confirm
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
-            if let Some(url) = _argv.iter().find(|arg| arg.starts_with("vynl://")) {
-                *pending = Some(url.clone());
+            if let Some(url) = argv.iter().find(|a| a.starts_with("vynl://")) {
+                crate::services::mobile_sync::queue_pair_url(url.clone());
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
@@ -246,24 +241,24 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            app.manage(commands::AppState::default());
-            {
-                let state = app.state::<commands::AppState>();
-                let mut pending = state
-                    .pending_confirm
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                if let Some(url) = std::env::args().find(|arg| arg.starts_with("vynl://")) {
-                    *pending = Some(url);
-                }
+            if let Some(url) = std::env::args().find(|a| a.starts_with("vynl://")) {
+                crate::services::mobile_sync::queue_pair_url(url);
             }
-            #[cfg(any(target_os = "linux", all(debug_assertions, target_os = "windows")))]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
+                #[cfg(any(target_os = "linux", all(debug_assertions, target_os = "windows")))]
                 if let Err(error) = app.deep_link().register_all() {
                     log::error!("could not register deep link schemes: {error}");
                 }
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    if let Some(url) = event.urls().into_iter().find(|u| u.as_str().starts_with("vynl://")) {
+                        crate::services::mobile_sync::queue_pair_url(url.to_string());
+                        let _ = handle.clone();
+                    }
+                });
             }
+            app.manage(commands::AppState::default());
 
             app.manage(crate::services::app::update::UpdateState::default());
 
@@ -318,27 +313,6 @@ pub fn run() {
 
             sync_launch_at_startup(app.handle(), settings.launch_at_startup);
 
-            {
-                let ud = user_data.clone();
-                let out = std::path::PathBuf::from(&settings.output_dir);
-                let st = settings.clone();
-                tauri::async_runtime::spawn(async move {
-                    if crate::services::cloud::sync::status(&ud).signed_in {
-                        match crate::services::cloud::sync::pull_sync_state(&ud, &out).await {
-                            Ok(_) => {}
-                            Err(e) if e.contains(crate::services::cloud::sync::NO_REMOTE_STATE) => {
-                            }
-                            Err(e) => log::warn!("[Vynl sync] startup pull failed: {e}"),
-                        }
-                    }
-                    if crate::services::cloud::sync::is_sync_dirty(&ud)
-                        && let Err(error) =
-                            crate::services::cloud::sync::push_sync_state(&ud, &out, &st).await
-                    {
-                        log::error!("[Vynl sync] retry of pending push failed: {error}");
-                    }
-                });
-            }
 
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             if settings.global_media_keys {
@@ -454,7 +428,6 @@ pub fn run() {
             commands::cancel_stream_import,
             commands::export_backup,
             commands::import_backup,
-            commands::sync_done,
             commands::get_settings,
             commands::set_settings,
             commands::pick_output_folder,
@@ -462,6 +435,7 @@ pub fn run() {
             commands::get_mobile_sync_status,
             commands::set_mobile_sync_enabled,
             commands::rotate_mobile_sync_pin,
+            commands::take_pending_mobile_pair_url,
             commands::taste_load,
             commands::taste_save,
             commands::get_tools,
@@ -481,17 +455,6 @@ pub fn run() {
             commands::move_in_playlist,
             commands::set_playlist_cover,
             commands::save_playlist_cover,
-            commands::sync_status,
-            commands::sync_pull,
-            commands::sync_push,
-            commands::sync_now,
-            commands::sync_mark_dirty,
-            commands::sync_resolve_missing_source,
-            commands::sync_sign_in,
-            commands::sync_sign_up,
-            commands::sync_sign_out,
-            commands::sync_confirm_email,
-            commands::take_pending_confirm_url,
             commands::lyrics_local,
             commands::lyrics_fetch,
             commands::lyrics_embed,

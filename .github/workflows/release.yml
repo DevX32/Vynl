@@ -62,15 +62,6 @@ jobs:
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@v7
-      - name: Create Supabase config
-        shell: bash
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          AUTH_REDIRECT_URL: ${{ secrets.AUTH_REDIRECT_URL }}
-        run: |
-          [ -n "${SUPABASE_URL}" ] && [ -n "${SUPABASE_ANON_KEY}" ] || { echo "::error::Missing SUPABASE_URL/SUPABASE_ANON_KEY"; exit 1; }
-          printf 'url=%s\nanonKey=%s\nauthRedirectUrl=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "${AUTH_REDIRECT_URL:-}" > supabase.properties
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - uses: dtolnay/rust-toolchain@stable
@@ -104,15 +95,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - name: Create Supabase config
-        shell: bash
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-          AUTH_REDIRECT_URL: ${{ secrets.AUTH_REDIRECT_URL }}
-        run: |
-          [ -n "${SUPABASE_URL}" ] && [ -n "${SUPABASE_ANON_KEY}" ] || { echo "::error::Missing SUPABASE_URL/SUPABASE_ANON_KEY"; exit 1; }
-          printf 'url=%s\nanonKey=%s\nauthRedirectUrl=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" "${AUTH_REDIRECT_URL:-}" > supabase.properties
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

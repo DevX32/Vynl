@@ -68,7 +68,6 @@ import com.vynl.vynl_mobile.ui.components.ArtTile
 import com.vynl.vynl_mobile.ui.components.AccountAvatar
 import com.vynl.vynl_mobile.ui.components.AccountDialog
 import com.vynl.vynl_mobile.ui.components.AccountMenu
-import com.vynl.vynl_mobile.ui.components.avatarSeed
 import com.vynl.vynl_mobile.ui.components.PlaylistPickerSheet
 import com.vynl.vynl_mobile.ui.components.TrackActions
 import com.vynl.vynl_mobile.ui.components.TrackActionsSheet
@@ -171,31 +170,17 @@ fun HomeShell(
                     )
                 },
                 actions = {
-                    val session = viewModel.syncStatus
                     val displayName = viewModel.greetingName
-                    val accountContext = androidx.compose.ui.platform.LocalContext.current
-                    val accountSeed = if (session.signedIn) {
-                        session.email
-                            ?.takeIf { it.isNotBlank() }
-                            ?.let { avatarSeed(accountContext, it) }
-                            ?: "vynl"
-                    } else {
-                        "vynl"
-                    }
                     Box {
                         IconButton(onClick = { accountMenuOpen = true }) {
-                            AccountAvatar(seed = accountSeed.orEmpty(), size = 28.dp)
+                            AccountAvatar(seed = displayName.ifBlank { "vynl" }, size = 28.dp)
                         }
                         AccountMenu(
                             expanded = accountMenuOpen,
                             onDismiss = { accountMenuOpen = false },
                             displayName = displayName,
-                            email = session.email,
-                            signedIn = session.signedIn,
                             onAccount = { accountOpen = true },
-                            onSync = { viewModel.syncNow() },
                             onSettings = { settingsOpen = true },
-                            onSignOut = { viewModel.signOut() },
                         )
                     }
                 },

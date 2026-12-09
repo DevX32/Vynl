@@ -1,25 +1,14 @@
 import { attachConsole } from "@tauri-apps/plugin-log";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { getCurrent, onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { vynl } from "@lib/api/vynl";
 import { restoreNowPlaying, setPlayHandler } from "@state/now-playing.svelte";
 import { initSettings } from "@state/settings.svelte";
-import {
-  flushCloudSyncPush,
-  pollCloudSync,
-  refreshSyncStatus,
-  retryPendingSync,
-  startCloudSyncPolling,
-  stopCloudSyncPolling,
-} from "@state/sync.svelte";
 import { hydrateTaste } from "@state/taste.svelte";
-import { t } from "@lib/i18n";
 import { refreshLibrary } from "@state/library.svelte";
 import { playTrack } from "@lib/playback/playback.svelte";
 import { handleGlobalKey } from "@state/shortcuts.svelte";
 import { wasOnboarded } from "./onboarding.svelte";
 import { initAppUpdate } from "@state/app-update.svelte";
-import { toasts } from "@lib/ui/notch";
 import { refreshPlaylists } from "@state/playlists.svelte";
 
 const SPLASH_MIN_MS = 2500;
@@ -35,31 +24,6 @@ export function hideSplash(minMs: number = SPLASH_MIN_MS): void {
       setTimeout(() => splash.remove(), 700);
     }
   }, wait);
-}
-
-const MAX_HANDLED_CONFIRM_TOKENS = 500;
-const handledConfirmTokens = new Set<string>();
-
-export async function handleConfirmUrl(url: string): Promise<void> {
-  if (!url.startsWith("vynl://confirm")) return;
-  const raw = url.replace(/^vynl:\/\/confirm[?&]/, "");
-  const params = new URLSearchParams(raw);
-  const token = params.get("token_hash") ?? params.get("token");
-  if (!token || handledConfirmTokens.has(token)) return;
-  if (handledConfirmTokens.size >= MAX_HANDLED_CONFIRM_TOKENS) {
-    handledConfirmTokens.clear();
-  }
-  handledConfirmTokens.add(token);
-  const type = params.get("type") ?? "signup";
-  try {
-    const ok = await vynl.syncConfirmEmail(token, type);
-    if (ok) toasts.success(t("account.emailConfirmed"));
-    else toasts.error(t("account.emailConfirmFailed"));
-  } catch (e) {
-    handledConfirmTokens.delete(token);
-    toasts.error(t("account.emailConfirmFailed"));
-    console.warn("email confirmation failed", e);
-  }
 }
 
 async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void) | undefined> {
@@ -94,26 +58,13 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
     listen("sync:remote-changed", () => {
       void refreshPlaylists();
       void refreshLibrary();
-      void refreshSyncStatus();
       void hydrateTaste();
     }).catch(() => {});
   });
   void initAppUpdate();
-  void (async () => {
-    try {
-      const session = await refreshSyncStatus();
-      if (!session.signedIn) return;
-      startCloudSyncPolling();
-      retryPendingSync();
-      void pollCloudSync();
-      await hydrateTaste();
-    } catch (e) {
-      console.warn("sync status failed", e);
-    }
-  })();
+  void hydrateTaste().catch((e) => console.warn("taste hydrate failed", e));
   return () => {
     off();
-    stopCloudSyncPolling();
     if (refreshTimer) clearTimeout(refreshTimer);
   };
 }
@@ -144,31 +95,7 @@ export function setupApp(opts: {
     );
   }
 
-  let offDeepLink: (() => void) | undefined;
-  let deepLinkDisposed = false;
-  void (async () => {
-    try {
-      const url = await vynl.takePendingConfirmUrl();
-      if (url) await handleConfirmUrl(url);
-      const urls = await getCurrent();
-      for (const startUrl of urls ?? []) await handleConfirmUrl(startUrl);
-    } catch (e) {
-      console.warn("pending confirm failed", e);
-    }
-    try {
-      const unlisten = await onOpenUrl((urls) => {
-        for (const url of urls) void handleConfirmUrl(url);
-      });
-      if (deepLinkDisposed) unlisten();
-      else offDeepLink = unlisten;
-    } catch (e) {
-      console.warn("deep link listener unavailable", e);
-    }
-  })();
-
   window.addEventListener("keydown", handleGlobalKey);
-  window.addEventListener("pagehide", flushCloudSyncPush);
-  window.addEventListener("online", retryPendingSync);
   document.addEventListener("vynl:toggle-fullscreen", opts.onToggleFullscreen);
   let cleanup: (() => void) | undefined;
   let disposeMini: (() => void) | undefined;
@@ -187,14 +114,10 @@ export function setupApp(opts: {
     disposed = true;
     consoleDisposed = true;
     offConsole?.();
-    deepLinkDisposed = true;
-    offDeepLink?.();
     disposeMini?.();
     cleanup?.();
     setPlayHandler(null);
     window.removeEventListener("keydown", handleGlobalKey);
-    window.removeEventListener("pagehide", flushCloudSyncPush);
-    window.removeEventListener("online", retryPendingSync);
     document.removeEventListener("vynl:toggle-fullscreen", opts.onToggleFullscreen);
   };
 }

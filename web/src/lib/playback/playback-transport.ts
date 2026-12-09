@@ -74,15 +74,7 @@ export function setVolumeAt(ratio: number): void {
   applyVolume();
 }
 
-async function resolveMissingStreamVideoId(path: string): Promise<string | null> {
-  try {
-    const source = await vynl.syncResolveMissingSource(path);
-    const fromSource = source ? extractVideoId(source) : null;
-    if (fromSource) return fromSource;
-  } catch (e) {
-    console.warn("[player] missing source lookup failed", e);
-  }
-
+async function resolveMissingStreamVideoId(_path: string): Promise<string | null> {
   const np = getCurrentTrack();
   if (!np) return null;
   const query = [np.artist, np.title].filter(Boolean).join(" ").trim();

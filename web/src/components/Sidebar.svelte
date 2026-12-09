@@ -10,8 +10,6 @@
     Compass,
     Heart,
     ChevronUp,
-    LogIn,
-    LogOut,
     UserRound,
     Import,
   } from "lucide-svelte";
@@ -19,12 +17,8 @@
   import { blobSrc } from "../lib/util/format";
   import { avatarProps, avatarRevision } from "@lib/media/blobatar.svelte";
   import { t } from "@lib/i18n";
-  import { getErrorMessage } from "@lib/util/errors";
   import { getPlaylistCovers, markCoverFailed } from "@state/playlists.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
-  import { getSyncStatus, refreshSyncStatus, setSyncStatus } from "@state/sync.svelte";
-  import { vynl } from "@lib/api/vynl";
-  import { toasts } from "@lib/ui/notch";
   import { resolveDisplayName } from "@lib/app/nickname.svelte";
   import { useDragList } from "@lib/ui/drag-list.svelte";
   import { getLikedTracks } from "@state/taste.svelte";
@@ -39,7 +33,7 @@
     onCatalogue,
     onPlayer,
     onSettings,
-    onAccount,
+    onProfile,
     onNewPlaylist,
     onMoveToVynl,
     onOpenPlaylist,
@@ -56,7 +50,7 @@
     onCatalogue: () => void;
     onPlayer: () => void;
     onSettings: () => void;
-    onAccount: () => void;
+    onProfile: () => void;
     onNewPlaylist: () => void;
     onMoveToVynl: () => void;
     onOpenPlaylist: (id: string) => void;
@@ -85,15 +79,11 @@
     page === "catalogue" || (page.startsWith("catalogue:") && page !== "catalogue:liked"),
   );
 
-  const session = $derived(getSyncStatus());
   const displayName = $derived(resolveDisplayName(getCurrentSettings().displayName));
   const avatar = $derived.by(() => {
     void avatarRevision();
-    const avatarSeed =
-      session.signedIn && session.email
-        ? session.email
-        : resolveDisplayName(getCurrentSettings().displayName);
-    return avatarProps(avatarSeed || "vynl", 32);
+    const seed = resolveDisplayName(getCurrentSettings().displayName);
+    return avatarProps(seed || "vynl", 32);
   });
 
   let accountMenuOpen = $state(false);
@@ -117,7 +107,6 @@
       accountMenuLeft = left;
       accountMenuBottom = Math.max(4, window.innerHeight - rect.bottom - 8);
     }
-    void refreshSyncStatus().catch(() => {});
   }
 
   $effect(() => {
@@ -168,9 +157,9 @@
     accountMenuOpen = false;
   }
 
-  function openAccountModal(): void {
+  function openProfileModal(): void {
     accountMenuOpen = false;
-    onAccount();
+    onProfile();
   }
 
   function openAccountSettings(): void {
@@ -178,28 +167,6 @@
     onSettings();
   }
 
-  async function signOutSync(): Promise<void> {
-    accountMenuOpen = false;
-    try {
-      await vynl.syncSignOut();
-      setSyncStatus({
-        signedIn: false,
-        email: null,
-        userId: null,
-        lastSyncedAt: null,
-        lastError: null,
-        pending: false,
-      });
-      toasts.success(t("account.signedOut"), 4000);
-    } catch (e) {
-      toasts.error(
-        t("account.signOutFailed", {
-          error: getErrorMessage(e, ""),
-        }),
-        6000,
-      );
-    }
-  }
 
   function onRailPointerDown(e: PointerEvent, idx: number): void {
     const p = playlists[idx];
@@ -353,32 +320,19 @@
             </span>
             <div class="menu-head-text">
               <span class="menu-name">{displayName}</span>
-              <span class="menu-sub">
-                {session.signedIn ? session.email : t("account.notSignedIn")}
-              </span>
+              <span class="menu-sub">{t("settings.groupProfile")}</span>
             </div>
           </div>
 
           <div class="account-menu-body">
-            <button class="menu-item" role="menuitem" onclick={openAccountModal}>
-              {#if session.signedIn}
-                <UserRound size={14} stroke-width={1.5} />
-                <span>{t("common.account")}</span>
-              {:else}
-                <LogIn size={14} stroke-width={1.5} />
-                <span>{t("account.signIn")}</span>
-              {/if}
+            <button class="menu-item" role="menuitem" onclick={openProfileModal}>
+              <UserRound size={14} stroke-width={1.5} />
+              <span>{t("settings.groupProfile")}</span>
             </button>
             <button class="menu-item" role="menuitem" onclick={openAccountSettings}>
               <SettingsIcon size={14} stroke-width={1.5} />
               <span>{t("common.settings")}</span>
             </button>
-            {#if session.signedIn}
-              <button class="menu-item danger" role="menuitem" onclick={() => void signOutSync()}>
-                <LogOut size={14} stroke-width={1.5} />
-                <span>{t("account.signOut")}</span>
-              </button>
-            {/if}
           </div>
         </div>
       {/if}
@@ -388,9 +342,7 @@
         class:open={accountMenuOpen}
         bind:this={accountButton}
         onclick={toggleAccountMenu}
-        aria-label={session.signedIn
-          ? `${t("account.signedInAs")} ${session.email ?? ""}`
-          : t("account.signIn")}
+        aria-label={t("settings.groupProfile")}
         aria-haspopup="menu"
         aria-expanded={accountMenuOpen}
         title={sidebarOpen ? undefined : displayName}
@@ -402,7 +354,7 @@
           <span class="account-meta">
             <span class="account-name">{displayName}</span>
             <span class="account-sub">
-              {session.signedIn ? session.email : t("account.notSignedIn")}
+              {t("settings.groupProfile")}
             </span>
           </span>
           <span class="account-chevron" class:open={accountMenuOpen}>
@@ -886,15 +838,6 @@
   .menu-item:hover {
     background: var(--bg-raise);
     color: var(--text);
-  }
-
-  .menu-item.danger {
-    color: var(--red);
-  }
-
-  .menu-item.danger:hover {
-    background: color-mix(in srgb, var(--red) 10%, transparent);
-    color: var(--red);
   }
 
   @container player (max-width: 620px) {

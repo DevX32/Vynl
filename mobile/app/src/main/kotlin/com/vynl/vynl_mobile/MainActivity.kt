@@ -15,6 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import android.content.Intent
+import androidx.lifecycle.ViewModelProvider
+import com.vynl.vynl_mobile.ui.AppViewModel
 import com.vynl.vynl_mobile.ui.components.SplashScreen
 import com.vynl.vynl_mobile.ui.shell.HomeShell
 import com.vynl.vynl_mobile.ui.theme.VynlColors
@@ -32,6 +35,20 @@ class MainActivity : ComponentActivity() {
 
     private val backHandler = BackHandler()
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePairIntent(intent)
+    }
+
+    private fun handlePairIntent(intent: Intent?) {
+        val raw = intent?.dataString ?: return
+        if (!raw.startsWith("vynl://pair", ignoreCase = true)) return
+        val vm = ViewModelProvider(this)[AppViewModel::class.java]
+        vm.handlePairLink(raw)
+        intent.data = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -42,6 +59,7 @@ class MainActivity : ComponentActivity() {
             window.isNavigationBarContrastEnforced = false
         }
         askForNotifications()
+        handlePairIntent(intent)
         setContent {
             VynlTheme {
                 var ready by remember { mutableStateOf(false) }

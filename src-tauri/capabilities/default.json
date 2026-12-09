@@ -37,7 +37,7 @@
     "process:allow-restart",
     "log:default",
     "updater:default",
-    "core:event:default",
-    "deep-link:default"
+    "deep-link:default",
+    "core:event:default"
   ]
 }

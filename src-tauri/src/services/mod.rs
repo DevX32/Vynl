@@ -1,7 +1,6 @@
 pub mod acquisition;
 pub mod app;
 pub mod catalogue;
-pub mod cloud;
 pub mod common;
 pub mod importer;
 pub mod integrations;

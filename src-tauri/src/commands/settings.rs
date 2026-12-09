@@ -1,6 +1,5 @@
 use tauri::{AppHandle, Manager};
 
-use super::playlists::sync_playlist;
 use super::types::*;
 use super::{AppState, output_dir_from_settings, user_data_dir};
 
@@ -46,7 +45,6 @@ pub async fn set_settings(patch: Settings, app: AppHandle) -> Result<Settings, S
 
     crate::services::player::set_eq(next.eq_enabled, &next.eq_bands);
     crate::services::mobile_sync::refresh_output_root(&user_data).await;
-    crate::services::cloud::sync::mark_sync_dirty_parts(&user_data, true, false, false);
     Ok(next)
 }
 
@@ -98,7 +96,6 @@ pub async fn taste_save(
         let output = output_dir_from_settings(&app)?;
         mirror_taste_to_liked(&output, &user_data, &entries, &app)?;
         crate::services::local::taste::save(&user_data, &entries)?;
-        crate::services::cloud::sync::mark_sync_dirty_parts(&user_data, false, true, true);
         Ok(())
     })
     .await
@@ -130,7 +127,7 @@ pub fn mirror_taste_to_liked(
         return Ok(());
     }
     let now = crate::services::common::util::now_ms();
-    let id = crate::services::cloud::sync::LIKED_PLAYLIST_ID;
+    let id = crate::services::local::playlists::LIKED_PLAYLIST_ID;
     let mut playlist =
         match crate::services::local::playlists::get_reserved_playlist(output_dir, id) {
             Some(found) => found,
@@ -188,7 +185,6 @@ pub fn mirror_taste_to_liked(
     crate::services::local::playlists::record_marks(&mut playlist, &adds, &removals);
     playlist.updated_at = now;
     crate::services::local::playlists::upsert_reserved_playlist(output_dir, &playlist)?;
-    sync_playlist(app, &playlist);
     Ok(())
 }
 

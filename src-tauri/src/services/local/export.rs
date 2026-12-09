@@ -117,7 +117,7 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
     let metas = playlists::list_playlists(&output_dir);
     let metas: Vec<PlaylistMeta> = metas
         .into_iter()
-        .filter(|meta| meta.id != crate::services::cloud::sync::LIKED_PLAYLIST_ID)
+        .filter(|meta| meta.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
         .collect();
     let playlists = metas
         .iter()

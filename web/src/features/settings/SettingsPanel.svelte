@@ -1,9 +1,7 @@
 ﻿<script lang="ts">
-  import { onDestroy, onMount, untrack } from "svelte";
-  import { RefreshCw } from "lucide-svelte";
+  import { onMount } from "svelte";
   import { LOCALES, getLocale, setLocale, t, tp } from "@lib/i18n";
   import { isCataloguePath } from "@lib/api/catalogue";
-  import { getNickname, rollNickname } from "@lib/app/nickname.svelte";
   import ColorPicker from "@components/ColorPicker.svelte";
   import ThemePicker from "@components/ThemePicker.svelte";
   import Button from "@components/Button.svelte";
@@ -144,85 +142,17 @@
       _clearingCache = false;
     }
   }
-
-  let _displayNameTimer: ReturnType<typeof setTimeout> | null = null;
-  let _displayNameInput: HTMLInputElement | undefined = $state();
-  let _rolling = $state(false);
-  let _rollTimer: ReturnType<typeof setTimeout> | null = null;
-
-  const ROLL_LOCK_MS = 450;
-  const _initialDisplayName = untrack(() => settings.displayName);
-
-  function debouncedDisplayNamePatch(value: string): void {
-    if (_displayNameTimer) clearTimeout(_displayNameTimer);
-    _displayNameTimer = setTimeout(() => {
-      void patchSettings({ displayName: value });
-      _displayNameTimer = null;
-    }, 300);
-  }
-
-  function rollDisplayName(): void {
-    if (_rolling) return;
-    if (_displayNameTimer) {
-      clearTimeout(_displayNameTimer);
-      _displayNameTimer = null;
-    }
-    const next = rollNickname();
-    if (_displayNameInput) _displayNameInput.value = next;
-    void patchSettings({ displayName: next });
-    _rolling = true;
-    _rollTimer = setTimeout(() => {
-      _rolling = false;
-      _rollTimer = null;
-    }, ROLL_LOCK_MS);
-  }
-
-  function flushDebouncedDisplayName(): void {
-    if (!_displayNameTimer) return;
-    clearTimeout(_displayNameTimer);
-    _displayNameTimer = null;
-    const value = _displayNameInput?.value;
-    if (value !== undefined && value !== getCurrentSettings().displayName) {
-      void patchSettings({ displayName: value });
-    }
-  }
-
-  onDestroy(() => {
-    flushDebouncedDisplayName();
-    if (_rollTimer) clearTimeout(_rollTimer);
-  });
 </script>
 
 <div class="panel">
-  <div class="group-head first">
-    <span class="label mono">{t("settings.groupProfile")}</span>
-  </div>
-
-  <div class="section flush">
-    <div class="label mono">{t("settings.nickname")}</div>
-    <input
-      class="text"
-      bind:this={_displayNameInput}
-      value={_initialDisplayName}
-      oninput={(e) => debouncedDisplayNamePatch(e.currentTarget.value)}
-      spellcheck={false}
-      placeholder={getNickname()}
-    />
-    <div class="hint-row">
-      <div class="hint mono">{t("settings.nicknameHint")}</div>
-      <Button size="sm" onclick={rollDisplayName} disabled={_rolling}>
-        <span class="roll-icon">
-          <RefreshCw size={13} stroke-width={1.5} class={_rolling ? "spin" : ""} />
-        </span>
-        {t("common.roll")}
-      </Button>
-    </div>
-  </div>
-
-  <TasteSettings />
-
   <div class="group">
-    <MobileSyncSettings />
+    <div class="group-head first">
+      <span class="label mono">{t("settings.groupGeneral")}</span>
+    </div>
+    <div class="rows">
+      <TasteSettings />
+      <MobileSyncSettings />
+    </div>
   </div>
 
   <div class="group">
@@ -521,14 +451,14 @@
     border-top: 1px solid var(--line);
   }
 
+  .group-head.first {
+    padding-top: 16px;
+  }
+
   .group-head {
     padding: 14px 16px 0;
     display: flex;
     align-items: center;
-  }
-
-  .panel > .group-head.first {
-    padding-top: 16px;
   }
 
   .divider {
@@ -578,48 +508,5 @@
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
-  }
-
-  .hint-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    justify-content: space-between;
-  }
-
-  .text {
-    background: var(--bg-raise);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: 10px 14px;
-    outline: none;
-    width: 100%;
-    font-size: 12.5px;
-    transition: border-color 0.15s;
-  }
-
-  .roll-icon {
-    display: inline-flex;
-    align-items: center;
-  }
-
-  .hint-row :global(button:disabled) {
-    opacity: 0.75;
-  }
-
-  .roll-icon :global(.spin) {
-    animation: roll-spin 0.7s linear infinite;
-  }
-
-  @keyframes roll-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .roll-icon :global(.spin) {
-      animation-duration: 2.4s;
-    }
   }
 </style>

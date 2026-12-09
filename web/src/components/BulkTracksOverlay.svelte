@@ -148,13 +148,6 @@
     use:focusTrap
   >
     <div class="dl-head">
-      <span class="title display">{title}</span>
-      <button class="icon-btn close-btn" onclick={onClose} aria-label={t("common.close")}>
-        <X size={12} stroke-width={1.6} />
-      </button>
-    </div>
-
-    <div class="dl-content">
       <SegmentedTabs
         class="dl-tabs"
         ariaLabel={title}
@@ -166,6 +159,12 @@
         ]}
         onchange={(v) => (mode = v as "add" | "download")}
       />
+      <button class="icon-btn close-btn" onclick={onClose} aria-label={t("common.close")}>
+        <X size={12} stroke-width={1.6} />
+      </button>
+    </div>
+
+    <div class="dl-content">
 
       <div class="dl-search">
         <SearchInput
@@ -260,25 +259,24 @@
     width: 380px;
     max-width: 90%;
     height: 100%;
+    padding: 16px;
     background: var(--surface);
     border-left: 1px solid var(--line-strong);
     display: flex;
     flex-direction: column;
+    gap: 12px;
   }
 
   .dl-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--line);
+    gap: 10px;
     flex-shrink: 0;
   }
 
-  .title {
-    font-size: 16px;
-    font-weight: 600;
+  .dl-head :global(.dl-tabs) {
+    flex: 1;
   }
 
   .dl-content {
@@ -286,12 +284,8 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: 16px 18px;
   }
 
-  .dl-panel :global(.dl-tabs) {
-    margin-bottom: 10px;
-  }
 
   .dl-search {
     flex-shrink: 0;

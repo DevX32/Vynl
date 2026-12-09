@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::AppHandle;
 
-use super::{load_settings, sync_playlist, user_data_dir};
+use super::{load_settings, user_data_dir};
 use crate::commands::types::*;
 use crate::services::{
     acquisition,
@@ -168,7 +168,6 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
             None => playlists::create_playlist(&output, &exported_playlist.name)?,
         };
         let updated = playlists::add_to_playlist(&output, &target.id, &paths)?;
-        sync_playlist(&app, &updated);
     }
 
     let queued_count = queued.len();

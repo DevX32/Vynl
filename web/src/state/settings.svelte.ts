@@ -9,7 +9,6 @@ import { DEFAULT_ACCENT_COLOR, applyAccentColor } from "@lib/util/color";
 import { DEFAULT_THEME, applyTheme, isThemeId } from "@lib/app/theme";
 import { extractVibrantColor } from "@lib/media/art-color";
 import { getCurrentTrack } from "./now-playing.svelte";
-import { scheduleCloudSyncPush } from "./sync.svelte";
 
 function defaultSettings(): Settings {
   return {
@@ -124,7 +123,6 @@ export async function patchSettings(patch: Partial<Settings>): Promise<void> {
     _settings = updated;
     if (patch.theme !== undefined) applyTheme(updated.theme);
     if (patch.accentColor !== undefined) applyAccentColor(updated.accentColor);
-    scheduleCloudSyncPush(4000, { settings: true });
   });
   _settingsQueue = job.catch(() => {});
   job.catch(() => {

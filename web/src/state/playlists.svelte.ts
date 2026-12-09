@@ -16,7 +16,6 @@ import {
   isCataloguePath,
 } from "@lib/api/catalogue";
 import { vynl } from "@lib/api/vynl";
-import { scheduleCloudSyncPush } from "./sync.svelte";
 import { recordTasteInterest } from "./taste.svelte";
 import { setFailedTracks } from "./failed-imports.svelte";
 
@@ -141,7 +140,6 @@ export async function selectPlaylist(id: string | null): Promise<void> {
 export async function createPlaylist(name: string): Promise<Playlist> {
   const pl = await vynl.createPlaylist(name);
   setCurrentPlaylist(pl);
-  scheduleCloudSyncPush(4000, { playlists: true });
   await refreshPlaylists();
   return pl;
 }
@@ -156,8 +154,7 @@ export async function reorderPlaylists(fromId: string, toId: string): Promise<vo
   _meta = next;
   try {
     await vynl.reorderPlaylists(next.map((p) => p.id));
-    scheduleCloudSyncPush(4000, { playlists: true });
-  } catch (e) {
+    } catch (e) {
     console.warn("reorderPlaylists failed:", e);
     try {
       await refreshMeta();
@@ -193,7 +190,6 @@ function syncAfterMutation(pl: Playlist): void {
   _metaGeneration += 1;
   _all = { ..._all, [pl.id]: pl };
   if (_current?.id === pl.id) _current = pl;
-  scheduleCloudSyncPush(4000, { playlists: true });
 }
 
 export async function renamePlaylist(id: string, name: string): Promise<void> {
@@ -228,7 +224,6 @@ export async function deletePlaylist(id: string): Promise<DeleteTracksResult> {
     _selected = null;
     _current = null;
   }
-  scheduleCloudSyncPush(4000, { playlists: true });
   return result;
 }
 

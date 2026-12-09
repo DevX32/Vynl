@@ -93,3 +93,11 @@ export function openMobileSyncUi(): void {
 export function closeMobileSyncUi(): void {
   _uiOpen = false;
 }
+
+export async function consumePendingMobilePairUrl(): Promise<string | null> {
+  try {
+    return await vynl.takePendingMobilePairUrl();
+  } catch {
+    return null;
+  }
+}

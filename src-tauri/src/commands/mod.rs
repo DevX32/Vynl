@@ -7,7 +7,6 @@ mod lyrics;
 mod playback;
 mod playlists;
 mod settings;
-mod sync;
 mod updates;
 
 use std::fs;
@@ -24,14 +23,9 @@ pub use lyrics::*;
 pub use playback::*;
 pub use playlists::*;
 pub use settings::*;
-pub use sync::*;
 pub use updates::*;
 
 pub(crate) const MAX_COLLECTION_TRACKS: usize = 10_000;
-
-pub(crate) fn ensure_collection_size(collection: &Collection) -> Result<(), String> {
-    ensure_collection_size_named(collection, "Collection too large")
-}
 
 pub(crate) fn ensure_collection_size_named(
     collection: &Collection,
@@ -45,14 +39,12 @@ pub(crate) fn ensure_collection_size_named(
 
 pub struct AppState {
     pub settings: Mutex<Option<Settings>>,
-    pub pending_confirm: Mutex<Option<String>>,
 }
 
 impl Default for AppState {
     fn default() -> Self {
         Self {
             settings: Mutex::new(None),
-            pending_confirm: Mutex::new(None),
         }
     }
 }
@@ -149,12 +141,8 @@ pub(crate) fn load_settings(app: &AppHandle) -> Result<Settings, String> {
     guard.clone().ok_or("Settings not initialized".into())
 }
 
+
 #[tauri::command]
-pub fn take_pending_confirm_url(app: AppHandle) -> Result<Option<String>, String> {
-    let state = app.state::<AppState>();
-    let mut pending = state
-        .pending_confirm
-        .lock()
-        .unwrap_or_else(|e| e.into_inner());
-    Ok(pending.take())
+pub fn take_pending_mobile_pair_url() -> Option<String> {
+    crate::services::mobile_sync::take_pending_pair_url()
 }

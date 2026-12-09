@@ -29,8 +29,6 @@ import com.vynl.vynl_mobile.remote.Desktop
 import com.vynl.vynl_mobile.remote.DesktopHttpException
 import com.vynl.vynl_mobile.remote.DesktopPlaylist
 import com.vynl.vynl_mobile.remote.DesktopStreamed
-import com.vynl.vynl_mobile.remote.Sync
-import com.vynl.vynl_mobile.remote.SyncStatus
 import com.vynl.vynl_mobile.ui.theme.Accent
 import com.vynl.vynl_mobile.update.AppUpdate
 import com.vynl.vynl_mobile.update.Update
@@ -141,254 +139,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = SettingsStore(application)
     private val updater = AppUpdate(application)
     val desktop = Desktop(application)
-    val sync = Sync(application)
-
-    var syncStatus by mutableStateOf(sync.status)
-        private set
-    var authBusy by mutableStateOf(false)
-        private set
-    var syncBusy by mutableStateOf(false)
-    @Volatile
-    private var pendingSync = false
-        private set
-    var authError by mutableStateOf<String?>(null)
-        private set
-    var authNotice by mutableStateOf<String?>(null)
-        private set
-
-    var displayName by mutableStateOf(settings.displayName)
-        private set
-
-    var nickname by mutableStateOf(settings.nickname.ifEmpty { randomNickname() })
-        private set
-
-    val greetingName: String
-        get() = resolveDisplayName(displayName, nickname)
-
-    var onboarded by mutableStateOf(settings.onboarded)
-        private set
-
-    fun completeOnboarding(name: String) {
-        val trimmed = name.trim().take(32)
-        settings.displayName = trimmed
-        settings.onboarded = true
-        displayName = trimmed
-        onboarded = true
-    }
-
-    private val _update = MutableStateFlow<Update?>(null)
-    val update: StateFlow<Update?> = _update.asStateFlow()
-
-    var updateBusy by mutableStateOf(false)
-        private set
-
-    var updateProgress by mutableStateOf(0f)
-        private set
-
-    var updateDownloaded by mutableStateOf(false)
-        private set
-
-    private var updateFile: java.io.File? = null
-    private var stagedBuild: Int? = null
-
-    private val _installedVersion = MutableStateFlow("")
-    val installedVersion: StateFlow<String> = _installedVersion.asStateFlow()
-
-    private val _downloadedSize = MutableStateFlow("0 MB")
-    val downloadedSize: StateFlow<String> = _downloadedSize.asStateFlow()
-
-    var pairing by mutableStateOf(false)
-        private set
-
-    var syncing by mutableStateOf(false)
-        private set
-    var syncStage by mutableStateOf("Syncing library")
-        private set
-    private val _syncProgress = MutableStateFlow(0f)
-    private val lyricMiss = mutableSetOf<String>()
-    val syncProgress: StateFlow<Float> = _syncProgress.asStateFlow()
-
-    init {
-        safeLaunch {
-            runCatching { player.connect() }
-                .onFailure { notice = "could not connect to the player" }
-        }
-        if (settings.accentSet) {
-            Accent.set(androidx.compose.ui.graphics.Color(settings.accent))
-        }
-        if (settings.nickname.isEmpty()) {
-            settings.nickname = nickname
-        }
-        val (name, build) = updater.installedVersion()
-        _installedVersion.value = name.ifEmpty { "$build" }
-        measureDownloads()
-        safeLaunch {
-            val cached = withContext(Dispatchers.IO) {
-                val file = java.io.File(getApplication<Application>().filesDir, "mix.json")
-                runCatching { mixFromJson(file.readText()) }.getOrDefault(emptyList())
-            }
-            if (cached.isNotEmpty() && _mix.value.isEmpty()) {
-                _mix.value = cached
-            }
-        }
-        safeLaunch {
-            runCatching { withContext(Dispatchers.IO) { store.rekeyLegacyDtPlaylists() } }
-            runCatching { refreshStore() }
-        }
-        refreshSyncSession()
-    }
-
-    private fun refreshSyncSession() {
-        safeLaunch {
-            syncStatus = withContext(Dispatchers.IO) { sync.status }
-            if (syncStatus.signedIn) syncNow(silent = true)
-        }
-    }
-
-    fun signIn(email: String, password: String) {
-        if (authBusy) return
-        val normalizedEmail = email.trim()
-        if (normalizedEmail.isEmpty() || password.isEmpty()) {
-            authError = "Enter your email and password before continuing."
-            authNotice = null
-            return
-        }
-        authBusy = true
-        authError = null
-        authNotice = null
-        safeLaunch {
-            try {
-                val result = withContext(Dispatchers.IO) { sync.signIn(normalizedEmail, password) }
-                syncStatus = result.status
-                if (result.needsConfirmation) {
-                    authNotice = "Check your email to confirm your account, then sign in."
-                } else {
-                    authNotice = "Signed in — playlists sync automatically"
-                    _mix.value = emptyList()
-                    mixLoadedAt = 0
-                    syncNow()
-                }
-            } catch (error: Exception) {
-                authError = friendly(error)
-            } finally {
-                authBusy = false
-            }
-        }
-    }
-
-    fun signUp(email: String, password: String) {
-        if (authBusy) return
-        val normalizedEmail = email.trim()
-        if (normalizedEmail.isEmpty() || password.isEmpty()) {
-            authError = "Enter your email and password before continuing."
-            authNotice = null
-            return
-        }
-        authBusy = true
-        authError = null
-        authNotice = null
-        safeLaunch {
-            try {
-                val result = withContext(Dispatchers.IO) { sync.signUp(normalizedEmail, password) }
-                syncStatus = result.status
-                if (result.needsConfirmation) {
-                    authNotice = "Check your email to confirm your account, then sign in."
-                } else {
-                    authNotice = "Account created — playlists sync automatically"
-                    syncNow()
-                }
-            } catch (error: Exception) {
-                authError = friendly(error)
-            } finally {
-                authBusy = false
-            }
-        }
-    }
-
-    fun signOut() {
-        if (authBusy) return
-        authBusy = true
-        safeLaunch {
-            try {
-                withContext(Dispatchers.IO) { sync.signOut() }
-                syncStatus = SyncStatus(false, null)
-                authError = null
-                authNotice = null
-                notice = "Signed out of Vynl"
-            } catch (error: Exception) {
-                authError = friendly(error)
-            } finally {
-                authBusy = false
-            }
-        }
-    }
-
-    fun syncNow(silent: Boolean = false) {
-        if (syncBusy) {
-            pendingSync = true
-            return
-        }
-        if (!sync.status.signedIn) {
-            if (!silent) notice = "Sign in to Vynl first"
-            return
-        }
-        syncBusy = true
-        safeLaunch {
-            try {
-                retryPendingTombstonesNow()
-                val result = withContext(Dispatchers.IO) { sync.refresh(store) }
-                retryPendingTombstonesNow()
-                syncStatus = withContext(Dispatchers.IO) { sync.status }
-                refreshStore()
-                if (!silent || result.failed > 0 || result.pending > 0) {
-                    val counts = buildString {
-                        append("Sync — ${result.pulled} pulled, ${result.pushed} pushed")
-                        if (result.deleted > 0) append(", ${result.deleted} deleted")
-                        if (result.failed > 0) append(", ${result.failed} failed")
-                        if (result.pending > 0) append(", ${result.pending} deletion(s) pending sync")
-                    }
-                    notice = counts
-                }
-            } catch (error: Exception) {
-                syncStatus = withContext(Dispatchers.IO) { sync.status }
-                if (!silent) notice = friendly(error)
-            } finally {
-                syncBusy = false
-                if (pendingSync && sync.status.signedIn) {
-                    pendingSync = false
-                    syncNow(silent = true)
-                } else {
-                    pendingSync = false
-                }
-            }
-        }
-    }
-
-    private fun syncPlaylist(id: String) {
-        if (id == "liked") return
-        if (!sync.status.signedIn) return
-        safeLaunch {
-            try {
-                val payload = withContext(Dispatchers.IO) { store.syncPayload(id) } ?: return@safeLaunch
-                withContext(Dispatchers.IO) { sync.pushPlaylist(payload) }
-            } catch (_: Exception) {
-            }
-        }
-    }
-
-    private fun syncPlaylistDelete(id: String) {
-        if (!sync.status.signedIn) return
-        safeLaunch {
-            val pushed = runCatching { withContext(Dispatchers.IO) { sync.tombstone(id) } }.isSuccess
-            if (!pushed) {
-                tombstonePrefs().edit().putLong(id, System.currentTimeMillis()).apply()
-            }
-        }
-    }
-
-    private fun tombstonePrefs() =
-        app.getSharedPreferences("vynl_pending_tombstones", android.content.Context.MODE_PRIVATE)
-
     private fun isImageFile(file: java.io.File): Boolean {
         if (file.length() < 4L) return false
         val head = ByteArray(16)
@@ -401,21 +151,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val webp = head[0] == 0x52.toByte() && head[1] == 0x49.toByte()
             && head[2] == 0x46.toByte() && head[3] == 0x46.toByte()
         return jpeg || png || gif || webp
-    }
-
-    private suspend fun retryPendingTombstonesNow() {
-        val pending = tombstonePrefs().all.keys
-        if (pending.isEmpty() || !sync.status.signedIn) return
-        val done = mutableListOf<String>()
-        for (id in pending) {
-            val ok = runCatching { withContext(Dispatchers.IO) { sync.tombstone(id) } }.isSuccess
-            if (ok) done += id
-        }
-        if (done.isNotEmpty()) {
-            tombstonePrefs().edit().apply {
-                done.forEach { remove(it) }
-            }.apply()
-        }
     }
 
     suspend fun pairDesktop(
@@ -466,6 +201,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         safeLaunch {
             pairDesktop(address, pin, autoSync = true)?.let { notice = it }
         }
+    }
+
+    fun handlePairLink(raw: String): Boolean {
+        val payload = com.vynl.vynl_mobile.ui.screens.parsePairingPayload(raw) ?: return false
+        safeLaunch {
+            pairDesktop(
+                address = payload.host,
+                pin = payload.pin,
+                alts = payload.alts,
+                fingerprint = payload.fp,
+                autoSync = true,
+            )?.let { notice = it }
+        }
+        return true
     }
 
     fun unpairDesktop() {
@@ -682,25 +431,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     playlists
                 }
 
-                var pendingTombstoneIds: Set<String> = withContext(Dispatchers.IO) {
-                    tombstonePrefs().all.keys.toSet()
-                }
-                if (liked.isNotEmpty() && !likedFailed && pendingTombstoneIds.contains("liked")) {
-                    withContext(Dispatchers.IO) {
-                        tombstonePrefs().edit().remove("liked").apply()
-                    }
-                    pendingTombstoneIds = pendingTombstoneIds - "liked"
-                }
+
                 val hadLocalLiked = withContext(Dispatchers.IO) {
                     store.playlist("liked") != null
                 }
-                val protected = (if (likedFailed) setOf("liked") else emptySet()) + pendingTombstoneIds
-                val filteredLists = syncLists.filterNot { pendingTombstoneIds.contains(it.id) }
+                val protected = if (likedFailed) setOf("liked") else emptySet()
                 withContext(Dispatchers.IO) {
-                    store.replaceDesktopPlaylists(filteredLists, protected)
-                }
-                if (hadLocalLiked && liked.isEmpty() && !likedFailed) {
-                    syncPlaylistDelete("liked")
+                    store.replaceDesktopPlaylists(syncLists, protected)
                 }
                 refreshStore()
                 val likedNote = if (liked.isNotEmpty()) " and liked songs"
@@ -1108,7 +845,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun addToPlaylist(playlistId: String, track: CatalogueTrack) {
         safeLaunch {
             withContext(Dispatchers.IO) { store.addToPlaylist(playlistId, track) }
-            syncPlaylist(playlistId)
             closePlaylistPicker()
             refreshStore()
             notice = "Added to ${_playlists.value.firstOrNull { it.id == playlistId }?.name ?: "the playlist"}"
@@ -1176,7 +912,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 withContext(Dispatchers.IO) { store.addToPlaylist(id, track) }
                 cacheTrackForOffline(track)
             }
-            syncPlaylist(id)
             closePlaylistPicker()
             refreshStore()
             notice = "Playlist created"
@@ -1186,7 +921,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun deletePlaylist(id: String) {
         safeLaunch {
             withContext(Dispatchers.IO) { store.deletePlaylist(id) }
-            syncPlaylistDelete(id)
             refreshStore()
         }
     }
@@ -1195,7 +929,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (playlistId.isBlank()) return
         safeLaunch {
             withContext(Dispatchers.IO) { store.removeFromPlaylist(playlistId, trackId) }
-            syncPlaylist(playlistId)
             openPlaylistId?.let { id ->
                 if (id == playlistId) {
                     _playlistTracks.value = withContext(Dispatchers.IO) { store.playlistTracks(id) }
@@ -1214,7 +947,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { java.io.File(path).takeIf { it.isFile }?.delete() }
                 }
             }
-            affected.forEach { syncPlaylist(it) }
             openPlaylistId?.let { id ->
                 _playlistTracks.value = withContext(Dispatchers.IO) { store.playlistTracks(id) }
             }

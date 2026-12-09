@@ -31,7 +31,7 @@
 
   let showFullscreen = $state(false);
   let onboarded = $state(true);
-  let accountOpen = $state(false);
+  let profileOpen = $state(false);
 
   let moveToVynlOpen = $state(false);
   let createTarget = $state(false);
@@ -106,7 +106,7 @@
   }
 
   function openAccount(): void {
-    accountOpen = true;
+    profileOpen = true;
   }
 
   function openLibrary(): void {
@@ -149,7 +149,7 @@
     onCatalogue={openCatalogue}
     onPlayer={openPlayer}
     onSettings={openSettings}
-    onAccount={openAccount}
+    onProfile={openAccount}
     onNewPlaylist={newPlaylist}
     onMoveToVynl={() => (moveToVynlOpen = true)}
     onOpenPlaylist={(id) => void openPlaylist(id)}
@@ -164,7 +164,7 @@
 
   <AppOverlays
     bind:showFullscreen
-    bind:accountOpen
+    bind:profileOpen
     bind:moveToVynlOpen
     bind:createTarget
     bind:editTarget

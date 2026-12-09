@@ -304,20 +304,6 @@ export interface MobileSyncStatus {
   fingerprint?: string | null;
 }
 
-export interface SyncStatus {
-  signedIn: boolean;
-  email: string | null;
-  userId: string | null;
-  lastSyncedAt: number | null;
-  lastError: string | null;
-  pending: boolean;
-}
-
-export interface SyncAuthResult {
-  needsConfirmation: boolean;
-  status: SyncStatus;
-}
-
 export interface TrackProgress {
   trackId: string;
   status: TrackStatus;

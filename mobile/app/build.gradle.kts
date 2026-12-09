@@ -9,15 +9,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val supabaseProps = Properties().apply {
-    val file = rootProject.file("../supabase.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
-}
-
-fun supabaseField(key: String): String {
-    val value = supabaseProps.getProperty(key, "").replace("\\", "\\\\").replace("\"", "\\\"")
-    return "\"$value\""
-}
 
 android {
     namespace = "com.vynl.vynl_mobile"
@@ -31,8 +22,6 @@ android {
         versionCode = 10100
         versionName = "1.1.0"
 
-        buildConfigField("String", "SUPABASE_URL", supabaseField("url"))
-        buildConfigField("String", "SUPABASE_ANON_KEY", supabaseField("anonKey"))
     }
 
     signingConfigs {
@@ -87,7 +76,6 @@ android {
 
     buildFeatures {
         compose = true
-        buildConfig = true
     }
 
     packaging {

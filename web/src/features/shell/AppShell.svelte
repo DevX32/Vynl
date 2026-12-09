@@ -25,7 +25,7 @@
     onCatalogue,
     onPlayer,
     onSettings,
-    onAccount,
+    onProfile,
     onNewPlaylist,
     onMoveToVynl,
     onOpenPlaylist,
@@ -53,7 +53,7 @@
     onCatalogue: () => void;
     onPlayer: () => void;
     onSettings: () => void;
-    onAccount: () => void;
+    onProfile: () => void;
     onNewPlaylist: () => void;
     onMoveToVynl: () => void;
     onOpenPlaylist: (id: string) => void;
@@ -88,7 +88,7 @@
       {onCatalogue}
       {onPlayer}
       {onSettings}
-      {onAccount}
+      {onProfile}
       {onNewPlaylist}
       {onMoveToVynl}
       {onOpenPlaylist}

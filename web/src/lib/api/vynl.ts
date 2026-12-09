@@ -22,8 +22,6 @@ import type {
   ToolStatus,
   TrackTags,
   MobileSyncStatus,
-  SyncStatus,
-  SyncAuthResult,
   UpdateStatus,
   EqDesign,
   MediaUpdate,
@@ -93,8 +91,6 @@ export const vynl = {
   exportBackup: (): Promise<ExportSummary | null> => cmd("export_backup", {}),
   importBackup: (): Promise<ImportSummary | null> => cmd("import_backup", {}),
 
-  syncDone: (collection: Collection): Promise<string[]> => cmd("sync_done", { collection }),
-
   getSettings: (): Promise<Settings> => cmd("get_settings"),
 
   getEqDesign: (): Promise<EqDesign> => cmd("get_eq_design"),
@@ -109,6 +105,8 @@ export const vynl = {
     cmd("set_mobile_sync_enabled", { enabled }),
 
   rotateMobileSyncPin: (): Promise<MobileSyncStatus> => cmd("rotate_mobile_sync_pin"),
+
+  takePendingMobilePairUrl: (): Promise<string | null> => cmd("take_pending_mobile_pair_url"),
 
   getTools: (): Promise<ToolStatus[]> => cmd("get_tools"),
 
@@ -157,36 +155,6 @@ export const vynl = {
 
   savePlaylistCover: (id: string, ext: string, data: number[]): Promise<string> =>
     cmd("save_playlist_cover", { id, ext, data }),
-
-  syncStatus: (): Promise<SyncStatus> => cmd("sync_status"),
-
-  syncSignIn: (email: string, password: string): Promise<SyncAuthResult> =>
-    cmd("sync_sign_in", { email, password }),
-
-  syncSignUp: (email: string, password: string): Promise<SyncAuthResult> =>
-    cmd("sync_sign_up", { email, password }),
-
-  syncConfirmEmail: (tokenHash: string, emailType: string): Promise<boolean> =>
-    cmd("sync_confirm_email", { tokenHash, emailType }),
-
-  takePendingConfirmUrl: (): Promise<string | null> => cmd("take_pending_confirm_url"),
-
-  syncSignOut: (): Promise<void> => cmd("sync_sign_out"),
-
-  syncPull: (): Promise<unknown> => cmd("sync_pull", {}),
-
-  syncPush: (): Promise<void> => cmd("sync_push", {}),
-
-  syncNow: (): Promise<unknown> => cmd("sync_now", {}),
-
-  markSyncDirty: (parts?: {
-    settings?: boolean;
-    playlists?: boolean;
-    taste?: boolean;
-  }): Promise<void> => cmd("sync_mark_dirty", parts ?? {}),
-
-  syncResolveMissingSource: (path: string): Promise<string | null> =>
-    cmd("sync_resolve_missing_source", { path }),
 
   lyricsLocal: (file: string): Promise<LyricsResult | null> => cmd("lyrics_local", { file }),
 

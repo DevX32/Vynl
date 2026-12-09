@@ -237,6 +237,18 @@ fn start_mdns(port: u16) -> Option<mdns_sd::ServiceDaemon> {
     }
 }
 
+static PENDING_PAIR_URL: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+pub fn queue_pair_url(url: String) {
+    if let Ok(mut slot) = PENDING_PAIR_URL.lock() {
+        *slot = Some(url);
+    }
+}
+
+pub fn take_pending_pair_url() -> Option<String> {
+    PENDING_PAIR_URL.lock().ok().and_then(|mut slot| slot.take())
+}
+
 fn pairing_payload(hosts: &[String], port: u16, pin: &str, fingerprint: &str) -> String {
     let primary = hosts.first().map(String::as_str).unwrap_or_default();
     let mut payload = format!("vynl://pair?h={primary}&p={port}&pin={pin}&fp={fingerprint}");
@@ -449,6 +461,6 @@ pub fn load_playlists(user_data: &Path) -> Vec<Playlist> {
     playlists::list_playlists(&output)
         .into_iter()
         .filter_map(|meta| playlists::get_playlist(&output, &meta.id))
-        .filter(|playlist| playlist.id != crate::services::cloud::sync::LIKED_PLAYLIST_ID)
+        .filter(|playlist| playlist.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
         .collect()
 }

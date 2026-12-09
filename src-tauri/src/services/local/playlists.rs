@@ -11,6 +11,8 @@ crate::declare_file_mutex!();
 static ORDER_LOCK: once_cell::sync::Lazy<std::sync::Mutex<()>> =
     once_cell::sync::Lazy::new(|| std::sync::Mutex::new(()));
 
+pub const LIKED_PLAYLIST_ID: &str = "liked";
+
 const CATALOGUE_PREFIX: &str = "ytm:";
 
 fn playlists_dir(output_dir: &Path) -> std::path::PathBuf {
@@ -150,7 +152,7 @@ pub fn validate_id(id: &str) -> bool {
     !id.is_empty()
         && id.len() <= 128
         && id != "order"
-        && id != crate::services::cloud::sync::LIKED_PLAYLIST_ID
+        && id != LIKED_PLAYLIST_ID
         && id
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
@@ -265,7 +267,7 @@ pub fn upsert_playlist(output_dir: &Path, playlist: &Playlist) -> Result<(), Str
 }
 
 pub fn get_reserved_playlist(output_dir: &Path, id: &str) -> Option<Playlist> {
-    if id != crate::services::cloud::sync::LIKED_PLAYLIST_ID {
+    if id != LIKED_PLAYLIST_ID {
         return None;
     }
     let _lock = file_mutex().lock().unwrap_or_else(|e| e.into_inner());
@@ -273,7 +275,7 @@ pub fn get_reserved_playlist(output_dir: &Path, id: &str) -> Option<Playlist> {
 }
 
 pub fn upsert_reserved_playlist(output_dir: &Path, playlist: &Playlist) -> Result<(), String> {
-    if playlist.id != crate::services::cloud::sync::LIKED_PLAYLIST_ID {
+    if playlist.id != LIKED_PLAYLIST_ID {
         return Err("invalid reserved playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
@@ -447,7 +449,7 @@ pub fn find_playlist_by_name(output_dir: &Path, name: &str) -> Option<Playlist> 
     files.sort();
     for file in files {
         let id = &file[..file.len() - 5];
-        if id == crate::services::cloud::sync::LIKED_PLAYLIST_ID {
+        if id == LIKED_PLAYLIST_ID {
             continue;
         }
         if let Some(pl) = read_playlist(output_dir, id)

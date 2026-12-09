@@ -5,7 +5,7 @@
   import { vynl } from "@lib/api/vynl";
   import { toasts } from "@lib/ui/notch";
   import { refreshLibrary } from "@state/library.svelte";
-  import { getCurrentPlaylists, refreshPlaylists } from "@state/playlists.svelte";
+  import { refreshPlaylists } from "@state/playlists.svelte";
   import Button from "@components/Button.svelte";
   import type { ExportSummary } from "@lib/api/types";
 
@@ -14,14 +14,6 @@
   let lastExport = $state<ExportSummary | null>(null);
   let trackCount = $state<number | null>(null);
   let libraryError = $state<string | null>(null);
-
-  const playlistCount = $derived(getCurrentPlaylists().length);
-
-  const stats = $derived(
-    trackCount === null || libraryError
-      ? ""
-      : t("backup.stats", { tracks: trackCount, playlists: playlistCount }),
-  );
 
   const exportHint = $derived.by(() => {
     if (libraryError) return libraryError;
@@ -126,7 +118,6 @@
 <div class="panel">
   <div class="head">
     <span class="label mono">{t("backup.title")}</span>
-    {#if stats}<span class="stats mono">{stats}</span>{/if}
   </div>
 
   <section class="block">
@@ -188,11 +179,6 @@
     font-size: 11px;
     color: var(--dim);
     letter-spacing: 0.1em;
-  }
-
-  .stats {
-    font-size: 11px;
-    color: var(--faint);
   }
 
   .block {

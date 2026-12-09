@@ -1,7 +1,7 @@
 <script lang="ts">
   import FullscreenPlayer from "../player/FullscreenPlayer.svelte";
   import ShortcutsOverlay from "../../components/ShortcutsOverlay.svelte";
-  import AccountModal from "../account/AccountModal.svelte";
+  import ProfileModal from "../account/ProfileModal.svelte";
   import TagEditorModal from "../../components/TagEditorModal.svelte";
   import MobileSyncModal from "../settings/MobileSyncModal.svelte";
   import ContextMenu from "../../components/ContextMenu.svelte";
@@ -16,7 +16,7 @@
 
   let {
     showFullscreen = $bindable(),
-    accountOpen = $bindable(),
+    profileOpen = $bindable(),
     moveToVynlOpen = $bindable(),
     createTarget = $bindable(),
     editTarget = $bindable(),
@@ -25,7 +25,7 @@
     onNewPlaylist,
   }: {
     showFullscreen: boolean;
-    accountOpen: boolean;
+    profileOpen: boolean;
     moveToVynlOpen: boolean;
     createTarget: boolean;
     editTarget: { id: string; name: string; cover: string | null } | null;
@@ -43,8 +43,8 @@
   <ShortcutsOverlay />
 {/if}
 
-{#if accountOpen}
-  <AccountModal onclose={() => (accountOpen = false)} />
+{#if profileOpen}
+  <ProfileModal onclose={() => (profileOpen = false)} />
 {/if}
 
 {#if getTagEditorOpen()}

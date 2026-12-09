@@ -7,7 +7,6 @@ import {
   enrichCatalogueTrack,
   removeFromCatalogueTaste,
 } from "./catalogue.svelte";
-import { scheduleCloudSyncPush } from "./sync.svelte";
 
 const TASTE_KEY = "vynl.taste.v1";
 const DISMISSED_KEY = "vynl.taste.dismissed.v1";
@@ -114,7 +113,6 @@ function persist(): void {
 function commit(next: TasteEntry[]): void {
   _entries = next;
   persist();
-  scheduleCloudSyncPush(4000, { taste: true });
 }
 
 function effectiveScore(entry: TasteEntry, now: number): number {
