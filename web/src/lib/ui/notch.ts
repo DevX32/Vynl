@@ -169,7 +169,11 @@ function push(message: string, kind: ToastKind = "info", duration = DEFAULT_DURA
 export function pickToast(list: ToastItem[]): ToastItem | null {
   let best: ToastItem | null = null;
   for (const toast of list) {
-    if (!best || PRIORITY[toast.kind] > PRIORITY[best.kind] || (PRIORITY[toast.kind] === PRIORITY[best.kind] && toast.seq > best.seq)) {
+    if (
+      !best ||
+      PRIORITY[toast.kind] > PRIORITY[best.kind] ||
+      (PRIORITY[toast.kind] === PRIORITY[best.kind] && toast.seq > best.seq)
+    ) {
       best = toast;
     }
   }

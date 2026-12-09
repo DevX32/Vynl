@@ -21,7 +21,7 @@
   const wiki = $derived(splitWikiAttribution(text));
 </script>
 
-<ModalShell ariaLabel={heading} onClose={onClose} z="var(--z-float)" panelClass="bio-panel">
+<ModalShell ariaLabel={heading} {onClose} z="var(--z-float)" panelClass="bio-panel">
   {#snippet header()}
     <header class="head">
       {#if image}

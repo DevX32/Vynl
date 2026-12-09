@@ -367,7 +367,8 @@ export const de = {
     libraryLoadFailed: "Deine Bibliothek konnte nicht geladen werden.",
     failed: "Export fehlgeschlagen: {error}",
     restoreTitle: "Aus einem Backup importieren",
-    restoreHint: "Lade ein Vynl-Backup, um deine Playlists wiederherzustellen und fehlende Titel herunterzuladen.",
+    restoreHint:
+      "Lade ein Vynl-Backup, um deine Playlists wiederherzustellen und fehlende Titel herunterzuladen.",
     restore: "Importieren",
     restoring: "Import läuft",
     restored: "{tracks} Titel aus Backup werden im Hintergrund importiert.",

@@ -73,7 +73,12 @@
       <div class="head">
         <span class="title display">{title}</span>
         {#if showClose}
-          <button class="icon-btn close-btn" onclick={close} disabled={closeDisabled} aria-label={t("common.close")}>
+          <button
+            class="icon-btn close-btn"
+            onclick={close}
+            disabled={closeDisabled}
+            aria-label={t("common.close")}
+          >
             <X size={12} stroke-width={1.6} />
           </button>
         {/if}

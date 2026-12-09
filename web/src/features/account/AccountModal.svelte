@@ -189,167 +189,162 @@
     </div>
   {/snippet}
 
-    <form
-      class="body"
-      onsubmit={(event) => {
-        event.preventDefault();
-        void submit();
-      }}
-    >
-      <div class="banner" class:connected={status.signedIn}>
-        <Blobatar {...avatar} class="avatar" />
-        <div class="banner-copy">
-          <span class="caption mono">{t("common.account")}</span>
-          <span class="banner-title">
-            {#if status.signedIn}
-              {status.email}
-            {:else if loaded}
-              {t("account.notSignedIn")}
-            {:else}
-              {t("account.checkingSession")}
-            {/if}
-          </span>
-          <span class="banner-hint">
-            {#if status.signedIn}
-              {t("account.autoSyncHint")}
-            {:else}
-              {t("account.localHint")}
-            {/if}
-          </span>
-        </div>
-        <button
-          type="button"
-          class="reroll-btn"
-          onclick={rerollAvatar}
-          aria-label={t("account.avatarReroll")}
-        >
-          <Dices size={15} stroke-width={1.6} />
-        </button>
+  <form
+    class="body"
+    onsubmit={(event) => {
+      event.preventDefault();
+      void submit();
+    }}
+  >
+    <div class="banner" class:connected={status.signedIn}>
+      <Blobatar {...avatar} class="avatar" />
+      <div class="banner-copy">
+        <span class="caption mono">{t("common.account")}</span>
+        <span class="banner-title">
+          {#if status.signedIn}
+            {status.email}
+          {:else if loaded}
+            {t("account.notSignedIn")}
+          {:else}
+            {t("account.checkingSession")}
+          {/if}
+        </span>
+        <span class="banner-hint">
+          {#if status.signedIn}
+            {t("account.autoSyncHint")}
+          {:else}
+            {t("account.localHint")}
+          {/if}
+        </span>
+      </div>
+      <button
+        type="button"
+        class="reroll-btn"
+        onclick={rerollAvatar}
+        aria-label={t("account.avatarReroll")}
+      >
+        <Dices size={15} stroke-width={1.6} />
+      </button>
+    </div>
+
+    {#if !loaded}
+      <div class="loading mono">
+        <LoaderCircle size={16} stroke-width={1.6} />{t("common.loading")}
+      </div>
+    {:else if status.signedIn}
+      <div class="row-group">
+        <SettingRow label={t("account.syncStatus")} hint={syncHint}>
+          {#snippet control()}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={syncing || !navigator.onLine}
+              onclick={() => void syncNow()}
+            >
+              {#if syncing}
+                <span class="spin">
+                  <LoaderCircle size={13} stroke-width={1.6} />
+                </span>
+                {t("account.syncing")}
+              {:else}
+                {t("account.syncNow")}
+              {/if}
+            </Button>
+          {/snippet}
+        </SettingRow>
+        <SettingRow label={t("account.signOut")} hint={t("account.signOutHint")}>
+          {#snippet control()}
+            <Button variant="danger" size="sm" disabled={signingOut} onclick={() => void signOut()}>
+              {#if signingOut}
+                <span class="spin">
+                  <LoaderCircle size={13} stroke-width={1.6} />
+                </span>
+                {t("account.signingOut")}
+              {:else}
+                {t("account.signOut")}
+              {/if}
+            </Button>
+          {/snippet}
+        </SettingRow>
       </div>
 
-      {#if !loaded}
-        <div class="loading mono">
-          <LoaderCircle size={16} stroke-width={1.6} />{t("common.loading")}
-        </div>
-      {:else if status.signedIn}
-        <div class="row-group">
-          <SettingRow label={t("account.syncStatus")} hint={syncHint}>
-            {#snippet control()}
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={syncing || !navigator.onLine}
-                onclick={() => void syncNow()}
-              >
-                {#if syncing}
-                  <span class="spin">
-                    <LoaderCircle size={13} stroke-width={1.6} />
-                  </span>
-                  {t("account.syncing")}
-                {:else}
-                  {t("account.syncNow")}
-                {/if}
-              </Button>
-            {/snippet}
-          </SettingRow>
-          <SettingRow label={t("account.signOut")} hint={t("account.signOutHint")}>
-            {#snippet control()}
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={signingOut}
-                onclick={() => void signOut()}
-              >
-                {#if signingOut}
-                  <span class="spin">
-                    <LoaderCircle size={13} stroke-width={1.6} />
-                  </span>
-                  {t("account.signingOut")}
-                {:else}
-                  {t("account.signOut")}
-                {/if}
-              </Button>
-            {/snippet}
-          </SettingRow>
-        </div>
+      <div class="foot mono">{t("account.staysLocal")}</div>
+    {:else}
+      <div class="row-group">
+        <SettingRow stacked label={t("account.email")}>
+          {#snippet control()}
+            <input
+              class="dlg-input input-control"
+              type="email"
+              autocomplete="email"
+              bind:value={email}
+              placeholder={t("account.emailPlaceholder")}
+              spellcheck={false}
+              disabled={busy}
+              required
+            />
+          {/snippet}
+        </SettingRow>
 
-        <div class="foot mono">{t("account.staysLocal")}</div>
-      {:else}
-        <div class="row-group">
-          <SettingRow stacked label={t("account.email")}>
-            {#snippet control()}
-              <input
-                class="dlg-input input-control"
-                type="email"
-                autocomplete="email"
-                bind:value={email}
-                placeholder={t("account.emailPlaceholder")}
-                spellcheck={false}
-                disabled={busy}
-                required
-              />
-            {/snippet}
-          </SettingRow>
+        <SettingRow stacked label={t("account.password")}>
+          {#snippet control()}
+            <input
+              class="dlg-input input-control"
+              type="password"
+              autocomplete={mode === "signin" ? "current-password" : "new-password"}
+              bind:value={password}
+              placeholder={t("account.passwordPlaceholder")}
+              disabled={busy}
+              required
+            />
+          {/snippet}
+        </SettingRow>
+      </div>
 
-          <SettingRow stacked label={t("account.password")}>
-            {#snippet control()}
-              <input
-                class="dlg-input input-control"
-                type="password"
-                autocomplete={mode === "signin" ? "current-password" : "new-password"}
-                bind:value={password}
-                placeholder={t("account.passwordPlaceholder")}
-                disabled={busy}
-                required
-              />
-            {/snippet}
-          </SettingRow>
-        </div>
-
-        {#if error}
-          <div class="message error mono">{error}</div>
-        {/if}
-        {#if notice}
-          <div class="message ok mono">{notice}</div>
-        {/if}
-
-        <div class="row-group actions">
-          <SettingRow
-            label={mode === "signin" ? t("account.signIn") : t("account.createAccount")}
-            hint={modeHint}
-          >
-            {#snippet control()}
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={busy || !canSubmit}
-                onclick={() => void submit()}
-              >
-                {#if busy}
-                  <span class="spin">
-                    <LoaderCircle size={13} stroke-width={1.6} />
-                  </span>
-                  {verb}
-                {:else}
-                  {verb}
-                {/if}
-              </Button>
-            {/snippet}
-          </SettingRow>
-        </div>
-
-        <button
-          type="button"
-          class="switch-mode mono"
-          disabled={busy}
-          onclick={() => setMode(mode === "signin" ? "signup" : "signin")}
-        >
-          {mode === "signin" ? t("account.switchToSignUp") : t("account.switchToSignIn")}
-        </button>
-
-        <div class="foot mono">{t("account.staysLocal")}</div>
+      {#if error}
+        <div class="message error mono">{error}</div>
       {/if}
-    </form>
+      {#if notice}
+        <div class="message ok mono">{notice}</div>
+      {/if}
+
+      <div class="row-group actions">
+        <SettingRow
+          label={mode === "signin" ? t("account.signIn") : t("account.createAccount")}
+          hint={modeHint}
+        >
+          {#snippet control()}
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busy || !canSubmit}
+              onclick={() => void submit()}
+            >
+              {#if busy}
+                <span class="spin">
+                  <LoaderCircle size={13} stroke-width={1.6} />
+                </span>
+                {verb}
+              {:else}
+                {verb}
+              {/if}
+            </Button>
+          {/snippet}
+        </SettingRow>
+      </div>
+
+      <button
+        type="button"
+        class="switch-mode mono"
+        disabled={busy}
+        onclick={() => setMode(mode === "signin" ? "signup" : "signin")}
+      >
+        {mode === "signin" ? t("account.switchToSignUp") : t("account.switchToSignIn")}
+      </button>
+
+      <div class="foot mono">{t("account.staysLocal")}</div>
+    {/if}
+  </form>
 </ModalShell>
 
 <style>

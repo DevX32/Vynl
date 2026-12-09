@@ -110,13 +110,31 @@
       <div class="row">
         <div class="field">
           <label class="label mono" for="tag-year">{t("common.year")}</label>
-          <input id="tag-year" class="text" type="number" min="0" max="9999" step="1" aria-invalid={parsedYear === undefined} bind:value={year} />
+          <input
+            id="tag-year"
+            class="text"
+            type="number"
+            min="0"
+            max="9999"
+            step="1"
+            aria-invalid={parsedYear === undefined}
+            bind:value={year}
+          />
         </div>
         <div class="field">
           <label class="label mono" for="tag-track">
             {t("library.tagTrackNumber")}
           </label>
-          <input id="tag-track" class="text" type="number" min="0" max="9999" step="1" aria-invalid={parsedTrack === undefined} bind:value={trackNumber} />
+          <input
+            id="tag-track"
+            class="text"
+            type="number"
+            min="0"
+            max="9999"
+            step="1"
+            aria-invalid={parsedTrack === undefined}
+            bind:value={trackNumber}
+          />
         </div>
       </div>
       <div class="field">
@@ -135,7 +153,12 @@
   </div>
   <div class="foot">
     <Button size="sm" variant="ghost" onclick={closeTagEditor}>{t("common.cancel")}</Button>
-    <Button size="sm" variant="primary" onclick={() => void save()} disabled={loading || saving || invalidNumbers}>
+    <Button
+      size="sm"
+      variant="primary"
+      onclick={() => void save()}
+      disabled={loading || saving || invalidNumbers}
+    >
       {saving ? t("common.saving") : t("common.save")}
     </Button>
   </div>

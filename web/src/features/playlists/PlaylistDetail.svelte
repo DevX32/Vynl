@@ -8,8 +8,6 @@
     ListMusic,
     Disc3,
     ListPlus,
-    Image,
-    ImageOff,
     Clock,
     LoaderCircle,
     Pencil,
@@ -37,7 +35,6 @@
   import ContextMenu, { type CtxEntry } from "../../components/ContextMenu.svelte";
   import Dialog from "../../components/Dialog.svelte";
   import ModalShell from "../../components/ModalShell.svelte";
-  import Button from "@components/Button.svelte";
   import VirtualList from "../../components/VirtualList.svelte";
   import {
     addToPlaylist,
@@ -59,6 +56,7 @@
   import { getFailedTracks, setFailedTracks } from "@state/failed-imports.svelte";
   import type { Collection } from "@lib/api/types";
   import BulkTracksOverlay from "@components/BulkTracksOverlay.svelte";
+  import PlaylistEditorBody from "./PlaylistEditorBody.svelte";
 
   let q = $state("");
   let ctxMenu = $state<{ x: number; y: number; idx: number } | null>(null);
@@ -165,7 +163,6 @@
 
   let adding = $state(false);
   let downloadBusy = $state(false);
-  let coverInput: HTMLInputElement | undefined = $state();
   let coverBusy = $state(false);
   let tracksEl: HTMLDivElement | undefined = $state();
   let editOpen = $state(false);
@@ -345,10 +342,6 @@
     };
   }
 
-  function pickCover(): void {
-    coverInput?.click();
-  }
-
   async function onCoverFile(e: Event): Promise<void> {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -469,13 +462,6 @@
         >
           <Pencil size={14} stroke-width={1.5} />
         </button>
-        <input
-          bind:this={coverInput}
-          type="file"
-          accept="image/*"
-          class="cover-file-input"
-          onchange={onCoverFile}
-        />
       </div>
 
       <div class="hero-meta">
@@ -541,7 +527,10 @@
         class="detail-tabs"
         value={detailTab}
         stretch={false}
-        tabs={[{ value: "tracks", label: `${t("common.tracks")} (${currentTracks.length})` }, { value: "failed", label: `${t("common.failed")} (${failedTracks.length})` }]}
+        tabs={[
+          { value: "tracks", label: `${t("common.tracks")} (${currentTracks.length})` },
+          { value: "failed", label: `${t("common.failed")} (${failedTracks.length})` },
+        ]}
         onchange={(v) => (detailTab = v as "tracks" | "failed")}
       />
     {/if}
@@ -724,86 +713,27 @@
   />
 
   {#if editOpen && pl}
-    <ModalShell title={t("playlist.editPlaylist")} ariaLabel={t("playlist.editPlaylist")} onClose={() => (editOpen = false)} panelClass="edit-panel">
-      <div class="modal-body">
-        <div class="edit-hero">
-          <div class="edit-cover">
-            {#if covers.length >= 2}
-              <div class="edit-cover-grid">
-                {#each covers as c (c)}
-                  <img
-                    class="edit-cover-tile"
-                    use:blobSrc={c}
-                    alt=""
-                    loading="lazy"
-                    draggable="false"
-                  />
-                {/each}
-                {#each Array(4 - covers.length) as _}
-                  <div class="edit-cover-tile edit-cover-empty"></div>
-                {/each}
-              </div>
-            {:else if covers.length === 1}
-              <img
-                class="edit-cover-img"
-                use:blobSrc={covers[0]}
-                alt=""
-                loading="lazy"
-                draggable="false"
-              />
-            {:else}
-              <div class="edit-cover-placeholder">
-                <Disc3 size={24} stroke-width={1} />
-              </div>
-            {/if}
-            <div class="edit-cover-overlay">
-              <button
-                class="cover-action"
-                onclick={pickCover}
-                disabled={coverBusy}
-                aria-label={t("playlist.changeCover")}
-              >
-                <Image size={14} stroke-width={1.5} />
-              </button>
-              {#if pl.cover}
-                <button
-                  class="cover-action"
-                  onclick={() => void removeCover()}
-                  disabled={coverBusy}
-                  aria-label={t("playlist.removeCover")}
-                >
-                  <ImageOff size={14} stroke-width={1.5} />
-                </button>
-              {/if}
-            </div>
-          </div>
-          <div class="edit-field">
-            <label class="edit-label" for="pl-rename">
-              {t("playlists.renameTitle")}
-            </label>
-            <div class="edit-row">
-              <input
-                id="pl-rename"
-                class="dlg-input"
-                type="text"
-                bind:value={editRename}
-                spellcheck={false}
-                onkeydown={(e) => {
-                  if (e.key === "Enter") void savePlaylistRename();
-                }}
-              />
-              <Button variant="primary" onclick={() => void savePlaylistRename()} disabled={editBusy || !editRename.trim()}>
-                {t("common.save")}
-              </Button>
-            </div>
-            <div class="btn-full">
-              <Button variant="danger" onclick={() => (confirmDeletePlaylistOpen = true)} disabled={editBusy}>
-                {t("playlists.deleteTitle")}
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
+    <ModalShell
+      title={t("playlist.editPlaylist")}
+      ariaLabel={t("playlist.editPlaylist")}
+      onClose={() => (editOpen = false)}
+      panelClass="edit-panel"
+    >
+      <PlaylistEditorBody
+        bind:name={editRename}
+        nameId="pl-rename"
+        nameLabel={t("playlists.renameTitle")}
+        saveLabel={t("common.save")}
+        onSave={() => void savePlaylistRename()}
+        onDelete={() => (confirmDeletePlaylistOpen = true)}
+        busy={editBusy || coverBusy}
+        canSave={!!editRename.trim()}
+        coverSrc={covers.length === 1 ? covers[0] : (pl.cover ?? null)}
+        coverTiles={covers.length >= 2 ? covers : []}
+        showRemove={!!pl.cover}
+        onRemoveCover={() => void removeCover()}
+        {onCoverFile}
+      />
     </ModalShell>
   {/if}
 
@@ -933,10 +863,6 @@
   .hero-cover-wrap:hover .cover-pick-btn,
   .cover-pick-btn:focus-visible {
     opacity: 1;
-  }
-
-  .cover-file-input {
-    display: none;
   }
 
   .hero-meta {
@@ -1183,149 +1109,6 @@
     .hero-cover-wrap {
       --hero-cover: 108px;
     }
-  }
-
-  :global(.edit-panel) {
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    width: min(420px, 100%);
-    box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.55),
-      inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  }
-  .modal-body {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    padding: 16px;
-  }
-  .edit-hero {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-  }
-
-  .edit-cover {
-    position: relative;
-    width: 112px;
-    height: 112px;
-    flex: 0 0 112px;
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--bg-raise);
-    border: 1px solid var(--line);
-  }
-
-  .edit-cover-img,
-  .edit-cover-placeholder {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .edit-cover-placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--faint);
-  }
-
-  .edit-cover-grid {
-    width: 100%;
-    height: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 1fr;
-  }
-
-  .edit-cover-tile {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .edit-cover-empty {
-    background: var(--bg-raise);
-  }
-
-  .edit-cover-overlay {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px;
-    background: rgba(0, 0, 0, 0.42);
-    opacity: 0;
-    transition: opacity 0.14s ease;
-  }
-
-  .edit-cover:hover .edit-cover-overlay,
-  .edit-cover:focus-within .edit-cover-overlay {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    .edit-cover-overlay {
-      opacity: 1;
-    }
-  }
-
-  .cover-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: var(--radius-sm);
-    background: rgba(18, 18, 18, 0.5);
-    color: #fff;
-    cursor: pointer;
-    backdrop-filter: blur(6px);
-  }
-
-  .cover-action:hover:not(:disabled) {
-    background: rgba(18, 18, 18, 0.72);
-  }
-
-  .cover-action:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  .edit-hero .edit-field {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .edit-field {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .edit-label {
-    font-size: 11px;
-    color: var(--dim);
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-
-  .edit-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .edit-row .dlg-input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .btn-full :global(.btn) {
-    width: 100%;
   }
 
   :global(.detail-tabs) {

@@ -208,7 +208,6 @@
     cancelRequested = false;
   }
 
-
   const importLabel = $derived(collection?.title ?? "");
 
   const stageViews = $derived.by((): StageView[] => {
@@ -316,201 +315,206 @@
 <ModalShell
   title={t("common.moveToVynl")}
   ariaLabel={t("common.moveToVynl")}
-  onClose={onClose}
-  onEscape={() => { if (phase === "importing") void cancelImport(); else onClose(); }}
+  {onClose}
+  onEscape={() => {
+    if (phase === "importing") void cancelImport();
+    else onClose();
+  }}
   closeDisabled={phase === "importing"}
   closeOnBackdrop={false}
   z="var(--z-float)"
   panelClass="move-vynl-panel"
 >
-
-    {#if phase === "importing"}
-      <div class="importing">
-        <LoaderCircle size={26} stroke-width={1.75} class="spin" />
-        <p class="importing-label">{importLabel}</p>
-        {@render stageList()}
-        <Button variant="ghost" onclick={() => void cancelImport()} disabled={cancelRequested}>
-          {t("common.cancel")}
-        </Button>
-      </div>
-    {:else if phase === "destination" && collection}
-      <div class="dest">
-        <div class="brief">
-          {#if collection.cover && !briefCoverFailed}
-            <img
-              class="brief-cover"
-              src={collection.cover}
-              alt=""
-              referrerpolicy="no-referrer"
-              loading="lazy"
-              onerror={() => (briefCoverFailed = true)}
-            />
-          {:else}
-            <div class="brief-cover placeholder">
-              <Disc3 size={18} stroke-width={1.5} />
-            </div>
-          {/if}
-          <div class="brief-meta">
-            <span class="brief-title display">{collection.title}</span>
-            <span class="brief-sub mono">
-              {collection.tracks.length}
-              {tracksLabel}
-              {#if collection.owner}
-                · {collection.owner}
-              {/if}
-            </span>
-          </div>
-        </div>
-
-        <SegmentedTabs
-          class="dest-tabs"
-          ariaLabel={t("moveToVynl.destination")}
-          value={tab}
-          tabs={[{ value: "new", label: t("common.newPlaylist") }, { value: "existing", label: t("moveToVynl.existingPlaylist") }]}
-          onchange={(v) => (tab = v as DestTab)}
-        />
-
-        {#if tab === "new"}
-          <div class="pane new-pane">
-            <label class="field-label mono" for="moveToVynl-name">
-              {t("common.playlistName")}
-            </label>
-            <input
-              id="moveToVynl-name"
-              class="name-input"
-              type="text"
-              bind:value={newName}
-              placeholder={t("common.playlistName")}
-              spellcheck={false}
-              autocomplete="off"
-              autocapitalize="off"
-              onkeydown={(e) => {
-                if (e.key === "Enter") submitCreate();
-              }}
-            />
-            <Button
-              variant="primary"
-              class="wide"
-              disabled={!canCreate || busy}
-              onclick={submitCreate}
-            >
-              <span>
-                {t("moveToVynl.createAndAdd", { n: collection.tracks.length })}
-              </span>
-            </Button>
-          </div>
+  {#if phase === "importing"}
+    <div class="importing">
+      <LoaderCircle size={26} stroke-width={1.75} class="spin" />
+      <p class="importing-label">{importLabel}</p>
+      {@render stageList()}
+      <Button variant="ghost" onclick={() => void cancelImport()} disabled={cancelRequested}>
+        {t("common.cancel")}
+      </Button>
+    </div>
+  {:else if phase === "destination" && collection}
+    <div class="dest">
+      <div class="brief">
+        {#if collection.cover && !briefCoverFailed}
+          <img
+            class="brief-cover"
+            src={collection.cover}
+            alt=""
+            referrerpolicy="no-referrer"
+            loading="lazy"
+            onerror={() => (briefCoverFailed = true)}
+          />
         {:else}
-          <div class="pane">
-            <div class="search">
-              <Search size={13} stroke-width={1.5} />
-              <input
-                class="search-input"
-                type="text"
-                placeholder={t("moveToVynl.filter")}
-                bind:value={query}
-                spellcheck={false}
-                autocomplete="off"
-                autocapitalize="off"
-              />
-            </div>
-            <div class="list">
-              {#each filtered as pl (pl.id)}
-                <button
-                  class="item"
-                  class:match={existingMatch?.id === pl.id}
-                  disabled={busy}
-                  onclick={() => void doImport(pl.id, null)}
-                >
-                  <span class="item-icon">
-                    {#if existingMatch?.id === pl.id}
-                      <Check size={13} stroke-width={2} />
-                    {:else}
-                      <ListMusic size={13} />
-                    {/if}
-                  </span>
-                  <span class="item-name">{pl.name}</span>
-                  {#if existingMatch?.id === pl.id}
-                    <span class="tag mono">{t("common.sameName")}</span>
-                  {/if}
-                  <span class="count mono">{pl.trackCount}</span>
-                </button>
-              {:else}
-                <div class="empty mono">
-                  {query.trim() ? t("common.noPlaylistMatches") : t("common.noPlaylistsYet")}
-                </div>
-              {/each}
-            </div>
+          <div class="brief-cover placeholder">
+            <Disc3 size={18} stroke-width={1.5} />
           </div>
         {/if}
-
-        <footer class="foot dest-foot">
-          <Button variant="ghost" onclick={backToLink}>
-            <ChevronLeft size={13} stroke-width={2} />
-            <span>{t("common.back")}</span>
-          </Button>
-          <Button variant="ghost" onclick={onClose}>
-            {t("common.cancel")}
-          </Button>
-        </footer>
+        <div class="brief-meta">
+          <span class="brief-title display">{collection.title}</span>
+          <span class="brief-sub mono">
+            {collection.tracks.length}
+            {tracksLabel}
+            {#if collection.owner}
+              · {collection.owner}
+            {/if}
+          </span>
+        </div>
       </div>
-    {:else}
-      <div class="body">
-        <p class="description">{t("moveToVynl.description")}</p>
-        {@render stageList()}
-        <div class="input-wrap" class:warn={url.trim() !== "" && !looksValid(url)}>
-          <Link2 size={15} stroke-width={1.75} />
+
+      <SegmentedTabs
+        class="dest-tabs"
+        ariaLabel={t("moveToVynl.destination")}
+        value={tab}
+        tabs={[
+          { value: "new", label: t("common.newPlaylist") },
+          { value: "existing", label: t("moveToVynl.existingPlaylist") },
+        ]}
+        onchange={(v) => (tab = v as DestTab)}
+      />
+
+      {#if tab === "new"}
+        <div class="pane new-pane">
+          <label class="field-label mono" for="moveToVynl-name">
+            {t("common.playlistName")}
+          </label>
           <input
-            class="link-input"
+            id="moveToVynl-name"
+            class="name-input"
             type="text"
-            placeholder={t("moveToVynl.placeholder")}
-            bind:value={url}
-            disabled={resolving}
+            bind:value={newName}
+            placeholder={t("common.playlistName")}
             spellcheck={false}
             autocomplete="off"
             autocapitalize="off"
             onkeydown={(e) => {
-              if (e.key === "Enter") void resolveLink();
+              if (e.key === "Enter") submitCreate();
             }}
           />
-        </div>
-        <div class="source-actions">
           <Button
-            variant="ghost"
+            variant="primary"
             class="wide"
-            onclick={() => void pickM3u()}
-            disabled={resolving || pickingFile}
+            disabled={!canCreate || busy}
+            onclick={submitCreate}
           >
-            {#if pickingFile}
-              <LoaderCircle size={13} stroke-width={2} class="spin" />
-            {:else}
-              <FileUp size={13} stroke-width={2} />
-            {/if}
-            <span>{t("moveToVynl.importM3u")}</span>
+            <span>
+              {t("moveToVynl.createAndAdd", { n: collection.tracks.length })}
+            </span>
           </Button>
         </div>
-        {#if error}
-          <div class="error" role="alert">
-            <AlertCircle size={13} stroke-width={1.75} />
-            <span>{error}</span>
+      {:else}
+        <div class="pane">
+          <div class="search">
+            <Search size={13} stroke-width={1.5} />
+            <input
+              class="search-input"
+              type="text"
+              placeholder={t("moveToVynl.filter")}
+              bind:value={query}
+              spellcheck={false}
+              autocomplete="off"
+              autocapitalize="off"
+            />
           </div>
-        {/if}
-      </div>
-      <footer class="foot">
-        <Button variant="ghost" onclick={onClose} disabled={resolving}>
+          <div class="list">
+            {#each filtered as pl (pl.id)}
+              <button
+                class="item"
+                class:match={existingMatch?.id === pl.id}
+                disabled={busy}
+                onclick={() => void doImport(pl.id, null)}
+              >
+                <span class="item-icon">
+                  {#if existingMatch?.id === pl.id}
+                    <Check size={13} stroke-width={2} />
+                  {:else}
+                    <ListMusic size={13} />
+                  {/if}
+                </span>
+                <span class="item-name">{pl.name}</span>
+                {#if existingMatch?.id === pl.id}
+                  <span class="tag mono">{t("common.sameName")}</span>
+                {/if}
+                <span class="count mono">{pl.trackCount}</span>
+              </button>
+            {:else}
+              <div class="empty mono">
+                {query.trim() ? t("common.noPlaylistMatches") : t("common.noPlaylistsYet")}
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
+
+      <footer class="foot dest-foot">
+        <Button variant="ghost" onclick={backToLink}>
+          <ChevronLeft size={13} stroke-width={2} />
+          <span>{t("common.back")}</span>
+        </Button>
+        <Button variant="ghost" onclick={onClose}>
           {t("common.cancel")}
         </Button>
-        <Button
-          variant="primary"
-          disabled={resolving || pickingFile || url.trim().length === 0}
-          onclick={() => void resolveLink()}
-        >
-          {#if resolving}
-            <LoaderCircle size={14} stroke-width={2} class="spin" />
-          {/if}
-          <span>{t("moveToVynl.continue")}</span>
-        </Button>
       </footer>
-    {/if}
+    </div>
+  {:else}
+    <div class="body">
+      <p class="description">{t("moveToVynl.description")}</p>
+      {@render stageList()}
+      <div class="input-wrap" class:warn={url.trim() !== "" && !looksValid(url)}>
+        <Link2 size={15} stroke-width={1.75} />
+        <input
+          class="link-input"
+          type="text"
+          placeholder={t("moveToVynl.placeholder")}
+          bind:value={url}
+          disabled={resolving}
+          spellcheck={false}
+          autocomplete="off"
+          autocapitalize="off"
+          onkeydown={(e) => {
+            if (e.key === "Enter") void resolveLink();
+          }}
+        />
+      </div>
+      <div class="source-actions">
+        <Button
+          variant="ghost"
+          class="wide"
+          onclick={() => void pickM3u()}
+          disabled={resolving || pickingFile}
+        >
+          {#if pickingFile}
+            <LoaderCircle size={13} stroke-width={2} class="spin" />
+          {:else}
+            <FileUp size={13} stroke-width={2} />
+          {/if}
+          <span>{t("moveToVynl.importM3u")}</span>
+        </Button>
+      </div>
+      {#if error}
+        <div class="error" role="alert">
+          <AlertCircle size={13} stroke-width={1.75} />
+          <span>{error}</span>
+        </div>
+      {/if}
+    </div>
+    <footer class="foot">
+      <Button variant="ghost" onclick={onClose} disabled={resolving}>
+        {t("common.cancel")}
+      </Button>
+      <Button
+        variant="primary"
+        disabled={resolving || pickingFile || url.trim().length === 0}
+        onclick={() => void resolveLink()}
+      >
+        {#if resolving}
+          <LoaderCircle size={14} stroke-width={2} class="spin" />
+        {/if}
+        <span>{t("moveToVynl.continue")}</span>
+      </Button>
+    </footer>
+  {/if}
 </ModalShell>
 
 <style>
@@ -521,7 +525,6 @@
     background: var(--surface);
     border-color: var(--line-strong);
   }
-
 
   .body {
     padding: 16px;
@@ -770,13 +773,15 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 7px 12px;
+    padding: 9px 12px;
     border-radius: var(--radius-sm);
     background: var(--bg);
     border: 1px solid var(--line-strong);
     color: var(--faint);
     flex-shrink: 0;
-    transition: border-color 0.15s, background 0.15s;
+    transition:
+      border-color 0.15s,
+      background 0.15s;
   }
 
   .search-input {

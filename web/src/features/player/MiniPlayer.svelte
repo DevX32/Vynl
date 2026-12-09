@@ -594,15 +594,7 @@
     />
     {#if duration > 0}
       <g class="rim-head" aria-hidden="true" transform={`translate(${headX} ${headY})`}>
-        <rect
-          class="rim-glow"
-          x="-6"
-          y="-6"
-          width="12"
-          height="12"
-          rx="4"
-          transform="rotate(45)"
-        />
+        <rect class="rim-glow" x="-6" y="-6" width="12" height="12" rx="4" transform="rotate(45)" />
         <rect
           class="rim-diamond"
           x="-3.5"

@@ -96,7 +96,10 @@
     <SegmentedTabs
       class="panel-tabs"
       value={tab}
-      tabs={[{ value: "queue", label: t("common.queue") }, { value: "listen", label: t("listenAlong.title") }]}
+      tabs={[
+        { value: "queue", label: t("common.queue") },
+        { value: "listen", label: t("listenAlong.title") },
+      ]}
       onchange={(v) => (tab = v as "queue" | "listen")}
     />
     <button

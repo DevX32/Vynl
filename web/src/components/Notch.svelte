@@ -4,10 +4,7 @@
   import { AlertTriangle, Check, Download, Info, Moon, Plus, X } from "lucide-svelte";
   import { fly } from "svelte/transition";
   import { t } from "@lib/i18n";
-  import {
-    getSleepMode,
-    getSleepRemainingLabel,
-  } from "@state/sleep-timer.svelte";
+  import { getSleepMode, getSleepRemainingLabel } from "@state/sleep-timer.svelte";
 
   const tone: Record<string, string> = {
     success: "var(--green)",
@@ -47,7 +44,9 @@
   const urgentToast = $derived(
     toast && (toast.kind === "error" || toast.kind === "warning") ? toast : null,
   );
-  const Icon = $derived((urgentToast ?? toast) ? icons[(urgentToast ?? toast)!.kind] ?? Info : Info);
+  const Icon = $derived(
+    (urgentToast ?? toast) ? (icons[(urgentToast ?? toast)!.kind] ?? Info) : Info,
+  );
   const progress = $derived($notchProgress);
   const sleepMode = $derived(getSleepMode());
   const sleepLeft = $derived(getSleepRemainingLabel());

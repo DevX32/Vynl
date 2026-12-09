@@ -161,8 +161,6 @@
     skipHexCommit = true;
     open = false;
   }
-
-
 </script>
 
 <div class="color-picker" class:disabled>

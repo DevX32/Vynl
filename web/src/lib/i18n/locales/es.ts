@@ -367,7 +367,8 @@ export const es = {
     libraryLoadFailed: "No se pudo cargar tu biblioteca.",
     failed: "Error al exportar: {error}",
     restoreTitle: "Importar desde una copia de seguridad",
-    restoreHint: "Carga una copia de seguridad de Vynl para restaurar tus listas y descargar las pistas que falten.",
+    restoreHint:
+      "Carga una copia de seguridad de Vynl para restaurar tus listas y descargar las pistas que falten.",
     restore: "Importar",
     restoring: "Importando",
     restored: "Importando {tracks} pistas de la copia en segundo plano.",

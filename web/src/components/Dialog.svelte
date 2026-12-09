@@ -28,7 +28,7 @@
 </script>
 
 {#if open}
-  <ModalShell {title} ariaLabel={title} onClose={onClose} z="var(--z-modal-high)" panelClass="dialog-panel">
+  <ModalShell {title} ariaLabel={title} {onClose} z="var(--z-modal-high)" panelClass="dialog-panel">
     <div class="content">
       {#if description}
         <p class="desc">{description}</p>
@@ -42,7 +42,12 @@
 
       <div class="footer">
         <Button variant="ghost" size="sm" onclick={onClose}>{t("common.cancel")}</Button>
-        <Button variant={danger ? "danger" : "primary"} size="sm" onclick={onConfirm} disabled={confirmDisabled}>
+        <Button
+          variant={danger ? "danger" : "primary"}
+          size="sm"
+          onclick={onConfirm}
+          disabled={confirmDisabled}
+        >
           {confirmLabel}
         </Button>
       </div>

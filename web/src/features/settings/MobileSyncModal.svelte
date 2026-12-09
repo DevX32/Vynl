@@ -20,7 +20,12 @@
   const loading = $derived(getMobileSyncLoading());
 </script>
 
-<ModalShell title={t("settings.mobileSync")} ariaLabel={t("settings.mobileSync")} onClose={closeMobileSyncUi} panelClass="mobile-sync-panel">
+<ModalShell
+  title={t("settings.mobileSync")}
+  ariaLabel={t("settings.mobileSync")}
+  onClose={closeMobileSyncUi}
+  panelClass="mobile-sync-panel"
+>
   <div class="body">
     {#if loading && !status}
       <div class="empty mono">{t("settings.mobileSyncLoading")}</div>

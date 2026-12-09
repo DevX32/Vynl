@@ -32,7 +32,14 @@ import {
   type JamState,
   type JamTick,
 } from "@state/listen-together.svelte";
-import { next, pausePlayback, playTrack, prev, seekToTime, toggle } from "@lib/playback/playback.svelte";
+import {
+  next,
+  pausePlayback,
+  playTrack,
+  prev,
+  seekToTime,
+  toggle,
+} from "@lib/playback/playback.svelte";
 import { catalogueIdFromPath, cataloguePath } from "@lib/api/catalogue";
 import { extractVideoId, shareableCover } from "@lib/playback/playback-utils";
 
@@ -281,10 +288,27 @@ function handleReq(cmd: any): void {
       const items = hostQueueItems();
       const existing = items.find((i) => i.id === vid);
       if (existing) {
-        playTrack(vid, items.map((i) => cataloguePath(i.id)), 0);
+        playTrack(
+          vid,
+          items.map((i) => cataloguePath(i.id)),
+          0,
+        );
       } else {
-        const queue = [...items, { id: vid, title: cmd.track.title ?? "", artist: cmd.track.artist ?? "", duration: cmd.track.duration ?? null, cover: cmd.track.cover ?? null }];
-        playTrack(vid, queue.map((i) => cataloguePath(i.id)), 0);
+        const queue = [
+          ...items,
+          {
+            id: vid,
+            title: cmd.track.title ?? "",
+            artist: cmd.track.artist ?? "",
+            duration: cmd.track.duration ?? null,
+            cover: cmd.track.cover ?? null,
+          },
+        ];
+        playTrack(
+          vid,
+          queue.map((i) => cataloguePath(i.id)),
+          0,
+        );
       }
       sendState(true);
       break;

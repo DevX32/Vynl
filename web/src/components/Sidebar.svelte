@@ -234,11 +234,7 @@
         <span class="rail-title">{t("common.playlists")}</span>
       {/if}
       <div class="rail-actions">
-        <button
-          class="icon-btn small"
-          onclick={onMoveToVynl}
-          aria-label={t("common.moveToVynl")}
-        >
+        <button class="icon-btn small" onclick={onMoveToVynl} aria-label={t("common.moveToVynl")}>
           <Import size={14} stroke-width={1.5} />
         </button>
         <button
@@ -454,7 +450,6 @@
     width: calc(var(--icon) + var(--nav-pad-x) * 2);
     margin-inline: auto;
   }
-
 
   .nav-group {
     display: flex;

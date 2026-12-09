@@ -148,88 +148,98 @@
     use:focusTrap
   >
     <div class="dl-head">
-      <span class="display dl-title">{title}</span>
+      <span class="title display">{title}</span>
       <button class="icon-btn close-btn" onclick={onClose} aria-label={t("common.close")}>
         <X size={12} stroke-width={1.6} />
       </button>
     </div>
 
-    <SegmentedTabs
-      class="dl-tabs"
-      ariaLabel={title}
-      disabled={busy}
-      value={mode}
-      tabs={[{ value: "add", label: addLabel }, { value: "download", label: downloadLabel }]}
-      onchange={(v) => (mode = v as "add" | "download")}
-    />
-
-    <div class="dl-search">
-      <SearchInput
-        bind:this={searchInput}
-        value={query}
-        placeholder={searchPlaceholder}
-        oninput={(v) => (query = v)}
+    <div class="dl-content">
+      <SegmentedTabs
+        class="dl-tabs"
+        ariaLabel={title}
+        disabled={busy}
+        value={mode}
+        tabs={[
+          { value: "add", label: addLabel },
+          { value: "download", label: downloadLabel },
+        ]}
+        onchange={(v) => (mode = v as "add" | "download")}
       />
-    </div>
 
-    <div class="dl-tools">
-      <button class="tool-btn" disabled={busy} onclick={toggleAllShown}>
-        {allShownSelected ? t("common.clear") : t("catalogue.selectAll")}
-      </button>
-      <span class="tool-count mono">
-        {t("catalogue.selected", { n: selectedCount })}
-      </span>
-    </div>
+      <div class="dl-search">
+        <SearchInput
+          bind:this={searchInput}
+          value={query}
+          placeholder={searchPlaceholder}
+          oninput={(v) => (query = v)}
+        />
+      </div>
 
-    <div class="dl-body">
-      {#if hits.length === 0}
-        <div class="dl-empty mono">
-          <span>{emptyText}</span>
-        </div>
-      {:else}
-        {#each hits as track (track.id)}
-          {@const isSelected = selected.has(track.id)}
-          <div class="dl-row" class:on={isSelected}>
-            <TrackCover src={track.cover ?? null} shadow="var(--shadow-sm)" />
-            <button class="dl-row-main" disabled={busy} onclick={() => toggle(track.id)}>
-              <span class="dl-row-title display">
-                {stripAlbumSuffix(track.title, albumName(track))}
-              </span>
-              <span class="dl-row-artist mono">{track.artist}</span>
-            </button>
-            <button
-              class="icon-btn mini"
-              class:added={isSelected}
-              disabled={busy}
-              onclick={() => toggle(track.id)}
-              aria-label={isSelected ? t("common.close") : t("playlist.add")}
-            >
-              {#if isSelected}
-                <Check size={12} stroke-width={1.5} />
-              {:else}
-                <Plus size={12} stroke-width={1.5} />
-              {/if}
-            </button>
+      <div class="dl-tools">
+        <button class="tool-btn" disabled={busy} onclick={toggleAllShown}>
+          {allShownSelected ? t("common.clear") : t("catalogue.selectAll")}
+        </button>
+        <span class="tool-count mono">
+          {t("catalogue.selected", { n: selectedCount })}
+        </span>
+      </div>
+
+      <div class="dl-body">
+        {#if hits.length === 0}
+          <div class="dl-empty mono">
+            <span>{emptyText}</span>
           </div>
-        {/each}
-      {/if}
-    </div>
-
-    <div class="dl-foot">
-      <Button variant="primary" disabled={selectedCount === 0 || busy} onclick={submit} class="dl-action">
-        {#if busy}
-          <span class="spin">
-            <LoaderCircle size={13} stroke-width={1.5} />
-          </span>
-        {:else if mode === "add"}
-          <Plus size={13} stroke-width={1.5} />
         {:else}
-          <Download size={13} stroke-width={1.5} />
+          {#each hits as track (track.id)}
+            {@const isSelected = selected.has(track.id)}
+            <div class="dl-row" class:on={isSelected}>
+              <TrackCover src={track.cover ?? null} shadow="var(--shadow-sm)" />
+              <button class="dl-row-main" disabled={busy} onclick={() => toggle(track.id)}>
+                <span class="dl-row-title display">
+                  {stripAlbumSuffix(track.title, albumName(track))}
+                </span>
+                <span class="dl-row-artist mono">{track.artist}</span>
+              </button>
+              <button
+                class="icon-btn mini"
+                class:added={isSelected}
+                disabled={busy}
+                onclick={() => toggle(track.id)}
+                aria-label={isSelected ? t("common.close") : t("playlist.add")}
+              >
+                {#if isSelected}
+                  <Check size={12} stroke-width={1.5} />
+                {:else}
+                  <Plus size={12} stroke-width={1.5} />
+                {/if}
+              </button>
+            </div>
+          {/each}
         {/if}
-        {mode === "add"
-          ? t("catalogue.addN", { n: selectedCount })
-          : t("catalogue.downloadN", { n: selectedCount })}
-      </Button>
+      </div>
+
+      <div class="dl-foot">
+        <Button
+          variant="primary"
+          disabled={selectedCount === 0 || busy}
+          onclick={submit}
+          class="dl-action"
+        >
+          {#if busy}
+            <span class="spin">
+              <LoaderCircle size={13} stroke-width={1.5} />
+            </span>
+          {:else if mode === "add"}
+            <Plus size={13} stroke-width={1.5} />
+          {:else}
+            <Download size={13} stroke-width={1.5} />
+          {/if}
+          {mode === "add"
+            ? t("catalogue.addN", { n: selectedCount })
+            : t("catalogue.downloadN", { n: selectedCount })}
+        </Button>
+      </div>
     </div>
   </div>
 </div>
@@ -245,6 +255,7 @@
     justify-content: flex-end;
     z-index: var(--z-overlay-low);
   }
+
   .dl-panel {
     width: 380px;
     max-width: 90%;
@@ -253,29 +264,40 @@
     border-left: 1px solid var(--line-strong);
     display: flex;
     flex-direction: column;
-    padding: 20px 20px 16px;
   }
+
   .dl-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--line);
+    flex-shrink: 0;
   }
-  .dl-title {
-    font-size: 22px;
-    letter-spacing: -0.01em;
+
+  .title {
+    font-size: 16px;
+    font-weight: 600;
   }
-  .close-btn:hover {
-    background: var(--surface);
-    border-color: var(--line-strong);
+
+  .dl-content {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 18px;
   }
+
   .dl-panel :global(.dl-tabs) {
     margin-bottom: 10px;
   }
+
   .dl-search {
     flex-shrink: 0;
     margin-bottom: 10px;
   }
+
   .dl-tools {
     flex-shrink: 0;
     display: flex;
@@ -285,6 +307,7 @@
     margin-bottom: 8px;
     padding: 0 2px;
   }
+
   .tool-btn {
     font-size: 10px;
     letter-spacing: 0.08em;
@@ -296,22 +319,26 @@
     background: none;
     transition: color 0.12s;
   }
+
   .tool-btn:hover {
     color: var(--text);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
+
   .tool-count {
     font-size: 11.5px;
     color: var(--dim);
     letter-spacing: 0.02em;
   }
+
   .dl-body {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 8px;
   }
+
   .dl-empty {
     display: flex;
     align-items: center;
@@ -321,9 +348,11 @@
     color: var(--faint);
     font-size: 11.5px;
   }
+
   .dl-empty :global(svg) {
     flex-shrink: 0;
   }
+
   .dl-row {
     --cover-size: 36px;
     display: flex;
@@ -333,12 +362,15 @@
     border-radius: var(--radius-sm);
     transition: background 0.12s;
   }
+
   .dl-row:hover {
     background: var(--bg-raise);
   }
+
   .dl-row.on {
     background: var(--accent-soft);
   }
+
   .dl-row-main {
     flex: 1;
     min-width: 0;
@@ -352,10 +384,12 @@
     text-align: left;
     cursor: pointer;
   }
+
   .dl-row-main:disabled {
     cursor: default;
     opacity: 0.7;
   }
+
   .dl-row-title {
     width: 100%;
     font-size: 11.5px;
@@ -364,6 +398,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
   .dl-row-artist {
     width: 100%;
     font-size: 10px;
@@ -372,6 +407,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
   .icon-btn.mini {
     width: 22px;
     height: 22px;
@@ -388,13 +424,16 @@
       color 0.15s,
       background 0.15s;
   }
+
   .icon-btn.mini:hover {
     color: var(--text);
     background: var(--bg-raise);
   }
+
   .icon-btn.mini.added {
     color: var(--green);
   }
+
   .dl-foot {
     flex-shrink: 0;
     display: flex;
@@ -402,6 +441,7 @@
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }
+
   .dl-foot :global(.dl-action) {
     flex: 1;
   }

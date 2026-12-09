@@ -1,5 +1,5 @@
 <script lang="ts">
-  type Tab = { value: string; label: string; icon?: any; }
+  type Tab = { value: string; label: string; icon?: any };
 
   let {
     tabs,
@@ -28,7 +28,7 @@
       class:stretch
       role="tab"
       aria-selected={value === tab.value}
-      disabled={disabled}
+      {disabled}
       onclick={() => onchange(tab.value)}
     >
       {#if tab.icon}

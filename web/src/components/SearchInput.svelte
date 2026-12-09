@@ -41,7 +41,7 @@
     background: var(--bg);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
-    padding: 7px 12px;
+    padding: 9px 12px;
     transition:
       border-color 0.15s,
       background 0.15s;

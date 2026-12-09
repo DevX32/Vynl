@@ -4,7 +4,13 @@
   import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
   import { clamp01 } from "@lib/ui/pointer";
   import { EQ_PRESETS, type EqPreset } from "@lib/app/constants";
-  import { eqBands, eqFlat, eqMaxDb, eqMinDb, eqResidualBoostDb } from "@lib/playback/eq-engine.svelte";
+  import {
+    eqBands,
+    eqFlat,
+    eqMaxDb,
+    eqMinDb,
+    eqResidualBoostDb,
+  } from "@lib/playback/eq-engine.svelte";
   import EqCurve from "./EqCurve.svelte";
   import Button from "@components/Button.svelte";
   import Switch from "@components/Switch.svelte";

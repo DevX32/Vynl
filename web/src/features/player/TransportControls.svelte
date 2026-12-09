@@ -111,7 +111,6 @@
     box-shadow: var(--shadow-sm);
   }
 
-
   .icon-btn.on {
     color: var(--accent);
     background: var(--accent-soft);

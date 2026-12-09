@@ -503,10 +503,7 @@
           <div class="empty empty-state" transition:fade={{ duration: 120 }}>
             <div class="empty-title display">{t("lyrics.loadFailed")}</div>
             <div class="empty-actions">
-              <button
-                class="empty-btn ghost mono"
-                onclick={() => loadLyrics(getCurrentId(), true)}
-              >
+              <button class="empty-btn ghost mono" onclick={() => loadLyrics(getCurrentId(), true)}>
                 {t("common.retry")}
               </button>
             </div>
@@ -515,10 +512,7 @@
           <div class="empty empty-state" transition:fade={{ duration: 120 }}>
             <div class="empty-title display">{t("lyrics.noLyricsFound")}</div>
             <div class="empty-actions">
-              <button
-                class="empty-btn ghost mono"
-                onclick={() => loadLyrics(getCurrentId(), true)}
-              >
+              <button class="empty-btn ghost mono" onclick={() => loadLyrics(getCurrentId(), true)}>
                 {t("common.retry")}
               </button>
               <button class="empty-btn ghost mono" onclick={() => open("search")}>
