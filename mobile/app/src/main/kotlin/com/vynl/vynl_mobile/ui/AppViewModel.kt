@@ -139,6 +139,85 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = SettingsStore(application)
     private val updater = AppUpdate(application)
     val desktop = Desktop(application)
+
+    var displayName by mutableStateOf(settings.displayName)
+        private set
+
+    var nickname by mutableStateOf(settings.nickname.ifEmpty { randomNickname() })
+        private set
+
+    val greetingName: String
+        get() = resolveDisplayName(displayName, nickname)
+
+    var onboarded by mutableStateOf(settings.onboarded)
+        private set
+
+    var pairing by mutableStateOf(false)
+        private set
+
+    var syncing by mutableStateOf(false)
+        private set
+
+    var syncStage by mutableStateOf("Syncing library")
+        private set
+
+    private val _syncProgress = MutableStateFlow(0f)
+    val syncProgress: StateFlow<Float> = _syncProgress.asStateFlow()
+    private val lyricMiss = mutableSetOf<String>()
+
+    private val _update = MutableStateFlow<Update?>(null)
+    val update: StateFlow<Update?> = _update.asStateFlow()
+
+    var updateBusy by mutableStateOf(false)
+        private set
+
+    var updateProgress by mutableStateOf(0f)
+        private set
+
+    var updateDownloaded by mutableStateOf(false)
+        private set
+
+    private var updateFile: java.io.File? = null
+    private var stagedBuild: Int? = null
+
+    private val _installedVersion = MutableStateFlow("")
+    val installedVersion: StateFlow<String> = _installedVersion.asStateFlow()
+
+    private val _downloadedSize = MutableStateFlow("0 MB")
+    val downloadedSize: StateFlow<String> = _downloadedSize.asStateFlow()
+
+    init {
+        if (settings.accentSet) {
+            Accent.set(androidx.compose.ui.graphics.Color(settings.accent))
+        }
+        if (settings.nickname.isEmpty()) {
+            settings.nickname = nickname
+        }
+        val (name, build) = updater.installedVersion()
+        _installedVersion.value = name.ifEmpty { "$build" }
+        measureDownloads()
+        safeLaunch {
+            val cached = withContext(Dispatchers.IO) {
+                val file = java.io.File(getApplication<Application>().filesDir, "mix.json")
+                runCatching { mixFromJson(file.readText()) }.getOrDefault(emptyList())
+            }
+            if (cached.isNotEmpty() && _mix.value.isEmpty()) {
+                _mix.value = cached
+            }
+        }
+        safeLaunch {
+            runCatching { refreshStore() }
+        }
+    }
+
+    fun completeOnboarding(name: String) {
+        val trimmed = name.trim().take(32)
+        settings.displayName = trimmed
+        settings.onboarded = true
+        displayName = trimmed
+        onboarded = true
+    }
+
     private fun isImageFile(file: java.io.File): Boolean {
         if (file.length() < 4L) return false
         val head = ByteArray(16)
@@ -404,11 +483,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val existingLiked = withContext(Dispatchers.IO) {
                         store.playlist("liked")
                     }
-                    val snapshot = withContext(Dispatchers.IO) {
-                        store.snapshot("liked")
+                    val existingIds = withContext(Dispatchers.IO) {
+                        store.playlistTracks("liked").map { "ytm:${it.id}" }
                     }
-                    val unchanged = existingLiked != null &&
-                        snapshot?.orderedTrackIds == likedKeys
+                    val unchanged = existingLiked != null && existingIds == likedKeys
                     playlists + DesktopPlaylist(
                         id = "liked",
                         name = "Liked Songs",
@@ -491,7 +569,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val audioDir = java.io.File(getApplication<Application>().filesDir, "music/audio")
                 val coversDir = java.io.File(getApplication<Application>().filesDir, "music/covers")
                 val partCutoff = System.currentTimeMillis() - 30 * 60_000L
-                val sweepAllowed = !syncBusy && cachingTracks.isEmpty()
+                val sweepAllowed = !syncing && cachingTracks.isEmpty()
                 if (sweepAllowed) {
                     for (dir in listOf(audioDir, coversDir)) {
                         dir.listFiles()?.forEach { file ->

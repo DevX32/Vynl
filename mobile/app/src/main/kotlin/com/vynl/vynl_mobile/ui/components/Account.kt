@@ -150,7 +150,7 @@ internal fun AccountDialog(viewModel: AppViewModel, onDismiss: () -> Unit) {
 
                 OutlinedTextField(
                     value = viewModel.displayName,
-                    onValueChange = { viewModel.setDisplayName(it) },
+                    onValueChange = { viewModel.saveDisplayName(it) },
                     label = { Text("Nickname", color = VynlColors.faint) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
