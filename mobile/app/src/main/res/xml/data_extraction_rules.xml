@@ -2,8 +2,6 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="vynl.xml" />
-        <exclude domain="sharedpref" path="vynl_cloud.xml" />
-        <exclude domain="sharedpref" path="vynl_pending_tombstones.xml" />
         <exclude domain="sharedpref" path="vynl_avatar.xml" />
         <exclude domain="database" path="vynl.db" />
         <exclude domain="database" path="vynl.db-shm" />
@@ -12,8 +10,6 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="vynl.xml" />
-        <exclude domain="sharedpref" path="vynl_cloud.xml" />
-        <exclude domain="sharedpref" path="vynl_pending_tombstones.xml" />
         <exclude domain="sharedpref" path="vynl_avatar.xml" />
         <exclude domain="database" path="vynl.db" />
         <exclude domain="database" path="vynl.db-shm" />
