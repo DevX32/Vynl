@@ -35,3 +35,8 @@ export function extractVideoId(value: string): string | null {
   } catch {}
   return null;
 }
+
+export function shareableCover(vid: string, cover: string | null | undefined): string {
+  if (cover && /^https?:\/\//i.test(cover)) return cover;
+  return `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+}

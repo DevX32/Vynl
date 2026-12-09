@@ -387,6 +387,7 @@ export interface NowPlaying {
   playing: boolean;
   time: number;
   lyrics: string | null;
+  sourceUrl?: string | null;
 }
 
 export interface NowPlayingState {

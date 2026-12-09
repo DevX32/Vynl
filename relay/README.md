@@ -31,4 +31,4 @@ Set the app's relay URL to the deployed worker (or local dev URL).
 - Server messages: `welcome`, `members`, `control`, `state`, `tick`, `req`, `pong`, `error`, `ended`.
 - Client messages: `ping {c}`, `state`, `tick`, `control {on}`, `req {cmd}`, `end`, `bye`.
 - Only host can send `state/tick/control/end`; guests send `req`.
-- Room is deleted after 5 minutes empty.
+- Room is deleted after 2 minutes empty.

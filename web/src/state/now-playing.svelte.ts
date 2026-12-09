@@ -384,6 +384,7 @@ export function nowPlayingFromTrack(track: LibraryTrack, time = 0): NowPlaying {
     playing: false,
     lyrics: track.lyrics ?? null,
     cover: track.cover ?? null,
+    sourceUrl: track.sourceUrl ?? null,
   };
 }
 
@@ -416,7 +417,8 @@ export function setNowPlaying(t: NowPlaying, opts: { skipTaste?: boolean } = {})
   persistNowPlaying();
 }
 
-let _seekDragging = false;
+let _seekDragging = $state(false);
+let _seekVersion = $state(0);
 
 export function setSeekDragging(v: boolean): void {
   _seekDragging = v;
@@ -424,6 +426,10 @@ export function setSeekDragging(v: boolean): void {
 
 export function isSeekDragging(): boolean {
   return _seekDragging;
+}
+
+export function getSeekVersion(): number {
+  return _seekVersion;
 }
 
 export function getUserQueuePaths(): string[] {
@@ -441,6 +447,7 @@ export function getContextIndex(): number {
 export function setDragTime(time: number): void {
   if (!_state) return;
   _currentTime = time;
+  _seekVersion += 1;
 }
 
 export function updateTime(time: number, forcePersist = false): void {

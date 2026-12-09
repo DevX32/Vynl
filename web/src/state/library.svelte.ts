@@ -57,7 +57,8 @@ function sameTrack(a: LibraryTrack, b: LibraryTrack): boolean {
     a.lyrics === b.lyrics &&
     a.ext === b.ext &&
     a.mtime === b.mtime &&
-    a.addedAt === b.addedAt
+    a.addedAt === b.addedAt &&
+    a.sourceUrl === b.sourceUrl
   );
 }
 

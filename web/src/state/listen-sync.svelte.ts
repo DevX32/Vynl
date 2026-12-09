@@ -6,6 +6,7 @@ import {
   getCurrentTime,
   getCurrentTrack,
   getIsTrackPlaying,
+  getSeekVersion,
   getUserQueue,
   isSeekDragging,
   setContextQueue,
@@ -14,7 +15,7 @@ import {
   addToQueueFront,
 } from "@state/now-playing.svelte";
 import { t } from "@lib/i18n";
-import { registerCatalogueTracks } from "@state/catalogue.svelte";
+import { getCatalogueTrack, registerCatalogueTracks } from "@state/catalogue.svelte";
 import {
   getJamYou,
   isJamConnected,
@@ -33,7 +34,7 @@ import {
 } from "@state/listen-together.svelte";
 import { next, pausePlayback, playTrack, prev, seekToTime, toggle } from "@lib/playback/playback.svelte";
 import { catalogueIdFromPath, cataloguePath } from "@lib/api/catalogue";
-import { extractVideoId } from "@lib/playback/playback-utils";
+import { extractVideoId, shareableCover } from "@lib/playback/playback-utils";
 
 let started = false;
 let offJam: (() => void) | null = null;
@@ -51,6 +52,11 @@ function currentVid(): string {
   return trackVid(getCurrentTrack());
 }
 
+function jamCover(cover: string | null | undefined, vid: string): string {
+  if (cover && /^https?:\/\//i.test(cover)) return cover;
+  return getCatalogueTrack(vid)?.cover ?? shareableCover(vid, null);
+}
+
 function hostQueueItems(): JamQueueItem[] {
   const items: JamQueueItem[] = [];
   const seen = new Set<string>();
@@ -63,13 +69,14 @@ function hostQueueItems(): JamQueueItem[] {
       title: track.title,
       artist: track.artist,
       duration: track.duration > 0 ? track.duration : null,
-      cover: track.cover ?? null,
+      cover: jamCover(track.cover, vid),
     });
   }
   return items;
 }
 
 let lastSentKey = "";
+let lastSeekVersion = 0;
 
 function sendState(force = false): void {
   if (!isJamConnected() || !isJamHost()) return;
@@ -84,23 +91,24 @@ function sendState(force = false): void {
         title: cur.title,
         artist: cur.artist,
         duration: cur.duration > 0 ? cur.duration : null,
-        cover: cur.cover ?? null,
+        cover: jamCover(cur.cover, vid),
       });
     }
   }
   const at = queue.findIndex((i) => i.id === vid);
   const playing = getIsTrackPlaying();
   const key = `${vid}|${playing}|${at}|${queue
-    .map((i) => `${i.id}:${i.title}:${i.artist}:${i.duration ?? ""}`)
+    .map((i) => `${i.id}:${i.title}:${i.artist}:${i.duration ?? ""}:${i.cover ?? ""}`)
     .join(",")}`;
   if (!force && key === lastSentKey) return;
   lastSentKey = key;
   lastSyncAt = Date.now();
+  const pos = getCurrentTime();
   sendJamState({
     queue,
     index: at >= 0 ? at : getContextIndex(),
     id: vid,
-    pos: getCurrentTime(),
+    pos,
     playing,
   });
 }
@@ -330,11 +338,15 @@ export function initListenSync(): void {
     const playing = getIsTrackPlaying();
     const idx = getContextIndex();
     const queue = getContextQueueTracks();
+    const seekVersion = getSeekVersion();
     void id;
     void playing;
     void idx;
     void queue;
-    sendState();
+    if (isSeekDragging()) return;
+    const seeked = seekVersion !== lastSeekVersion;
+    lastSeekVersion = seekVersion;
+    sendState(seeked);
   });
 
   tickTimer = window.setInterval(sendTick, 2000);

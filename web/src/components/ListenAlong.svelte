@@ -21,7 +21,8 @@
   import { t } from "@lib/i18n";
   import { toasts } from "@lib/ui/notch";
   import { vynl } from "@lib/api/vynl";
-  import { Copy, LoaderCircle, LogOut, Power, SlidersHorizontal } from "lucide-svelte";
+  import { Copy, LoaderCircle, LogOut, Power } from "lucide-svelte";
+  import Switch from "@components/Switch.svelte";
 
   let codeInput = $state("");
   const code = $derived(getJamCode());
@@ -74,7 +75,10 @@
     </div>
 
     <div class="block">
-      <div class="label">{t("listenAlong.inRoom", { n: members.length })}</div>
+      <div class="label-row">
+        <div class="label">{t("listenAlong.inRoom")}</div>
+        <span class="count mono">{members.length}</span>
+      </div>
       <div class="members">
         {#each members as m (m.id)}
           <div class="member">
@@ -92,16 +96,14 @@
     </div>
 
     {#if host}
-      <button
-        class="btn"
-        class:on={control}
-        aria-pressed={control}
-        onclick={() => sendJamControl(!control)}
-      >
-        <SlidersHorizontal size={13} stroke-width={1.5} /><span>
-          {control ? t("listenAlong.guestControlOn") : t("listenAlong.allowGuestControl")}
-        </span>
-      </button>
+      <div class="control-row">
+        <span class="control-label">{t("listenAlong.allowGuestControl")}</span>
+        <Switch
+          on={control}
+          label={t("listenAlong.allowGuestControl")}
+          onclick={() => sendJamControl(!control)}
+        />
+      </div>
     {/if}
 
     <div class="actions">
@@ -192,6 +194,38 @@
     text-transform: uppercase;
   }
 
+  .label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .count {
+    position: relative;
+    z-index: 0;
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9.5px;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+    margin: 3px;
+  }
+  .count::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    transform: rotate(45deg);
+    background: var(--bg-raise);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+  }
+
   .join-row,
   .code-row {
     display: flex;
@@ -273,15 +307,22 @@
     color: var(--red);
   }
 
-  .btn.on {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 50%, transparent);
-    background: var(--accent-soft);
+  .control-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--bg-raise);
   }
 
-  .listen > .btn {
-    width: 100%;
-    justify-content: center;
+  .control-label {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    color: var(--text);
   }
 
   .btn:focus-visible,

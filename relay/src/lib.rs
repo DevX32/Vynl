@@ -5,7 +5,7 @@ use worker::*;
 const ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const MAX_MEMBERS: usize = 16;
 const MAX_FRAME: usize = 256 * 1024;
-const GRACE_MS: i64 = 5 * 60 * 1000;
+const GRACE_MS: i64 = 2 * 60 * 1000;
 const BURST: f64 = 20.0;
 const RATE_PER_SEC: f64 = 5.0;
 
@@ -223,7 +223,10 @@ impl DurableObject for Room {
                 let Some(kind) = cmd_kind(&cmd) else {
                     return error(&ws, "bad", "malformed req");
                 };
-                let gated = matches!(kind, "toggle" | "skip" | "prev" | "seek" | "jump");
+                let gated = matches!(
+                    kind,
+                    "toggle" | "skip" | "prev" | "seek" | "jump" | "play" | "add" | "next"
+                );
                 if gated && !meta.control && !is_host {
                     return error(&ws, "denied", "Only the host can control playback");
                 }
@@ -377,7 +380,7 @@ fn valid_state(m: &Map<String, Value>) -> bool {
 fn cmd_kind(cmd: &Value) -> Option<&str> {
     let k = cmd.get("k")?.as_str()?;
     let ok = match k {
-        "add" | "next" => cmd.get("track").is_some_and(Value::is_object),
+        "add" | "next" | "play" => cmd.get("track").is_some_and(Value::is_object),
         "seek" => is_num(cmd.get("pos")),
         "jump" => {
             is_num(cmd.get("index"))

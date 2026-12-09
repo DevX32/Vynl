@@ -30,7 +30,7 @@ import { catalogueIdFromPath as catalogueIdOf } from "@lib/api/catalogue";
 import { t } from "@lib/i18n";
 import type { CatalogueStreamInfo } from "@lib/api/types";
 import { isJamConnected, isJamGuestControl, isJamHost, jamGuestRequest } from "@state/listen-together.svelte";
-import { isSeekUnsupported, extractVideoId } from "./playback-utils";
+import { isSeekUnsupported, extractVideoId, shareableCover } from "./playback-utils";
 import { cancelSeek } from "./playback-seek";
 import { updateMediaSession } from "./playback-media";
 import { prebufferState, schedulePrebuffers } from "./playback-prebuffer";
@@ -162,7 +162,7 @@ export function playTrack(
     if (jamGuestControlled()) {
       const track = findTrackById(id);
       if (!track) return;
-      const vid = catalogueIdOf(track.path) ?? extractVideoId((track as any).sourceUrl ?? "");
+      const vid = catalogueIdOf(track.path) ?? extractVideoId(track.sourceUrl ?? "");
       if (vid) {
         jamGuestRequest({
           k: "play",
@@ -171,7 +171,7 @@ export function playTrack(
             title: track.title,
             artist: track.artist,
             duration: track.duration > 0 ? track.duration : null,
-            cover: track.cover ?? null,
+            cover: shareableCover(vid, track.cover),
           },
         });
       }

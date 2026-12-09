@@ -1,7 +1,13 @@
 ﻿<script lang="ts">
   import { onDestroy } from "svelte";
   import { getCurrentTime, getCurrentTrack, setSeekDragging } from "@state/now-playing.svelte";
-  import { cancelSeek, seekFlush, seekOffset, seekRatio } from "@lib/playback/playback.svelte";
+  import {
+    cancelSeek,
+    seekFlush,
+    seekOffset,
+    seekRatio,
+    seekToTime,
+  } from "@lib/playback/playback.svelte";
   import { pointerRatio } from "@lib/ui/pointer";
   import { t } from "@lib/i18n";
   import { isJamGuestControl, jamGuestRequest } from "@state/listen-together.svelte";
@@ -45,7 +51,7 @@
           : dragPct !== null
             ? (dragPct / 100) * seekDur
             : getCurrentTime();
-      jamGuestRequest({ k: "seek", pos });
+      if (jamGuestRequest({ k: "seek", pos })) seekToTime(pos, true);
     } else if (dragGuest) {
       if (el && x) seekRatio(pointerRatio(el, x), seekDur);
       seekFlush();
@@ -69,10 +75,8 @@
       if (e.repeat) return;
       const delta = e.key === "ArrowRight" ? seekDur / 20 : -seekDur / 20;
       if (isJamGuestControl()) {
-        jamGuestRequest({
-          k: "seek",
-          pos: Math.max(0, getCurrentTime() + delta),
-        });
+        const pos = Math.max(0, getCurrentTime() + delta);
+        if (jamGuestRequest({ k: "seek", pos })) seekToTime(pos, true);
       } else {
         seekOffset(delta);
       }
