@@ -167,7 +167,7 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
             Some(found) => found,
             None => playlists::create_playlist(&output, &exported_playlist.name)?,
         };
-        let updated = playlists::add_to_playlist(&output, &target.id, &paths)?;
+        playlists::add_to_playlist(&output, &target.id, &paths)?;
     }
 
     let queued_count = queued.len();

@@ -810,8 +810,7 @@ pub async fn catalogue_add_to_playlist(
             &app,
         )
         .await?;
-    if let Some(playlist) = &result.playlist {
-    }
+
     Ok(result)
 }
 
@@ -952,8 +951,7 @@ pub async fn catalogue_download_tracks(
         }
     }
 
-    if let Some(pl) = &playlist {
-    }
+
     Ok(CatalogueBatchResult {
         done,
         failed,

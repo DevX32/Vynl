@@ -106,7 +106,7 @@ pub fn mirror_taste_to_liked(
     output_dir: &std::path::Path,
     user_data_dir: &std::path::Path,
     entries: &[crate::services::local::taste::TasteEntry],
-    app: &AppHandle,
+    _app: &AppHandle,
 ) -> Result<(), String> {
     let before: std::collections::HashSet<String> =
         crate::services::local::taste::locked(user_data_dir, || {
