@@ -141,7 +141,6 @@ pub(crate) fn load_settings(app: &AppHandle) -> Result<Settings, String> {
     guard.clone().ok_or("Settings not initialized".into())
 }
 
-
 #[tauri::command]
 pub fn take_pending_mobile_pair_url() -> Option<String> {
     crate::services::mobile_sync::take_pending_pair_url()

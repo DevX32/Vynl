@@ -246,7 +246,10 @@ pub fn queue_pair_url(url: String) {
 }
 
 pub fn take_pending_pair_url() -> Option<String> {
-    PENDING_PAIR_URL.lock().ok().and_then(|mut slot| slot.take())
+    PENDING_PAIR_URL
+        .lock()
+        .ok()
+        .and_then(|mut slot| slot.take())
 }
 
 fn pairing_payload(hosts: &[String], port: u16, pin: &str, fingerprint: &str) -> String {

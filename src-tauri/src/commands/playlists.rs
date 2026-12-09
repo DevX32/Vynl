@@ -180,7 +180,7 @@ pub async fn remove_from_playlist(
     if track_path.starts_with("ytm:") {
         let playlist =
             crate::services::local::playlists::remove_from_playlist(&output, &id, &track_path)?;
-            return Ok(playlist);
+        return Ok(playlist);
     }
 
     let canonical_path = require_deletable_path(&track_path, &app).ok();
@@ -193,7 +193,7 @@ pub async fn remove_from_playlist(
     } else {
         let playlist =
             crate::services::local::playlists::remove_from_playlist(&output, &id, &track_path)?;
-            return Ok(playlist);
+        return Ok(playlist);
     }
     let mut stale = vec![track_path.clone()];
     if let Some(canonical) = canonical_path {

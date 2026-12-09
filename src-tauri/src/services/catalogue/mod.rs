@@ -951,7 +951,6 @@ pub async fn catalogue_download_tracks(
         }
     }
 
-
     Ok(CatalogueBatchResult {
         done,
         failed,

@@ -252,7 +252,11 @@ pub fn run() {
                 }
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
-                    if let Some(url) = event.urls().into_iter().find(|u| u.as_str().starts_with("vynl://")) {
+                    if let Some(url) = event
+                        .urls()
+                        .into_iter()
+                        .find(|u| u.as_str().starts_with("vynl://"))
+                    {
                         crate::services::mobile_sync::queue_pair_url(url.to_string());
                         let _ = handle.clone();
                     }
@@ -312,7 +316,6 @@ pub fn run() {
             }
 
             sync_launch_at_startup(app.handle(), settings.launch_at_startup);
-
 
             #[cfg(not(any(target_os = "android", target_os = "ios")))]
             if settings.global_media_keys {
