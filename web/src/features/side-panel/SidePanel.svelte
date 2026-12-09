@@ -33,6 +33,7 @@
     playTrack(q.id);
   }
   import ListenAlong from "../../components/ListenAlong.svelte";
+  import SegmentedTabs from "@components/SegmentedTabs.svelte";
 
   type PanelTab = "queue" | "listen";
   let tab = $state<PanelTab>("queue");
@@ -92,26 +93,12 @@
 
 <aside class="panel" transition:slide={{ axis: "x", duration: 220 }}>
   <div class="head">
-    <div class="tabs" role="tablist">
-      <button
-        class="tab"
-        class:active={tab === "queue"}
-        role="tab"
-        aria-selected={tab === "queue"}
-        onclick={() => (tab = "queue")}
-      >
-        {t("common.queue")}
-      </button>
-      <button
-        class="tab"
-        class:active={tab === "listen"}
-        role="tab"
-        aria-selected={tab === "listen"}
-        onclick={() => (tab = "listen")}
-      >
-        {t("listenAlong.title")}
-      </button>
-    </div>
+    <SegmentedTabs
+      class="panel-tabs"
+      value={tab}
+      tabs={[{ value: "queue", label: t("common.queue") }, { value: "listen", label: t("listenAlong.title") }]}
+      onchange={(v) => (tab = v as "queue" | "listen")}
+    />
     <button
       class="icon-btn close-btn"
       aria-label={t("player.closeQueue")}
@@ -276,40 +263,8 @@
     gap: 10px;
   }
 
-  .tabs {
+  .head :global(.panel-tabs) {
     flex: 1;
-    display: flex;
-    gap: 4px;
-    padding: 4px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--bg-raise);
-  }
-  .tab {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 28px;
-    border: none;
-    border-radius: calc(var(--radius-sm) - 2px);
-    background: transparent;
-    color: var(--faint);
-    font-size: 11px;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transition:
-      background 0.12s,
-      color 0.12s;
-  }
-  .tab:hover {
-    color: var(--dim);
-  }
-  .tab.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
   }
 
   .close-btn:hover {

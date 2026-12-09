@@ -8,7 +8,6 @@
     AlertCircle,
     X,
     Search,
-    Plus,
     ListMusic,
     Check,
     ChevronLeft,
@@ -22,6 +21,7 @@
   import { toasts } from "@lib/ui/notch";
   import { focusTrap } from "@lib/actions/focus-trap";
   import Button from "@components/Button.svelte";
+  import SegmentedTabs from "@components/SegmentedTabs.svelte";
   import { getCurrentPlaylists, refreshPlaylistMeta } from "@state/playlists.svelte";
 
   let {
@@ -385,26 +385,13 @@
           </div>
         </div>
 
-        <div class="seg" role="tablist" aria-label={t("moveToVynl.destination")}>
-          <button
-            class="seg-btn"
-            class:active={tab === "new"}
-            role="tab"
-            aria-selected={tab === "new"}
-            onclick={() => (tab = "new")}
-          >
-            {t("common.newPlaylist")}
-          </button>
-          <button
-            class="seg-btn"
-            class:active={tab === "existing"}
-            role="tab"
-            aria-selected={tab === "existing"}
-            onclick={() => (tab = "existing")}
-          >
-            {t("moveToVynl.existingPlaylist")}
-          </button>
-        </div>
+        <SegmentedTabs
+          class="dest-tabs"
+          ariaLabel={t("moveToVynl.destination")}
+          value={tab}
+          tabs={[{ value: "new", label: t("common.newPlaylist") }, { value: "existing", label: t("moveToVynl.existingPlaylist") }]}
+          onchange={(v) => (tab = v as DestTab)}
+        />
 
         {#if tab === "new"}
           <div class="pane new-pane">
@@ -430,7 +417,6 @@
               disabled={!canCreate || busy}
               onclick={submitCreate}
             >
-              <Plus size={14} stroke-width={2} />
               <span>
                 {t("moveToVynl.createAndAdd", { n: collection.tracks.length })}
               </span>
@@ -791,40 +777,8 @@
     text-overflow: ellipsis;
   }
 
-  .seg {
-    display: flex;
-    gap: 4px;
+  .dest :global(.dest-tabs) {
     margin: 10px 16px 0;
-    padding: 4px;
-    background: var(--bg-raise);
-    border-radius: var(--radius-sm);
-    flex-shrink: 0;
-  }
-
-  .seg-btn {
-    flex: 1;
-    height: 30px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--dim);
-    font-size: 11.5px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transition:
-      color 0.12s,
-      background 0.12s;
-  }
-
-  .seg-btn:hover {
-    color: var(--text);
-  }
-
-  .seg-btn.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   }
 
   .pane {

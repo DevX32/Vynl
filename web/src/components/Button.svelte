@@ -71,16 +71,16 @@
 
   .primary {
     gap: 8px;
-    background: var(--accent-soft);
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
     color: var(--accent);
     font-weight: 500;
-    border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    border-color: transparent;
     box-shadow: none;
   }
 
   .primary:not(:disabled):hover {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+    border-color: transparent;
     color: var(--accent);
     box-shadow: none;
   }
@@ -108,15 +108,15 @@
 
   .danger {
     gap: 8px;
-    background: rgba(255, 107, 97, 0.08);
+    background: var(--bg-raise);
     color: var(--red);
     font-weight: 500;
-    border-color: var(--danger-border);
+    border-color: var(--line);
     box-shadow: none;
   }
 
   .danger:not(:disabled):hover {
-    background: rgba(255, 107, 97, 0.15);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
     border-color: var(--danger-border-hover);
     color: var(--red);
     box-shadow: none;

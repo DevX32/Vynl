@@ -23,6 +23,7 @@
   import { vynl } from "@lib/api/vynl";
   import { Copy, LoaderCircle, LogOut, Power } from "lucide-svelte";
   import Switch from "@components/Switch.svelte";
+  import Button from "@components/Button.svelte";
 
   let codeInput = $state("");
   const code = $derived(getJamCode());
@@ -107,13 +108,13 @@
     {/if}
 
     <div class="actions">
-      <button class="btn" onclick={leaveJam}>
+      <Button variant="ghost" onclick={leaveJam}>
         <LogOut size={13} stroke-width={1.5} /><span>{t("listenAlong.leave")}</span>
-      </button>
+      </Button>
       {#if host}
-        <button class="btn danger" onclick={endJam}>
+        <Button variant="danger" onclick={endJam}>
           <Power size={13} stroke-width={1.5} /><span>{t("listenAlong.endRoom")}</span>
-        </button>
+        </Button>
       {/if}
     </div>
   {:else if connecting}
@@ -124,14 +125,14 @@
           {code ? t("listenAlong.connectingTo", { code }) : t("listenAlong.title")}
         </span>
       </p>
-      <button class="btn" onclick={leaveJam}>{t("common.cancel")}</button>
+      <Button variant="ghost" onclick={leaveJam}>{t("common.cancel")}</Button>
     </div>
   {:else}
     <div class="block">
       <p class="hint">{t("listenAlong.createOrJoinHint")}</p>
-      <button class="btn btn-primary" onclick={() => createJam(name())}>
+      <Button variant="primary" onclick={() => createJam(name())}>
         {t("listenAlong.createRoom")}
-      </button>
+      </Button>
     </div>
 
     <div class="block join">
@@ -151,13 +152,13 @@
           onkeydown={(e) =>
             e.key === "Enter" && normalizeJamCode(codeInput) && joinJam(codeInput, name())}
         />
-        <button
-          class="btn"
+        <Button
+          variant="ghost"
           onclick={() => joinJam(codeInput, name())}
           disabled={!normalizeJamCode(codeInput)}
         >
           {t("listenAlong.join")}
-        </button>
+        </Button>
       </div>
     </div>
   {/if}
@@ -265,48 +266,6 @@
     text-transform: uppercase;
   }
 
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 9px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--bg-raise);
-    color: var(--dim);
-    font-size: 12px;
-    letter-spacing: 0.06em;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s,
-      color 0.15s,
-      box-shadow 0.15s,
-      transform 0.1s;
-  }
-
-  .btn:hover {
-    border-color: var(--line-strong);
-    color: var(--text);
-  }
-
-  .btn.btn-primary {
-    background: color-mix(in srgb, var(--accent) 88%, #000);
-    border-color: transparent;
-    color: var(--accent-text);
-    font-weight: 500;
-  }
-
-  .btn.btn-primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 82%, #ffffff);
-  }
-
-  .btn.danger {
-    color: var(--red);
-  }
-
   .control-row {
     display: flex;
     align-items: center;
@@ -325,7 +284,6 @@
     color: var(--text);
   }
 
-  .btn:focus-visible,
   .icon-btn:focus-visible {
     outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
     outline-offset: 2px;

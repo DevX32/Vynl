@@ -212,16 +212,6 @@ select {
   cursor: default;
 }
 
-.btn-primary {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
-  color: var(--accent-text);
-  font-weight: 500;
-}
-
-.btn-primary:not(:disabled):hover {
-  background: color-mix(in srgb, var(--accent) 82%, #ffffff);
-}
-
 .icon-btn {
   display: inline-flex;
   align-items: center;
@@ -245,6 +235,14 @@ select {
 .icon-btn.active {
   color: var(--accent);
   background: var(--accent-soft);
+}
+
+.icon-btn.small {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  background: none;
+  border-color: transparent;
 }
 
 .dlg-input {

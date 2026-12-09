@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Plus, Check, X, Download, LoaderCircle, FolderOpen } from "lucide-svelte";
+  import { Plus, Check, X, Download, LoaderCircle } from "lucide-svelte";
   import { untrack } from "svelte";
   import { fade, fly } from "svelte/transition";
   import { cubicIn, cubicOut } from "svelte/easing";
@@ -8,6 +8,8 @@
   import { stripAlbumSuffix } from "@lib/util/format";
   import SearchInput from "@components/SearchInput.svelte";
   import TrackCover from "@components/TrackCover.svelte";
+  import Button from "@components/Button.svelte";
+  import SegmentedTabs from "@components/SegmentedTabs.svelte";
 
   type Track = {
     id: string;
@@ -152,30 +154,14 @@
       </button>
     </div>
 
-    <div class="dl-tabs" role="tablist">
-      <button
-        class="dl-tab"
-        class:active={mode === "add"}
-        role="tab"
-        aria-selected={mode === "add"}
-        disabled={busy}
-        onclick={() => (mode = "add")}
-      >
-        <Plus size={12} stroke-width={1.5} />
-        <span>{addLabel}</span>
-      </button>
-      <button
-        class="dl-tab"
-        class:active={mode === "download"}
-        role="tab"
-        aria-selected={mode === "download"}
-        disabled={busy}
-        onclick={() => (mode = "download")}
-      >
-        <Download size={12} stroke-width={1.5} />
-        <span>{downloadLabel}</span>
-      </button>
-    </div>
+    <SegmentedTabs
+      class="dl-tabs"
+      ariaLabel={title}
+      disabled={busy}
+      value={mode}
+      tabs={[{ value: "add", label: addLabel }, { value: "download", label: downloadLabel }]}
+      onchange={(v) => (mode = v as "add" | "download")}
+    />
 
     <div class="dl-search">
       <SearchInput
@@ -198,7 +184,6 @@
     <div class="dl-body">
       {#if hits.length === 0}
         <div class="dl-empty mono">
-          <FolderOpen size={16} stroke-width={1.5} />
           <span>{emptyText}</span>
         </div>
       {:else}
@@ -231,7 +216,7 @@
     </div>
 
     <div class="dl-foot">
-      <button class="dl-btn primary" disabled={selectedCount === 0 || busy} onclick={submit}>
+      <Button variant="primary" disabled={selectedCount === 0 || busy} onclick={submit} class="dl-action">
         {#if busy}
           <span class="spin">
             <LoaderCircle size={13} stroke-width={1.5} />
@@ -244,7 +229,7 @@
         {mode === "add"
           ? t("catalogue.addN", { n: selectedCount })
           : t("catalogue.downloadN", { n: selectedCount })}
-      </button>
+      </Button>
     </div>
   </div>
 </div>
@@ -284,41 +269,8 @@
     background: var(--surface);
     border-color: var(--line-strong);
   }
-  .dl-tabs {
-    flex-shrink: 0;
-    display: flex;
-    gap: 4px;
+  .dl-panel :global(.dl-tabs) {
     margin-bottom: 10px;
-    padding: 4px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--bg-raise);
-  }
-  .dl-tab {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 28px;
-    border: none;
-    border-radius: calc(var(--radius-sm) - 2px);
-    background: transparent;
-    color: var(--faint);
-    font-size: 11px;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transition:
-      background 0.12s,
-      color 0.12s;
-  }
-  .dl-tab:hover {
-    color: var(--dim);
-  }
-  .dl-tab.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
   }
   .dl-search {
     flex-shrink: 0;
@@ -450,36 +402,7 @@
     padding-top: 12px;
     border-top: 1px solid var(--line);
   }
-  .dl-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+  .dl-foot :global(.dl-action) {
     flex: 1;
-    height: 32px;
-    padding: 0 14px;
-    border-radius: var(--radius-sm);
-    font-size: 11.5px;
-    font-weight: 500;
-    letter-spacing: 0.03em;
-    cursor: pointer;
-    transition:
-      background 0.15s,
-      border-color 0.15s,
-      color 0.15s;
-    white-space: nowrap;
-  }
-  .dl-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  .dl-btn.primary {
-    color: var(--accent);
-    background: var(--accent-soft);
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-  .dl-btn.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   }
 </style>

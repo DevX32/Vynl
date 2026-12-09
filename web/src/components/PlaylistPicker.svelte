@@ -1,8 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Search, Plus, ListMusic, Check } from "lucide-svelte";
+  import { Search, ListMusic, Check } from "lucide-svelte";
   import { t } from "@lib/i18n";
   import { focusTrap } from "@lib/actions/focus-trap";
+  import Button from "@components/Button.svelte";
+  import SegmentedTabs from "@components/SegmentedTabs.svelte";
 
   type Playlist = { id: string; name: string; trackCount: number };
 
@@ -26,11 +28,11 @@
 
   let query = $state("");
   let newName = $state(untrack(() => suggestedName));
-  let creating = $state(false);
+  let tab = $state<"existing" | "new">(untrack(() => (playlists.length > 0 ? "existing" : "new")));
   let nameEl = $state<HTMLInputElement>();
 
   $effect(() => {
-    if (creating) nameEl?.focus();
+    if (tab === "new") nameEl?.focus();
   });
 
   const norm = (s: string): string => s.trim().toLowerCase();
@@ -58,12 +60,7 @@
   function handleKey(e: KeyboardEvent): void {
     if (e.key === "Escape" && !e.defaultPrevented) {
       e.preventDefault();
-      if (busy) return;
-      if (creating) {
-        creating = false;
-      } else {
-        onSkip();
-      }
+      if (!busy) onSkip();
     }
   }
 </script>
@@ -98,49 +95,63 @@
       </div>
     </header>
 
-    {#if playlists.length > 4}
-      <div class="search">
-        <Search size={13} stroke-width={1.5} />
-        <input
-          class="search-input"
-          placeholder={t("playlistPicker.filter")}
-          bind:value={query}
-          spellcheck={false}
-        />
-      </div>
-    {/if}
+    <SegmentedTabs
+      class="picker-tabs"
+      ariaLabel={t("common.addToPlaylist")}
+      value={tab}
+      tabs={[{ value: "existing", label: t("moveToVynl.existingPlaylist") }, { value: "new", label: t("common.newPlaylist") }]}
+      onchange={(v) => (tab = v as "existing" | "new")}
+    />
 
-    <div class="list">
-      {#each filtered as pl (pl.id)}
-        <button
-          class="item"
-          class:match={existingMatch?.id === pl.id}
-          disabled={busy}
-          onclick={() => onAddExisting(pl.id)}
-        >
-          <span class="item-icon">
-            {#if existingMatch?.id === pl.id}
-              <Check size={13} />
-            {:else}
-              <ListMusic size={13} />
-            {/if}
-          </span>
-          <span class="name">{pl.name}</span>
-          {#if existingMatch?.id === pl.id}
-            <span class="tag mono">{t("common.sameName")}</span>
-          {/if}
-          <span class="count mono">{pl.trackCount}</span>
-        </button>
-      {:else}
-        <div class="empty mono">
-          {query ? t("common.noPlaylistMatches") : t("common.noPlaylistsYet")}
+    {#if tab === "existing"}
+      <div class="pane">
+        {#if playlists.length > 1}
+          <div class="search">
+            <Search size={13} stroke-width={1.5} />
+            <input
+              class="search-input"
+              placeholder={t("playlistPicker.filter")}
+              bind:value={query}
+              spellcheck={false}
+            />
+          </div>
+        {/if}
+
+        <div class="list">
+          {#each filtered as pl (pl.id)}
+            <button
+              class="item"
+              class:match={existingMatch?.id === pl.id}
+              disabled={busy}
+              onclick={() => onAddExisting(pl.id)}
+            >
+              <span class="item-icon">
+                {#if existingMatch?.id === pl.id}
+                  <Check size={13} />
+                {:else}
+                  <ListMusic size={13} />
+                {/if}
+              </span>
+              <span class="name">{pl.name}</span>
+              {#if existingMatch?.id === pl.id}
+                <span class="tag mono">{t("common.sameName")}</span>
+              {/if}
+              <span class="count mono">{pl.trackCount}</span>
+            </button>
+          {:else}
+            <div class="empty mono">
+              {query ? t("common.noPlaylistMatches") : t("common.noPlaylistsYet")}
+            </div>
+          {/each}
         </div>
-      {/each}
-    </div>
-
-    <footer class="foot">
-      {#if creating}
+      </div>
+    {:else}
+      <div class="pane new-pane">
+        <label class="field-label mono" for="playlist-picker-name">
+          {t("common.playlistName")}
+        </label>
         <input
+          id="playlist-picker-name"
           class="name-input"
           bind:this={nameEl}
           bind:value={newName}
@@ -150,18 +161,16 @@
             if (e.key === "Enter") submitCreate();
           }}
         />
-        <button class="btn primary" disabled={!canCreate || busy} onclick={submitCreate}>
-          {t("common.create")}
-        </button>
-      {:else}
-        <button class="btn primary" disabled={busy} onclick={() => (creating = true)}>
-          <Plus size={13} stroke-width={2} />
-          <span>{t("common.newPlaylist")}</span>
-        </button>
-        <button class="btn ghost" disabled={busy} onclick={onSkip}>
-          {t("common.cancel")}
-        </button>
-      {/if}
+        <Button variant="primary" class="wide" disabled={!canCreate || busy} onclick={submitCreate}>
+          <span>{t("common.create")}</span>
+        </Button>
+      </div>
+    {/if}
+
+    <footer class="foot">
+      <Button variant="ghost" disabled={busy} onclick={onSkip}>
+        {t("common.cancel")}
+      </Button>
     </footer>
   </div>
 </div>
@@ -217,13 +226,27 @@
     text-overflow: ellipsis;
   }
 
+  .dialog :global(.picker-tabs) {
+    margin: 10px 16px 0;
+  }
+
+  .pane {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+  }
+
   .search {
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 0 16px;
-    height: 36px;
-    border-bottom: 1px solid var(--line);
+    margin: 10px 16px 0;
+    padding: 0 10px;
+    height: 34px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg-raise);
     color: var(--faint);
     flex-shrink: 0;
   }
@@ -247,6 +270,7 @@
     min-height: 0;
     overflow-y: auto;
     scrollbar-width: none;
+    margin-top: 10px;
   }
 
   .list::-webkit-scrollbar {
@@ -325,18 +349,21 @@
     color: var(--faint);
   }
 
-  .foot {
-    padding: 10px 18px;
-    border-top: 1px solid var(--line);
-    display: flex;
-    gap: 8px;
-    align-items: center;
+  .new-pane {
+    padding: 14px 16px 16px;
+    gap: 10px;
+  }
+
+  .field-label {
+    font-size: 10.5px;
+    color: var(--faint);
+    letter-spacing: 0.04em;
   }
 
   .name-input {
-    flex: 1;
+    width: 100%;
     min-width: 0;
-    height: 32px;
+    height: 34px;
     padding: 0 10px;
     border-radius: var(--radius-sm);
     background: var(--bg-raise);
@@ -346,50 +373,16 @@
     color: var(--text);
   }
 
-  .btn {
-    display: inline-flex;
+  .new-pane :global(.wide) {
+    width: 100%;
+  }
+
+  .foot {
+    padding: 10px 18px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    gap: 8px;
     align-items: center;
-    justify-content: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 14px;
-    border-radius: var(--radius-sm);
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.03em;
-    cursor: pointer;
-    white-space: nowrap;
-    transition:
-      background 0.15s,
-      border-color 0.15s,
-      color 0.15s;
-  }
-
-  .btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .btn.primary {
-    flex: 1;
-    color: var(--accent);
-    background: var(--accent-soft);
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-  }
-
-  .btn.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-
-  .btn.ghost {
-    background: var(--bg-raise);
-    color: var(--dim);
-    border: 1px solid var(--line-strong);
-  }
-
-  .btn.ghost:hover:not(:disabled) {
-    color: var(--text);
+    justify-content: flex-end;
   }
 </style>

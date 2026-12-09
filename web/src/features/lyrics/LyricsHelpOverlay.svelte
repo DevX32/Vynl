@@ -1,11 +1,5 @@
 <script lang="ts">
   import { t } from "@lib/i18n";
-
-  let {
-    onClose,
-  }: {
-    onClose: () => void;
-  } = $props();
 </script>
 
 <div class="help-items">
@@ -26,9 +20,6 @@
     {t("common.esc")}
   </div>
 </div>
-<button class="btn-ghost help-close" onclick={onClose}>
-  {t("lyrics.gotIt")}
-</button>
 
 <style>
   .help-items {
@@ -53,22 +44,5 @@
     letter-spacing: 0.06em;
     color: var(--text);
     text-align: center;
-  }
-  .help-close {
-    align-self: flex-end;
-    padding: 4px 2px;
-  }
-
-  .btn-ghost {
-    background: none;
-    border: none;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    cursor: pointer;
-    transition: color 0.15s;
-  }
-  .btn-ghost:hover {
-    color: var(--accent);
   }
 </style>

@@ -383,7 +383,12 @@
       out:fly={{ y: 8, duration: 120, easing: cubicIn }}
       use:focusTrap
     >
-      <div class="modal-title display">{title}</div>
+      <div class="modal-head">
+        <div class="modal-title display">{title}</div>
+        <button class="icon-btn close-btn" onclick={close} aria-label={t("common.close")}>
+          <X size={12} stroke-width={1.5} />
+        </button>
+      </div>
       {@render body()}
     </div>
   </div>
@@ -518,7 +523,7 @@
             <div class="empty-title display">{t("lyrics.loadFailed")}</div>
             <div class="empty-actions">
               <button
-                class="empty-btn primary mono"
+                class="empty-btn ghost mono"
                 onclick={() => loadLyrics(getCurrentId(), true)}
               >
                 {t("common.retry")}
@@ -530,7 +535,7 @@
             <div class="empty-title display">{t("lyrics.noLyricsFound")}</div>
             <div class="empty-actions">
               <button
-                class="empty-btn primary mono"
+                class="empty-btn ghost mono"
                 onclick={() => loadLyrics(getCurrentId(), true)}
               >
                 {t("common.retry")}
@@ -617,7 +622,7 @@
 
       {#if userScrolling && synced && activeIndex >= 0 && autoScroll && selected.length === 0}
         <button
-          class="jump-btn mono"
+          class="jump-btn"
           onclick={jumpToCurrent}
           transition:fly={{ y: 8, duration: 140, easing: cubicOut }}
         >
@@ -653,7 +658,7 @@
   {/if}
 </section>
 
-{#snippet helpBody()}<LyricsHelpOverlay onClose={() => (overlay = null)} />{/snippet}
+{#snippet helpBody()}<LyricsHelpOverlay />{/snippet}
 {#snippet searchBody()}<LyricsSearchOverlay onClose={() => (overlay = null)} />{/snippet}
 {#snippet pasteBody()}<LyricsPasteOverlay onClose={() => (overlay = null)} />{/snippet}
 
@@ -893,15 +898,6 @@
   .empty-btn:active {
     transform: translateY(1px);
   }
-  .empty-btn.primary {
-    color: var(--bg, #0e0e10);
-    background: var(--text);
-    border: 1px solid var(--text);
-  }
-  .empty-btn.primary:hover {
-    background: var(--dim);
-    border-color: var(--dim);
-  }
   .empty-btn.ghost {
     color: var(--dim);
     background: rgba(255, 255, 255, 0.04);
@@ -1090,19 +1086,28 @@
     bottom: 12px;
     transform: translateX(-50%);
     z-index: 30;
-    padding: 8px 14px;
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
-    color: var(--dim);
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 14px;
     border-radius: var(--radius-sm);
+    border: 1px solid var(--line);
+    background: var(--bg-raise);
+    color: var(--dim);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
     cursor: pointer;
+    white-space: nowrap;
+    transition:
+      color 0.15s,
+      border-color 0.15s,
+      background 0.15s;
   }
   .jump-btn:hover {
-    color: var(--accent);
-    border-color: var(--hover-border);
-    background: var(--hover-surface);
+    color: var(--text);
+    border-color: var(--line-strong);
+    background: var(--surface);
   }
   .selection-count {
     font-size: 10px;
@@ -1151,6 +1156,12 @@
     background: var(--surface);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
   .modal-title {
     font-size: 17px;

@@ -111,13 +111,6 @@
     box-shadow: var(--shadow-sm);
   }
 
-  .icon-btn.small {
-    width: 26px;
-    height: 26px;
-    border-radius: var(--radius-sm);
-    background: none;
-    border-color: transparent;
-  }
 
   .icon-btn.on {
     color: var(--accent);

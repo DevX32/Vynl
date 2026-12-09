@@ -457,11 +457,6 @@
     margin-inline: auto;
   }
 
-  .sidebar .icon-btn.small {
-    width: 26px;
-    height: 26px;
-    border-radius: var(--radius-sm);
-  }
 
   .nav-group {
     display: flex;

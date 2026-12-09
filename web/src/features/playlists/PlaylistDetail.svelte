@@ -34,6 +34,7 @@
   import { setNotchProgress, clearNotchProgress } from "@lib/ui/notchProgress";
   import { vynl } from "../../lib/api/vynl";
   import SearchInput from "../../components/SearchInput.svelte";
+  import SegmentedTabs from "@components/SegmentedTabs.svelte";
   import TrackCover from "../../components/TrackCover.svelte";
   import EqualizerBars from "../../components/EqualizerBars.svelte";
   import ContextMenu, { type CtxEntry } from "../../components/ContextMenu.svelte";
@@ -538,26 +539,13 @@
     </div>
 
     {#if failedTracks.length > 0}
-      <div class="detail-tabs" role="tablist">
-        <button
-          class="detail-tab"
-          class:active={detailTab === "tracks"}
-          role="tab"
-          aria-selected={detailTab === "tracks"}
-          onclick={() => (detailTab = "tracks")}
-        >
-          {t("common.tracks")} ({currentTracks.length})
-        </button>
-        <button
-          class="detail-tab"
-          class:active={detailTab === "failed"}
-          role="tab"
-          aria-selected={detailTab === "failed"}
-          onclick={() => (detailTab = "failed")}
-        >
-          {t("common.failed")} ({failedTracks.length})
-        </button>
-      </div>
+      <SegmentedTabs
+        class="detail-tabs"
+        value={detailTab}
+        stretch={false}
+        tabs={[{ value: "tracks", label: `${t("common.tracks")} (${currentTracks.length})` }, { value: "failed", label: `${t("common.failed")} (${failedTracks.length})` }]}
+        onchange={(v) => (detailTab = v as "tracks" | "failed")}
+      />
     {/if}
 
     {#if detailTab !== "failed" || failedTracks.length === 0}
@@ -1470,42 +1458,10 @@
     cursor: default;
   }
 
-  .detail-tabs {
-    display: flex;
-    gap: 4px;
+  :global(.detail-tabs) {
     margin: 2px 20px 10px;
-    padding: 4px;
-    background: var(--bg-raise);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
     width: fit-content;
     max-width: calc(100% - 40px);
-  }
-
-  .detail-tab {
-    height: 30px;
-    padding: 0 14px;
-    border: none;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--dim);
-    font-size: 11.5px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    cursor: pointer;
-    transition:
-      color 0.12s,
-      background 0.12s;
-  }
-
-  .detail-tab:hover {
-    color: var(--text);
-  }
-
-  .detail-tab.active {
-    background: var(--surface);
-    color: var(--text);
-    box-shadow: var(--shadow-sm);
   }
 
   .failed-item {

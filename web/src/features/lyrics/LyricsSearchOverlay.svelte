@@ -6,6 +6,7 @@
   import type { LrcSearchResult, LyricsResult } from "@lib/api/types";
   import { getCurrentId, getCurrentTrack } from "@state/now-playing.svelte";
   import { lyricsKindOf, setLyricsManual, toLyricLines } from "@state/lyrics.svelte";
+  import Button from "@components/Button.svelte";
 
   let { onClose }: { onClose: () => void } = $props();
 
@@ -186,21 +187,12 @@
                   <p class="preview-empty mono">{t("lyrics.instrumental")}</p>
                 {/if}
                 <div class="preview-actions">
-                  <button
-                    class="action ghost mono"
-                    type="button"
-                    onclick={() => (selectedId = null)}
-                  >
+                  <Button variant="ghost" size="sm" onclick={() => (selectedId = null)}>
                     {t("common.cancel")}
-                  </button>
-                  <button
-                    class="action primary mono"
-                    type="button"
-                    onclick={() => apply(item)}
-                    disabled={!text}
-                  >
+                  </Button>
+                  <Button variant="primary" size="sm" onclick={() => apply(item)} disabled={!text}>
                     {t("lyrics.apply")}
-                  </button>
+                  </Button>
                 </div>
               </div>
             {/if}
@@ -443,44 +435,9 @@
     margin-top: 10px;
   }
 
-  .action {
-    appearance: none;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--dim);
-    padding: 7px 12px;
-    font-size: 10px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .action:hover:not(:disabled) {
-    color: var(--text);
-  }
-  .action:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  .action.primary {
-    color: var(--accent);
-    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-
-  .action.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .search-icon :global(.spin),
-    .result-title,
-    .action {
+    .result-title {
       animation: none !important;
       transition: none !important;
     }
