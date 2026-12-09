@@ -1,9 +1,7 @@
 <script lang="ts">
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
-  import { X, RefreshCw, ShieldAlert, WifiOff } from "lucide-svelte";
+  import { RefreshCw, ShieldAlert, WifiOff } from "lucide-svelte";
   import { t } from "@lib/i18n";
-  import { focusTrap } from "@lib/actions/focus-trap";
+  import ModalShell from "@components/ModalShell.svelte";
   import Button from "@components/Button.svelte";
   import Switch from "@components/Switch.svelte";
   import {
@@ -20,138 +18,75 @@
   const busy = $derived(getMobileSyncBusy());
   const rotating = $derived(getMobileSyncRotating());
   const loading = $derived(getMobileSyncLoading());
-
-  function onKeydown(e: KeyboardEvent): void {
-    if (e.key === "Escape" && !e.defaultPrevented) {
-      e.preventDefault();
-      closeMobileSyncUi();
-    }
-  }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="overlay" transition:fade={{ duration: 150 }} onclick={closeMobileSyncUi}>
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div
-    class="panel"
-    role="dialog"
-    aria-modal="true"
-    aria-label={t("settings.mobileSync")}
-    tabindex="-1"
-    in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-    out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-    onclick={(e) => e.stopPropagation()}
-    use:focusTrap
-  >
-    <div class="head">
-      <span class="title display">{t("settings.mobileSync")}</span>
-      <button class="icon-btn close-btn" onclick={closeMobileSyncUi} aria-label={t("common.close")}>
-        <X size={12} stroke-width={1.6} />
-      </button>
-    </div>
-
-    <div class="body">
-      {#if loading && !status}
-        <div class="empty mono">{t("settings.mobileSyncLoading")}</div>
-      {:else if !status}
-        <div class="empty mono">{t("settings.mobileSyncUnavailable")}</div>
-      {:else}
-        <div class="row-toggle">
-          <div class="text">
-            <div class="hint mono">{t("settings.mobileSyncHint")}</div>
-          </div>
-          <Switch
-            on={status.enabled}
-            disabled={busy}
-            label={t("settings.mobileSyncToggle")}
-            onclick={() => void setMobileSyncEnabled(!status!.enabled)}
-          />
+<ModalShell title={t("settings.mobileSync")} ariaLabel={t("settings.mobileSync")} onClose={closeMobileSyncUi} panelClass="mobile-sync-panel">
+  <div class="body">
+    {#if loading && !status}
+      <div class="empty mono">{t("settings.mobileSyncLoading")}</div>
+    {:else if !status}
+      <div class="empty mono">{t("settings.mobileSyncUnavailable")}</div>
+    {:else}
+      <div class="row-toggle">
+        <div class="text">
+          <div class="hint mono">{t("settings.mobileSyncHint")}</div>
         </div>
+        <Switch
+          on={status.enabled}
+          disabled={busy}
+          label={t("settings.mobileSyncToggle")}
+          onclick={() => void setMobileSyncEnabled(!status!.enabled)}
+        />
+      </div>
 
-        {#if status.enabled}
-          {#if !status.running}
-            <div class="notice warn">
-              <WifiOff size={14} stroke-width={1.5} />
-              <span class="mono">{t("settings.mobileSyncNotRunning")}</span>
+      {#if status.enabled}
+        {#if !status.running}
+          <div class="notice warn">
+            <WifiOff size={14} stroke-width={1.5} />
+            <span class="mono">{t("settings.mobileSyncNotRunning")}</span>
+          </div>
+        {/if}
+
+        <div class="qr-wrap">
+          {#if status.qrSvg}
+            <img
+              class="qr"
+              alt={t("settings.mobileSyncQr")}
+              draggable="false"
+              src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(status.qrSvg)}`}
+            />
+            <div class="qr-cap mono">{t("settings.mobileSyncQr")}</div>
+          {:else}
+            <div class="qr qr-empty mono">
+              {t("settings.mobileSyncNoNetwork")}
             </div>
           {/if}
 
-          <div class="qr-wrap">
-            {#if status.qrSvg}
-              <img
-                class="qr"
-                alt={t("settings.mobileSyncQr")}
-                draggable="false"
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(status.qrSvg)}`}
-              />
-              <div class="qr-cap mono">{t("settings.mobileSyncQr")}</div>
-            {:else}
-              <div class="qr qr-empty mono">
-                {t("settings.mobileSyncNoNetwork")}
-              </div>
-            {/if}
-
-            <div class="qr-actions">
-              <Button size="sm" onclick={() => void rotateMobileSyncPin()} disabled={busy}>
-                <span class="qr-icon">
-                  <RefreshCw size={13} stroke-width={1.5} class={rotating ? "spin" : ""} />
-                </span>
-                {t("settings.mobileSyncNewQr")}
-              </Button>
-            </div>
+          <div class="qr-actions">
+            <Button size="sm" onclick={() => void rotateMobileSyncPin()} disabled={busy}>
+              <span class="qr-icon">
+                <RefreshCw size={13} stroke-width={1.5} class={rotating ? "spin" : ""} />
+              </span>
+              {t("settings.mobileSyncNewQr")}
+            </Button>
           </div>
+        </div>
 
-          <div class="notice insecure">
-            <ShieldAlert size={14} stroke-width={1.5} />
-            <span class="mono">{t("settings.mobileSyncInsecureNotice")}</span>
-          </div>
+        <div class="notice insecure">
+          <ShieldAlert size={14} stroke-width={1.5} />
+          <span class="mono">{t("settings.mobileSyncInsecureNotice")}</span>
+        </div>
 
-          <div class="foot mono">{t("settings.mobileSyncFoot")}</div>
-        {/if}
+        <div class="foot mono">{t("settings.mobileSyncFoot")}</div>
       {/if}
-    </div>
+    {/if}
   </div>
-</div>
+</ModalShell>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-modal);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--overlay-bg);
-    backdrop-filter: blur(var(--overlay-blur));
-  }
-
-  .panel {
+  :global(.mobile-sync-panel) {
     width: min(560px, calc(100vw - 40px));
     max-height: 85vh;
-    background: var(--bg-raise);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 14px 18px;
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-
-  .title {
-    font-size: 16px;
-    font-weight: 600;
-    white-space: nowrap;
   }
 
   .qr-icon {
@@ -173,61 +108,44 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .qr-icon :global(.spin) {
-      animation-duration: 2.4s;
-    }
-  }
-
   .body {
-    flex: 1;
-    min-height: 0;
-    padding: 16px 18px 18px;
+    padding: 18px;
     overflow-y: auto;
-    scrollbar-width: none;
-  }
-
-  .body::-webkit-scrollbar {
-    display: none;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .empty {
-    padding: 32px 0;
-    text-align: center;
     font-size: 12px;
-    color: var(--faint);
+    color: var(--dim);
+    padding: 12px 0;
   }
 
   .row-toggle {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 16px;
-    padding-bottom: 14px;
-    margin-bottom: 14px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .text {
-    min-width: 0;
   }
 
   .hint {
     font-size: 11px;
     color: var(--dim);
-    line-height: 1.5;
+    line-height: 1.6;
+    max-width: 340px;
   }
 
   .notice {
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 9px 11px;
-    border: 1px solid var(--line);
+    gap: 10px;
+    padding: 10px 12px;
     border-radius: var(--radius-sm);
-    color: var(--dim);
-    font-size: 11px;
-    line-height: 1.5;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 10.5px;
+    line-height: 1.6;
   }
 
   .notice :global(svg) {
@@ -236,12 +154,11 @@
   }
 
   .notice.warn {
-    color: var(--amber);
-    border-color: rgba(217, 164, 65, 0.3);
+    color: #d89a6a;
   }
 
   .notice.insecure {
-    margin-top: 16px;
+    color: var(--dim);
   }
 
   .qr-wrap {
@@ -249,47 +166,52 @@
     flex-direction: column;
     align-items: center;
     gap: 10px;
-    margin-top: 16px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
   }
 
   .qr {
-    width: 240px;
-    height: 240px;
-    background: #ffffff;
-    border-radius: var(--radius-sm);
-    padding: 6px;
+    width: 220px;
+    height: 220px;
     display: block;
-    object-fit: contain;
-    box-sizing: border-box;
+    border-radius: var(--radius-sm);
+    background: #fff;
+    padding: 10px;
   }
 
   .qr-empty {
-    color: #666;
-    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
-    padding: 12px;
+    color: var(--faint);
+    font-size: 11px;
+    line-height: 1.6;
+    padding: 18px;
   }
 
   .qr-cap {
-    width: 200px;
     font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
     color: var(--faint);
-    text-align: center;
-    line-height: 1.4;
   }
 
   .qr-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    margin-top: 2px;
   }
 
   .foot {
-    margin-top: 16px;
-    padding-top: 14px;
-    border-top: 1px solid var(--line);
-    font-size: 11px;
+    font-size: 10px;
     color: var(--faint);
     line-height: 1.6;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .qr-icon :global(.spin) {
+      animation-duration: 2.4s;
+    }
   }
 </style>

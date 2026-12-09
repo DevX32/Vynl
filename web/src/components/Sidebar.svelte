@@ -238,7 +238,6 @@
           class="icon-btn small"
           onclick={onMoveToVynl}
           aria-label={t("common.moveToVynl")}
-          title={t("common.moveToVynl")}
         >
           <Import size={14} stroke-width={1.5} />
         </button>
@@ -246,7 +245,6 @@
           class="icon-btn small"
           onclick={onNewPlaylist}
           aria-label={t("common.newPlaylistTitle")}
-          title={t("common.newPlaylistTitle")}
         >
           <Plus size={14} stroke-width={1.5} />
         </button>

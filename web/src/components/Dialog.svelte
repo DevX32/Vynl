@@ -1,16 +1,8 @@
-<script module lang="ts">
-  let dialogSeq = 0;
-</script>
-
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
+  import ModalShell from "./ModalShell.svelte";
   import Button from "./Button.svelte";
   import { t } from "@lib/i18n";
-  import { focusTrap } from "@lib/actions/focus-trap";
-
-  const uid = `dlg-${++dialogSeq}`;
 
   let {
     open = false,
@@ -33,102 +25,45 @@
     onClose: () => void;
     children?: Snippet;
   } = $props();
-
-  function backdrop() {
-    onClose();
-  }
-
-  function onKey(e: KeyboardEvent) {
-    if (e.key === "Escape" && !e.defaultPrevented) {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-    }
-  }
 </script>
 
 {#if open}
-  <div class="backdrop" role="presentation" transition:fade={{ duration: 150 }} onclick={backdrop}>
-    <div
-      class="panel"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={`${uid}-title`}
-      aria-describedby={description ? `${uid}-desc` : undefined}
-      tabindex="-1"
-      in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-      out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-      onclick={(e) => e.stopPropagation()}
-      onkeydown={onKey}
-      use:focusTrap
-    >
-      <div class="header">
-        <span id={`${uid}-title`}>{title}</span>
-      </div>
+  <ModalShell {title} ariaLabel={title} onClose={onClose} z="var(--z-modal-high)" panelClass="dialog-panel">
+    <div class="content">
       {#if description}
-        <p id={`${uid}-desc`} class="desc">{description}</p>
+        <p class="desc">{description}</p>
       {/if}
+
       {#if children}
         <div class="body">
           {@render children()}
         </div>
       {/if}
+
       <div class="footer">
-        <Button onclick={onClose}>{t("common.cancel")}</Button>
-        <Button
-          variant={danger ? "danger" : "primary"}
-          onclick={onConfirm}
-          disabled={confirmDisabled}
-        >
-          {confirmLabel || t("common.confirm")}
+        <Button variant="ghost" size="sm" onclick={onClose}>{t("common.cancel")}</Button>
+        <Button variant={danger ? "danger" : "primary"} size="sm" onclick={onConfirm} disabled={confirmDisabled}>
+          {confirmLabel}
         </Button>
       </div>
     </div>
-  </div>
+  </ModalShell>
 {/if}
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
+  :global(.dialog-panel) {
+    width: min(380px, calc(100vw - 40px));
+  }
+
+  .content {
+    padding: 18px;
     display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: var(--z-modal-high);
-    background: var(--overlay-bg);
-    backdrop-filter: blur(var(--overlay-blur));
-  }
-
-  .panel {
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: 20px;
-    min-width: 280px;
-    max-width: 380px;
-    position: relative;
-    box-shadow:
-      var(--shadow-lg),
-      inset 0 1px 0 rgba(255, 255, 255, 0.03);
-  }
-
-  .header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--text);
-    margin-bottom: 10px;
-    position: relative;
-  }
-
-  .header:has(+ .desc) {
-    margin-bottom: 4px;
+    flex-direction: column;
+    gap: 16px;
   }
 
   .desc {
-    margin: 0 0 12px;
+    margin: 0;
     font-size: 12px;
     line-height: 1.5;
     color: var(--dim);
@@ -138,7 +73,6 @@
     font-size: 12px;
     color: var(--dim);
     line-height: 1.5;
-    margin-bottom: 16px;
   }
 
   .footer {

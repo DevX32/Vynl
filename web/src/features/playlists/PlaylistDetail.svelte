@@ -1,7 +1,5 @@
 ﻿<script lang="ts">
   import { untrack } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
   import {
     Play,
     Shuffle,
@@ -15,7 +13,6 @@
     Clock,
     LoaderCircle,
     Pencil,
-    Trash2,
   } from "lucide-svelte";
   import {
     getCurrentTrack,
@@ -39,6 +36,8 @@
   import EqualizerBars from "../../components/EqualizerBars.svelte";
   import ContextMenu, { type CtxEntry } from "../../components/ContextMenu.svelte";
   import Dialog from "../../components/Dialog.svelte";
+  import ModalShell from "../../components/ModalShell.svelte";
+  import Button from "@components/Button.svelte";
   import VirtualList from "../../components/VirtualList.svelte";
   import {
     addToPlaylist,
@@ -59,7 +58,6 @@
   import { t, tp } from "@lib/i18n";
   import { getFailedTracks, setFailedTracks } from "@state/failed-imports.svelte";
   import type { Collection } from "@lib/api/types";
-  import { focusTrap } from "@lib/actions/focus-trap";
   import BulkTracksOverlay from "@components/BulkTracksOverlay.svelte";
 
   let q = $state("");
@@ -726,40 +724,8 @@
   />
 
   {#if editOpen && pl}
-    <div
-      class="backdrop"
-      role="presentation"
-      transition:fade={{ duration: 150 }}
-      onclick={() => (editOpen = false)}
-    >
-      <div
-        class="edit-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("playlist.editPlaylist")}
-        tabindex="-1"
-        in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-        out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-        onclick={(e) => e.stopPropagation()}
-        onkeydown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            editOpen = false;
-          }
-        }}
-        use:focusTrap
-      >
-        <div class="edit-head">
-          <span class="edit-title">{t("playlist.editPlaylist")}</span>
-          <button
-            class="edit-close"
-            onclick={() => (editOpen = false)}
-            aria-label={t("common.cancel")}
-          >
-            <X size={12} stroke-width={1.6} />
-          </button>
-        </div>
-
+    <ModalShell title={t("playlist.editPlaylist")} ariaLabel={t("playlist.editPlaylist")} onClose={() => (editOpen = false)} panelClass="edit-panel">
+      <div class="modal-body">
         <div class="edit-hero">
           <div class="edit-cover">
             {#if covers.length >= 2}
@@ -826,26 +792,19 @@
                   if (e.key === "Enter") void savePlaylistRename();
                 }}
               />
-              <button
-                class="action-btn-sm"
-                onclick={() => void savePlaylistRename()}
-                disabled={editBusy || !editRename.trim()}
-              >
+              <Button variant="primary" onclick={() => void savePlaylistRename()} disabled={editBusy || !editRename.trim()}>
                 {t("common.save")}
-              </button>
+              </Button>
             </div>
-            <button
-              class="edit-action"
-              onclick={() => (confirmDeletePlaylistOpen = true)}
-              disabled={editBusy}
-            >
-              <Trash2 size={14} stroke-width={1.5} />
-              <span>{t("playlists.deleteTitle")}</span>
-            </button>
+            <div class="btn-full">
+              <Button variant="danger" onclick={() => (confirmDeletePlaylistOpen = true)} disabled={editBusy}>
+                {t("playlists.deleteTitle")}
+              </Button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </ModalShell>
   {/if}
 
   <Dialog
@@ -1226,69 +1185,20 @@
     }
   }
 
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 1000;
-    padding: 16px;
-    background: var(--overlay-bg);
-    backdrop-filter: blur(8px);
-  }
-
-  .edit-panel {
+  :global(.edit-panel) {
     background: var(--surface);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: 16px;
     width: min(420px, 100%);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
     box-shadow:
       0 24px 64px rgba(0, 0, 0, 0.55),
       inset 0 1px 0 rgba(255, 255, 255, 0.03);
   }
-
-  .edit-head {
+  .modal-body {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
   }
-
-  .edit-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text);
-    letter-spacing: -0.01em;
-  }
-
-  .edit-close {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-raise);
-    border: 1px solid var(--line);
-    color: var(--faint);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transform: rotate(45deg);
-  }
-
-  .edit-close:hover {
-    color: var(--text);
-    border-color: var(--line-strong);
-  }
-
-  .edit-close :global(svg) {
-    transform: rotate(-45deg);
-  }
-
   .edit-hero {
     display: flex;
     gap: 12px;
@@ -1414,48 +1324,8 @@
     min-width: 0;
   }
 
-  .action-btn-sm {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line-strong);
-    background: var(--bg-raise);
-    color: var(--text);
-    font: 500 12px inherit;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .action-btn-sm:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-
-  .edit-action {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+  .btn-full :global(.btn) {
     width: 100%;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--text);
-    font: 500 12px inherit;
-    cursor: pointer;
-  }
-
-  .edit-action:hover:not(:disabled) {
-    background: var(--bg-raise);
-  }
-
-  .edit-action:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
 
   :global(.detail-tabs) {

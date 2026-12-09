@@ -1,13 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
-  import { Disc3, Image, ImageOff, Trash2, X } from "lucide-svelte";
+  import { Disc3, Image, ImageOff } from "lucide-svelte";
   import { vynl } from "@lib/api/vynl";
   import { t } from "@lib/i18n";
   import { toasts } from "@lib/ui/notch";
   import { blobSrc } from "@lib/util/format";
-  import { focusTrap } from "@lib/actions/focus-trap";
   import { normalizeCoverImage } from "@lib/media/cover-image";
   import {
     createPlaylist,
@@ -17,6 +14,8 @@
     setPlaylistCover,
   } from "@state/playlists.svelte";
   import Dialog from "@components/Dialog.svelte";
+  import ModalShell from "@components/ModalShell.svelte";
+  import Button from "@components/Button.svelte";
 
   let {
     createOpen = $bindable(false),
@@ -181,43 +180,8 @@
 </script>
 
 {#if createOpen}
-  <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-  <div
-    class="backdrop"
-    role="presentation"
-    transition:fade={{ duration: 150 }}
-    onclick={() => {
-      if (!createBusy) createOpen = false;
-    }}
-  >
-    <div
-      class="edit-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("common.newPlaylistTitle")}
-      tabindex="-1"
-      in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-      out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-      onclick={(e) => e.stopPropagation()}
-      onkeydown={(e) => {
-        if (e.key === "Escape" && !e.defaultPrevented && !createBusy) {
-          e.preventDefault();
-          createOpen = false;
-        }
-      }}
-      use:focusTrap
-    >
-      <div class="edit-head">
-        <span class="edit-title">{t("common.newPlaylistTitle")}</span>
-        <button
-          class="edit-close"
-          onclick={() => (createOpen = false)}
-          disabled={createBusy}
-          aria-label={t("common.close")}
-        >
-          <X size={12} stroke-width={1.6} />
-        </button>
-      </div>
+  <ModalShell title={t("common.newPlaylistTitle")} ariaLabel={t("common.newPlaylistTitle")} onClose={() => (createOpen = false)} closeDisabled={createBusy} panelClass="edit-panel">
+    <div class="modal-body">
       <div class="edit-hero">
         <div class="edit-cover">
           {#if createCoverPreview}
@@ -250,24 +214,20 @@
           <label class="edit-label" for="pl-create-name">
             {t("playlists.newDesc")}
           </label>
-          <div class="edit-row">
-            <input
-              id="pl-create-name"
-              class="dlg-input"
-              type="text"
-              bind:value={createVal}
-              spellcheck={false}
-              onkeydown={(e) => {
-                if (e.key === "Enter") void confirmCreatePlaylist();
-              }}
-            />
-            <button
-              class="action-btn-sm"
-              onclick={() => void confirmCreatePlaylist()}
-              disabled={createBusy || !createVal.trim()}
-            >
+          <input
+            id="pl-create-name"
+            class="dlg-input"
+            type="text"
+            bind:value={createVal}
+            spellcheck={false}
+            onkeydown={(e) => {
+              if (e.key === "Enter") void confirmCreatePlaylist();
+            }}
+          />
+          <div class="btn-full">
+            <Button variant="primary" onclick={() => void confirmCreatePlaylist()} disabled={createBusy || !createVal.trim()}>
               {t("common.create")}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -279,46 +239,12 @@
         onchange={onCreateCoverFile}
       />
     </div>
-  </div>
+  </ModalShell>
 {/if}
 
 {#if editTarget}
-  <div
-    class="backdrop"
-    role="presentation"
-    transition:fade={{ duration: 150 }}
-    onclick={() => {
-      if (!editBusy) editTarget = null;
-    }}
-  >
-    <div
-      class="edit-panel"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("playlist.editPlaylist")}
-      tabindex="-1"
-      in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-      out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-      onclick={(e) => e.stopPropagation()}
-      onkeydown={(e) => {
-        if (e.key === "Escape" && !editBusy) {
-          e.preventDefault();
-          editTarget = null;
-        }
-      }}
-      use:focusTrap
-    >
-      <div class="edit-head">
-        <span class="edit-title">{t("playlist.editPlaylist")}</span>
-        <button
-          class="edit-close"
-          onclick={() => (editTarget = null)}
-          disabled={editBusy}
-          aria-label={t("common.cancel")}
-        >
-          <X size={12} stroke-width={1.6} />
-        </button>
-      </div>
+  <ModalShell title={t("playlist.editPlaylist")} ariaLabel={t("playlist.editPlaylist")} onClose={() => (editTarget = null)} closeDisabled={editBusy} panelClass="edit-panel">
+    <div class="modal-body">
       <div class="edit-hero">
         <div class="edit-cover">
           {#if editTarget.cover}
@@ -370,22 +296,15 @@
                 if (e.key === "Enter") void saveEditRename();
               }}
             />
-            <button
-              class="action-btn-sm"
-              onclick={() => void saveEditRename()}
-              disabled={editBusy || !editRename.trim()}
-            >
+            <Button variant="primary" onclick={() => void saveEditRename()} disabled={editBusy || !editRename.trim()}>
               {t("common.save")}
-            </button>
+            </Button>
           </div>
-          <button
-            class="edit-action"
-            onclick={() => (editDeleteConfirm = true)}
-            disabled={editBusy}
-          >
-            <Trash2 size={14} stroke-width={1.5} />
-            <span>{t("playlists.deleteTitle")}</span>
-          </button>
+          <div class="btn-full">
+            <Button variant="danger" onclick={() => (editDeleteConfirm = true)} disabled={editBusy}>
+              {t("playlists.deleteTitle")}
+            </Button>
+          </div>
         </div>
       </div>
       <input
@@ -396,7 +315,7 @@
         onchange={onEditCoverFile}
       />
     </div>
-  </div>
+  </ModalShell>
 {/if}
 
 <Dialog
@@ -413,61 +332,19 @@
 />
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: var(--z-modal);
-    padding: 16px;
-    background: var(--overlay-bg);
-    backdrop-filter: blur(var(--overlay-blur));
-  }
-  .edit-panel {
+  :global(.edit-panel) {
     background: var(--surface);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: 16px;
     width: min(420px, 100%);
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
     box-shadow:
       0 24px 64px rgba(0, 0, 0, 0.55),
       inset 0 1px 0 rgba(255, 255, 255, 0.03);
   }
-  .edit-head {
+  .modal-body {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .edit-title {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--text);
-    letter-spacing: -0.01em;
-  }
-  .edit-close {
-    width: 24px;
-    height: 24px;
-    border-radius: var(--radius-sm);
-    background: var(--bg-raise);
-    border: 1px solid var(--line);
-    color: var(--faint);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transform: rotate(45deg);
-  }
-  .edit-close:hover {
-    color: var(--text);
-    border-color: var(--line-strong);
-  }
-  .edit-close :global(svg) {
-    transform: rotate(-45deg);
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
   }
   .edit-hero {
     display: flex;
@@ -561,44 +438,8 @@
     flex: 1;
     min-width: 0;
   }
-  .action-btn-sm {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line-strong);
-    background: var(--bg-raise);
-    color: var(--text);
-    font: 500 12px inherit;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .action-btn-sm:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  .edit-action {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+  .btn-full :global(.btn) {
     width: 100%;
-    padding: 8px 12px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: transparent;
-    color: var(--text);
-    font: 500 12px inherit;
-    cursor: pointer;
-  }
-  .edit-action:hover:not(:disabled) {
-    background: var(--bg-raise);
-  }
-  .edit-action:disabled {
-    opacity: 0.45;
-    cursor: default;
   }
   .cover-file-input {
     display: none;

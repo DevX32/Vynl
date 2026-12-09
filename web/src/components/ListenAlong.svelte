@@ -140,7 +140,7 @@
       <div class="join-row">
         <input
           id="jam-code"
-          class="input join-input"
+          class="dlg-input join-input"
           placeholder="ABC234"
           bind:value={codeInput}
           maxlength="8"
@@ -153,7 +153,7 @@
             e.key === "Enter" && normalizeJamCode(codeInput) && joinJam(codeInput, name())}
         />
         <Button
-          variant="ghost"
+          variant="primary"
           onclick={() => joinJam(codeInput, name())}
           disabled={!normalizeJamCode(codeInput)}
         >
@@ -244,24 +244,10 @@
     border-top: 1px solid var(--line);
   }
 
-  .input {
+  .join-input {
     flex: 1;
     min-width: 0;
-    padding: 9px 10px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--bg);
-    color: var(--text);
-    font-size: 12px;
-    outline: none;
-    transition: border-color 0.15s;
-  }
-
-  .input:focus {
-    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-
-  .join-input {
+    width: auto;
     font-family: var(--font-mono);
     text-transform: uppercase;
   }

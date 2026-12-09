@@ -1,7 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
   import { LoaderCircle, X, Dices } from "lucide-svelte";
   import {
     avatarProps,
@@ -26,9 +24,9 @@
     runCloudSyncNow,
     setSyncStatus,
   } from "@state/sync.svelte";
+  import ModalShell from "@components/ModalShell.svelte";
   import Button from "@components/Button.svelte";
   import SettingRow from "@features/settings/SettingRow.svelte";
-  import { focusTrap } from "@lib/actions/focus-trap";
 
   let { onclose }: { onclose: () => void } = $props();
 
@@ -91,14 +89,6 @@
   onMount(() => {
     void refreshSyncStatus().catch(() => {});
   });
-
-  function onKeydown(event: KeyboardEvent): void {
-    if (event.key === "Escape" && !event.defaultPrevented) {
-      event.preventDefault();
-      event.stopPropagation();
-      onclose();
-    }
-  }
 
   function setMode(next: "signin" | "signup"): void {
     mode = next;
@@ -189,28 +179,15 @@
   }
 </script>
 
-<svelte:window onkeydown={onKeydown} />
-
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="overlay" transition:fade={{ duration: 150 }} onclick={onclose}>
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div
-    class="panel"
-    role="dialog"
-    aria-modal="true"
-    aria-label={t("common.appName")}
-    tabindex="-1"
-    in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-    out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-    onclick={(event) => event.stopPropagation()}
-    use:focusTrap
-  >
+<ModalShell ariaLabel={t("common.appName")} onClose={onclose} panelClass="account-panel">
+  {#snippet header()}
     <div class="head">
       <span class="brand mono">VYNL</span>
       <button class="icon-btn close-btn" onclick={onclose} aria-label={t("common.close")}>
         <X size={12} stroke-width={1.6} />
       </button>
     </div>
+  {/snippet}
 
     <form
       class="body"
@@ -373,30 +350,12 @@
         <div class="foot mono">{t("account.staysLocal")}</div>
       {/if}
     </form>
-  </div>
-</div>
+</ModalShell>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-modal);
-    display: grid;
-    place-items: center;
-    padding: 24px;
-    background: var(--overlay-bg);
-    backdrop-filter: blur(var(--overlay-blur));
-  }
-
-  .panel {
+  :global(.account-panel) {
     width: min(500px, calc(100vw - 48px));
     max-height: 85vh;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-sm);
-    background: var(--bg-raise);
   }
 
   .head {

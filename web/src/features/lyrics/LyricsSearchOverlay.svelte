@@ -222,10 +222,6 @@
     background: var(--bg-raise);
   }
 
-  .search:focus-within {
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--line-strong));
-  }
-
   .search-icon {
     display: inline-flex;
     color: var(--faint);

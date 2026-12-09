@@ -1,12 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
-  import { Pipette, Check, X } from "lucide-svelte";
+  import { Pipette, Check } from "lucide-svelte";
   import { isValidHexColor, normalizeHex, hexToHsv, hsvToHex } from "@lib/util/color";
   import { clamp01, pointerRatio } from "@lib/ui/pointer";
-  import { t } from "@lib/i18n";
-  import { focusTrap } from "@lib/actions/focus-trap";
+  import ModalShell from "./ModalShell.svelte";
 
   let {
     value,
@@ -24,7 +21,6 @@
     disabled?: boolean;
   } = $props();
 
-  let modalEl: HTMLDivElement | undefined = $state();
   let svEl: HTMLDivElement | undefined = $state();
   let hueEl: HTMLDivElement | undefined = $state();
 
@@ -52,12 +48,6 @@
   $effect(() => {
     if (open) {
       untrack(() => syncFromValue());
-    }
-  });
-
-  $effect(() => {
-    if (open && modalEl) {
-      modalEl.focus();
     }
   });
 
@@ -168,15 +158,11 @@
   }
 
   function closePopover(): void {
+    skipHexCommit = true;
     open = false;
   }
 
-  function handleModalKey(e: KeyboardEvent): void {
-    if (e.key === "Escape" && !e.defaultPrevented) {
-      e.preventDefault();
-      closePopover();
-    }
-  }
+
 </script>
 
 <div class="color-picker" class:disabled>
@@ -215,41 +201,8 @@
   </div>
 
   {#if open}
-    <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-    <div
-      class="modal-backdrop"
-      role="presentation"
-      transition:fade={{ duration: 150 }}
-      onpointerdown={(e) => {
-        if (e.target === e.currentTarget) skipHexCommit = true;
-      }}
-      onclick={closePopover}
-    >
-      <div
-        class="modal-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-label={label}
-        tabindex="-1"
-        bind:this={modalEl}
-        in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-        out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-        onclick={(e) => e.stopPropagation()}
-        onkeydown={handleModalKey}
-        use:focusTrap
-      >
-        <div class="modal-header">
-          <span class="modal-title mono">{label}</span>
-          <button
-            type="button"
-            class="icon-btn close-btn"
-            onclick={closePopover}
-            aria-label={t("common.close")}
-          >
-            <X size={12} stroke-width={1.6} />
-          </button>
-        </div>
-
+    <ModalShell title={label} ariaLabel={label} onClose={closePopover} panelClass="picker-modal">
+      <div class="picker-body">
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
           class="sv"
@@ -300,7 +253,7 @@
           />
         </div>
       </div>
-    </div>
+    </ModalShell>
   {/if}
 </div>
 
@@ -396,40 +349,15 @@
     }
   }
 
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: var(--z-modal-high);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    background: var(--overlay-bg);
-    backdrop-filter: blur(var(--overlay-blur));
+  :global(.picker-modal) {
+    width: min(320px, calc(100vw - 40px));
   }
 
-  .modal-panel {
-    width: min(320px, 100%);
-    padding: 16px;
+  .picker-body {
+    padding: 18px;
     display: flex;
     flex-direction: column;
     gap: 12px;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-lg);
-  }
-
-  .modal-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .modal-title {
-    font-size: 12px;
-    color: var(--dim);
-    letter-spacing: 0.08em;
   }
 
   .sv {

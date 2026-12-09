@@ -108,16 +108,16 @@
 
   .danger {
     gap: 8px;
-    background: var(--bg-raise);
+    background: color-mix(in srgb, var(--red) 10%, transparent);
     color: var(--red);
     font-weight: 500;
-    border-color: var(--line);
+    border-color: transparent;
     box-shadow: none;
   }
 
   .danger:not(:disabled):hover {
-    background: color-mix(in srgb, var(--red) 10%, transparent);
-    border-color: var(--danger-border-hover);
+    background: color-mix(in srgb, var(--red) 18%, transparent);
+    border-color: transparent;
     color: var(--red);
     box-shadow: none;
   }

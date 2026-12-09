@@ -1,9 +1,8 @@
 <script lang="ts">
   import { ClipboardPaste, Copy, Keyboard, Search, Settings2, X } from "lucide-svelte";
-  import { cubicIn, cubicOut } from "svelte/easing";
+  import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { t, getLocale } from "@lib/i18n";
-  import { focusTrap } from "@lib/actions/focus-trap";
   import { vynl } from "@lib/api/vynl";
   import {
     getCurrentId,
@@ -28,6 +27,7 @@
   import KaraokeWords from "./KaraokeWords.svelte";
   import LyricsHelpOverlay from "./LyricsHelpOverlay.svelte";
   import LyricsPasteOverlay from "./LyricsPasteOverlay.svelte";
+  import ModalShell from "@components/ModalShell.svelte";
   import LyricsSearchOverlay from "./LyricsSearchOverlay.svelte";
   import DiamondButton from "../../components/DiamondButton.svelte";
 
@@ -299,11 +299,8 @@
 
   $effect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (overlay) {
-        e.preventDefault();
-        overlay = null;
-      } else if (settingsOpen) {
+      if (e.key !== "Escape" || e.defaultPrevented || overlay) return;
+      if (settingsOpen) {
         e.preventDefault();
         settingsOpen = false;
       }
@@ -371,27 +368,11 @@
 </script>
 
 {#snippet modal(title: string, close: () => void, body: import("svelte").Snippet)}
-  <div class="modal" transition:fade={{ duration: 120 }}>
-    <button class="backdrop" onclick={close} aria-label={t("common.esc")}></button>
-    <div
-      class="modal-card"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      tabindex="-1"
-      in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-      out:fly={{ y: 8, duration: 120, easing: cubicIn }}
-      use:focusTrap
-    >
-      <div class="modal-head">
-        <div class="modal-title display">{title}</div>
-        <button class="icon-btn close-btn" onclick={close} aria-label={t("common.close")}>
-          <X size={12} stroke-width={1.5} />
-        </button>
-      </div>
+  <ModalShell {title} ariaLabel={title} onClose={close} panelClass="lyrics-modal">
+    <div class="modal-body">
       {@render body()}
     </div>
-  </div>
+  </ModalShell>
 {/snippet}
 
 <section class="lyrics-page" class:fullscreen>
@@ -1127,44 +1108,16 @@
     color: var(--accent);
   }
 
-  .modal {
-    position: absolute;
-    inset: 0;
-    z-index: 40;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+  :global(.lyrics-modal) {
+    width: min(440px, calc(100vw - 40px));
+    max-height: min(80vh, 640px);
   }
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    border: none;
-    background: rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(12px);
-    cursor: pointer;
-  }
-  .modal-card {
-    position: relative;
-    min-width: min(360px, calc(100vw - 32px));
-    max-width: min(520px, calc(100vw - 32px));
-    max-height: 80%;
-    overflow: hidden;
+  .modal-body {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 24px 28px;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-  }
-  .modal-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .modal-title {
-    font-size: 17px;
+    padding: 18px;
+    overflow-y: auto;
   }
 
   .toast {

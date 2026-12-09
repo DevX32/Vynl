@@ -38,7 +38,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: var(--bg-raise);
+    background: var(--bg);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     padding: 7px 12px;

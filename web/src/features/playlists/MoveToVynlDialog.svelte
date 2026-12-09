@@ -1,12 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { fade, fly } from "svelte/transition";
-  import { cubicIn, cubicOut } from "svelte/easing";
   import {
     Link2,
     LoaderCircle,
     AlertCircle,
-    X,
     Search,
     ListMusic,
     Check,
@@ -19,7 +16,7 @@
   import { friendlyVaultError } from "@lib/util/errors";
   import { t } from "@lib/i18n";
   import { toasts } from "@lib/ui/notch";
-  import { focusTrap } from "@lib/actions/focus-trap";
+  import ModalShell from "@components/ModalShell.svelte";
   import Button from "@components/Button.svelte";
   import SegmentedTabs from "@components/SegmentedTabs.svelte";
   import { getCurrentPlaylists, refreshPlaylistMeta } from "@state/playlists.svelte";
@@ -211,12 +208,6 @@
     cancelRequested = false;
   }
 
-  function handleKey(e: KeyboardEvent): void {
-    if (e.key !== "Escape") return;
-    e.stopPropagation();
-    if (phase === "importing") return;
-    onClose();
-  }
 
   const importLabel = $derived(collection?.title ?? "");
 
@@ -287,8 +278,6 @@
   });
 </script>
 
-<svelte:window onkeydown={handleKey} />
-
 {#snippet stageList()}
   <ul class="stages" aria-label={t("moveToVynl.stages")}>
     {#each stageViews as stage (stage.key)}
@@ -324,28 +313,16 @@
   </ul>
 {/snippet}
 
-<div class="overlay" role="presentation" transition:fade={{ duration: 150 }}>
-  <div
-    class="dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-label={t("common.moveToVynl")}
-    tabindex="-1"
-    in:fly={{ y: 8, duration: 180, easing: cubicOut }}
-    out:fly={{ y: 8, duration: 140, easing: cubicIn }}
-    use:focusTrap
-  >
-    <header class="head">
-      <span class="title">{t("common.moveToVynl")}</span>
-      <button
-        class="icon-btn close-btn"
-        onclick={onClose}
-        disabled={phase === "importing"}
-        aria-label={t("common.close")}
-      >
-        <X size={12} stroke-width={1.6} />
-      </button>
-    </header>
+<ModalShell
+  title={t("common.moveToVynl")}
+  ariaLabel={t("common.moveToVynl")}
+  onClose={onClose}
+  onEscape={() => { if (phase === "importing") void cancelImport(); else onClose(); }}
+  closeDisabled={phase === "importing"}
+  closeOnBackdrop={false}
+  z="var(--z-float)"
+  panelClass="move-vynl-panel"
+>
 
     {#if phase === "importing"}
       <div class="importing">
@@ -534,48 +511,17 @@
         </Button>
       </footer>
     {/if}
-  </div>
-</div>
+</ModalShell>
 
 <style>
-  .overlay {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--overlay-bg);
-    backdrop-filter: blur(var(--overlay-blur));
-    z-index: var(--z-float);
-  }
-
-  .dialog {
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
+  :global(.move-vynl-panel) {
     width: 400px;
     max-width: calc(100vw - 48px);
     max-height: calc(100vh - 48px);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    outline: none;
+    background: var(--surface);
+    border-color: var(--line-strong);
   }
 
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 14px 16px;
-    border-bottom: 1px solid var(--line);
-    flex-shrink: 0;
-  }
-
-  .title {
-    font-size: 14px;
-    font-weight: 600;
-  }
 
   .body {
     padding: 16px;
@@ -824,13 +770,13 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    height: 34px;
-    padding: 0 12px;
+    padding: 7px 12px;
     border-radius: var(--radius-sm);
-    background: var(--bg-raise);
+    background: var(--bg);
     border: 1px solid var(--line-strong);
     color: var(--faint);
     flex-shrink: 0;
+    transition: border-color 0.15s, background 0.15s;
   }
 
   .search-input {
