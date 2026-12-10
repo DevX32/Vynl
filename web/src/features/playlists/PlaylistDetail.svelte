@@ -471,7 +471,7 @@
         <div class="hero-sub mono">
           {#if currentTracks.length > 0}
             {currentTracks.length}
-            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} ·
+            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} Â·
             {t("common.about")}
             {fmtTotalDuration(totalDur)}
           {:else}
@@ -566,7 +566,7 @@
               class:dragging={drag.dragging && drag.grabIdx === i}
               role="button"
               tabindex="0"
-              aria-label={`${trk.title} — ${trk.artist}`}
+              aria-label={`${trk.title} â€” ${trk.artist}`}
               style:cursor={!q ? (drag.dragging ? "grabbing" : "grab") : "pointer"}
               onpointerdown={(e) => onRowPointerDown(e, i)}
               oncontextmenu={(e) => showTrackCtx(e, i)}

@@ -54,17 +54,27 @@ async function bootApp(setOnboarded: (v: boolean) => void): Promise<(() => void)
   const off = vynl.onDownloadEvent((e) => {
     if (e.type === "finished") scheduleRefresh();
   });
-  void import("@tauri-apps/api/event").then(({ listen }) => {
-    listen("sync:remote-changed", () => {
-      void refreshPlaylists();
-      void refreshLibrary();
-      void hydrateTaste();
-    }).catch(() => {});
-  });
+  let offSync: (() => void) | null = null;
+  let syncDisposed = false;
+  void import("@tauri-apps/api/event")
+    .then(({ listen }) =>
+      listen("sync:remote-changed", () => {
+        if (syncDisposed) return;
+        void refreshPlaylists();
+        void refreshLibrary();
+        void hydrateTaste();
+      }).then((unlisten) => {
+        if (syncDisposed) unlisten();
+        else offSync = unlisten;
+      }),
+    )
+    .catch(() => {});
   void initAppUpdate();
   void hydrateTaste().catch((e) => console.warn("taste hydrate failed", e));
   return () => {
+    syncDisposed = true;
     off();
+    offSync?.();
     if (refreshTimer) clearTimeout(refreshTimer);
   };
 }

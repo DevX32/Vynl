@@ -231,16 +231,19 @@
       angle = Math.min(360, Math.max(0, angle + delta));
       previewSeekAt(angle / 360);
     };
-    const up = (): void => {
-      const value = previewTime;
-      seeking = false;
+    const cancelDrag = (): void => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
       seekEnd = null;
+    };
+    const up = (): void => {
+      const value = previewTime;
+      seeking = false;
+      cancelDrag();
       commitSeek(value);
     };
-    seekEnd = up;
+    seekEnd = cancelDrag;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", up);
@@ -542,6 +545,7 @@
 
     return () => {
       disposed = true;
+      seekEnd?.();
       offTick();
       offSync?.();
       offClose?.();

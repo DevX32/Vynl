@@ -635,8 +635,10 @@ pub fn start_library_watcher(app: tauri::AppHandle, output_dir: PathBuf, user_da
             }) {
                 continue;
             }
-            if last.elapsed() < Duration::from_secs(2) {
-                continue;
+            let throttle = Duration::from_secs(2);
+            let since = last.elapsed();
+            if since < throttle {
+                std::thread::sleep(throttle - since);
             }
             std::thread::sleep(Duration::from_millis(800));
             while rx.try_recv().is_ok() {}

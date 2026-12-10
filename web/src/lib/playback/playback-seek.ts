@@ -154,10 +154,15 @@ export function cancelSeek(restorePosition = true): void {
   setSeekDragging(false);
   if (restorePosition) {
     const generation = getPlayGeneration();
+    const requestId = seekState.requestId;
     void vynl
       .playerGetPosition(generation)
       .then((position) => {
-        if (generation === getPlayGeneration() && Number.isFinite(position)) {
+        if (
+          requestId === seekState.requestId &&
+          generation === getPlayGeneration() &&
+          Number.isFinite(position)
+        ) {
           updateTime(position);
         }
       })

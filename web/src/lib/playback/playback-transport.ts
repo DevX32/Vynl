@@ -149,6 +149,21 @@ export function loadAndPlayNative(path: string, gen: number, seekTo?: number): v
     });
 }
 
+export function retryCurrentTrack(failedId: string | null): void {
+  const np = getCurrentTrack();
+  if (!np?.path) return;
+  if (failedId !== null && np.id !== failedId) return;
+  clearRetry();
+  setPlayError(null);
+  playbackPhase.pendingStreamError = null;
+  resetCrossfade();
+  cancelSeek(false);
+  const gen = ++ps.playGeneration;
+  const seekTo = getCurrentTime() > 0 ? getCurrentTime() : undefined;
+  setNowPlaying({ ...np, playing: true });
+  loadAndPlayNative(np.path, gen, seekTo);
+}
+
 export function playTrack(
   id: string,
   contextPaths?: string[],
@@ -266,7 +281,8 @@ export function toggle(sync = false): void {
   }
   const np = getCurrentTrack();
   if (!np) return;
-  const effectivelyPlaying = np.playing !== ps.pauseIntent > 0 || ps.resumePending > 0;
+  const pausePending = ps.pauseIntent > 0;
+  const effectivelyPlaying = (np.playing && !pausePending) || ps.resumePending > 0;
   if (effectivelyPlaying) {
     pausePlayback(sync);
   } else {

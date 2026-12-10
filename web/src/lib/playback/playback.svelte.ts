@@ -66,7 +66,7 @@ if ("mediaSession" in navigator && !IS_MINI) {
 import { initRetry } from "./playback-retry";
 import { initTick } from "./playback-tick";
 import { initQueue, nextAutomatic, maybeStartCrossfade } from "./playback-queue";
-import { loadAndPlayNative } from "./playback-transport";
+import { loadAndPlayNative, retryCurrentTrack } from "./playback-transport";
 import { IS_MINI, ps } from "./playback-state";
 import {
   handleStreamError,
@@ -119,7 +119,12 @@ initMedia({
 });
 initQueue({ loadAndPlayNative });
 initTick({ nextAutomatic, maybeStartCrossfade });
-initRetry({ getPauseIntent: () => ps.pauseIntent, next, updateMediaSession });
+initRetry({
+  getPauseIntent: () => ps.pauseIntent,
+  next,
+  retryCurrent: retryCurrentTrack,
+  updateMediaSession,
+});
 
 if (typeof window !== "undefined" && !IS_MINI) {
   const disposeMediaEffect = $effect.root(() => {

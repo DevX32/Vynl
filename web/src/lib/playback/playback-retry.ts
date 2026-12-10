@@ -13,6 +13,7 @@ export const retryState = {
 let deps = {
   getPauseIntent: () => 0,
   next: () => {},
+  retryCurrent: (_failedId: string | null) => {},
   updateMediaSession: () => {},
 };
 export function initRetry(d: typeof deps): void {
@@ -24,6 +25,10 @@ export function clearRetry(): void {
     clearTimeout(retryState.pending);
     retryState.pending = null;
   }
+}
+
+export function resetRetryFailures(): void {
+  retryState.failures = 0;
 }
 
 export function scheduleRetry(failedId: string | null): void {
@@ -38,7 +43,7 @@ export function scheduleRetry(failedId: string | null): void {
       return;
     }
     setPlayError(null);
-    deps.next();
+    deps.retryCurrent(failedId);
   }, 1600);
 }
 

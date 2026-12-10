@@ -36,7 +36,7 @@ import { seekState, seekToTime, cancelSeek } from "./playback-seek";
 import { updateMediaSession } from "./playback-media";
 import { prebufferState, schedulePrebuffers } from "./playback-prebuffer";
 import { playbackPhase, resetCrossfade, CROSSFADE_TAIL } from "./playback-reconcile";
-import { clearRetry } from "./playback-retry";
+import { clearRetry, resetRetryFailures } from "./playback-retry";
 import { ps } from "./playback-state";
 
 function jamGuestLocked(): boolean {
@@ -83,6 +83,7 @@ function consumeNextTrack(nextTrack: LibraryTrack): void {
 function startTrack(nextTrack: LibraryTrack): void {
   consumeNextTrack(nextTrack);
   clearRetry();
+  resetRetryFailures();
   setPlayError(null);
   playbackPhase.pendingStreamError = null;
   resetCrossfade();
@@ -94,7 +95,7 @@ function startTrack(nextTrack: LibraryTrack): void {
 
 export function maybeStartCrossfade(position: number): boolean {
   const fade = getCrossfade();
-  if (fade <= 0 || playbackPhase.crossfadeTried) return false;
+  if (fade <= 0 || playbackPhase.crossfadeTried || playbackPhase.crossfadePending) return false;
 
   const np = getCurrentTrack();
   if (!np?.playing || !np.path || !Number.isFinite(np.duration) || np.duration <= 0) return false;
@@ -116,8 +117,9 @@ export function maybeStartCrossfade(position: number): boolean {
   }
 
   playbackPhase.crossfadeTried = true;
+  playbackPhase.crossfadePending = true;
 
-  const generation = ++ps.playGeneration;
+  const generation = ps.playGeneration + 1;
   const pauseToken = ps.pauseIntent;
   const crossfade = nextVideoId
     ? vynl.catalogueCrossfadeStream(nextVideoId, nextTrack.duration, generation, fade)
@@ -125,8 +127,10 @@ export function maybeStartCrossfade(position: number): boolean {
 
   void crossfade
     .then(() => {
+      playbackPhase.crossfadePending = false;
       if (nextVideoId) prebufferState.delete(nextVideoId);
-      if (generation !== ps.playGeneration) return;
+      if (generation !== ps.playGeneration + 1) return;
+      ps.playGeneration = generation;
       consumeNextTrack(nextTrack);
       setNowPlaying({
         ...nowPlayingFromTrack(nextTrack),
@@ -138,12 +142,10 @@ export function maybeStartCrossfade(position: number): boolean {
     })
     .catch((error) => {
       console.warn("[vynl] crossfade failed:", error);
-      if (ps.playGeneration === generation && generation > 0) {
-        ps.playGeneration = generation - 1;
-        playbackPhase.crossfadeTried = false;
-        schedulePrebuffers(true);
-      }
+      playbackPhase.crossfadePending = false;
+      playbackPhase.crossfadeTried = false;
       if (nextVideoId) prebufferState.delete(nextVideoId);
+      schedulePrebuffers(true);
     });
 
   return true;
@@ -187,6 +189,7 @@ export function prev(): void {
   advanceContextIndex(prevId);
 
   clearRetry();
+  resetRetryFailures();
   setPlayError(null);
   playbackPhase.pendingStreamError = null;
   resetCrossfade();

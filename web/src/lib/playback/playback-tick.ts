@@ -55,9 +55,10 @@ export function handleTick(tick: PlaybackTick): void {
   if (!np) return;
 
   if (tick.finished) {
-    const streamError = playbackPhase.pendingStreamError;
-    playbackPhase.pendingStreamError = null;
     if (np.playing) {
+      if (playbackPhase.crossfadePending) return;
+      const streamError = playbackPhase.pendingStreamError;
+      playbackPhase.pendingStreamError = null;
       updatePlaying(false);
       updateMediaSession();
       if (streamError && catalogueIdOf(np.path) === streamError.videoId) {
@@ -75,6 +76,7 @@ export function handleTick(tick: PlaybackTick): void {
       }
       deps.nextAutomatic();
     }
+    playbackPhase.pendingStreamError = null;
     return;
   }
 

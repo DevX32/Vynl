@@ -198,7 +198,7 @@
           {/key}
         {:else}
           <div class="mini-cover placeholder" class:empty={!current}>
-            {current ? current.title.charAt(0).toUpperCase() : "·"}
+            {current ? current.title.charAt(0).toUpperCase() : "Â·"}
           </div>
         {/if}
       </div>

@@ -7,6 +7,7 @@ export const playbackPhase = {
   pendingPlayGeneration: null as number | null,
   playReconcileStartedAt: 0,
   crossfadeTried: false,
+  crossfadePending: false,
   pendingStreamError: null as StreamErrorEvent | null,
 };
 
@@ -31,4 +32,5 @@ export function reconcileIsStale(): boolean {
 
 export function resetCrossfade(): void {
   playbackPhase.crossfadeTried = false;
+  playbackPhase.crossfadePending = false;
 }
