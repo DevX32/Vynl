@@ -83,6 +83,36 @@ export const EQ_PRESETS: readonly EqPreset[] = [
     labelKey: "eq.presets.spoken",
     gains: [-6, -5, -2, 2, 4, 5, 4, 1, 0, -3],
   },
+  {
+    id: "pop",
+    labelKey: "eq.presets.pop",
+    gains: [-1, 2, 4, 4, 2, 0, -1, -1, 1, 2],
+  },
+  {
+    id: "rnb",
+    labelKey: "eq.presets.rnb",
+    gains: [6, 5, 2, 0, -2, 1, 2, 2, 3, 4],
+  },
+  {
+    id: "dance",
+    labelKey: "eq.presets.dance",
+    gains: [7, 6, 2, 0, 0, -2, 0, 2, 4, 5],
+  },
+  {
+    id: "metal",
+    labelKey: "eq.presets.metal",
+    gains: [6, 4, 1, 0, -2, 0, 2, 4, 5, 6],
+  },
+  {
+    id: "piano",
+    labelKey: "eq.presets.piano",
+    gains: [2, 1, 0, 2, 3, 2, 3, 4, 3, 2],
+  },
+  {
+    id: "lofi",
+    labelKey: "eq.presets.lofi",
+    gains: [3, 2, 1, 0, -1, -2, -1, 0, 1, 0],
+  },
 ];
 
 export const DURATION_TOLERANCE = 0.05;
