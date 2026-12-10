@@ -1,4 +1,4 @@
-export type ThemeId = "vynl" | "espresso";
+export type ThemeId = "vynl" | "espresso" | "custom";
 
 interface ThemeColors {
   bg: string;
@@ -27,7 +27,44 @@ export interface Theme {
 
 export const THEME_STORAGE_KEY = "vynl.theme";
 const THEME_SOLID_STORAGE_KEY = "vynl.themeBgSolid";
+const THEME_BG_IMAGE_KEY = "vynl.themeBgImage";
+const THEME_BG_BLUR_KEY = "vynl.themeBgBlur";
+const DEFAULT_CUSTOM_BG = "https://i.ibb.co/yFjq4PcJ/hello-world.jpg";
 export const DEFAULT_THEME: ThemeId = "vynl";
+
+export function getThemeBgImage(): string {
+  try {
+    return localStorage.getItem(THEME_BG_IMAGE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function setThemeBgImage(value: string): boolean {
+  try {
+    if (value) localStorage.setItem(THEME_BG_IMAGE_KEY, value);
+    else localStorage.removeItem(THEME_BG_IMAGE_KEY);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getThemeBgBlur(): number {
+  try {
+    const raw = localStorage.getItem(THEME_BG_BLUR_KEY);
+    const n = Number(raw ?? "10");
+    return Number.isFinite(n) ? Math.min(40, Math.max(0, n)) : 10;
+  } catch {
+    return 10;
+  }
+}
+
+export function setThemeBgBlur(value: number): void {
+  try {
+    localStorage.setItem(THEME_BG_BLUR_KEY, String(Math.min(40, Math.max(0, value))));
+  } catch {}
+}
 
 export const THEMES: readonly Theme[] = [
   {
@@ -74,6 +111,28 @@ export const THEMES: readonly Theme[] = [
       placeholderGlow: "rgba(134, 133, 239, 0.09)",
     },
   },
+  {
+    id: "custom",
+    name: "Custom",
+    colors: {
+      bg: "rgba(10, 10, 12, 0.72)",
+      bgRaise: "rgba(20, 20, 24, 0.82)",
+      surface: "rgba(14, 14, 18, 0.8)",
+      text: "#f0f0f0",
+      dim: "#b0b0b0",
+      faint: "#8a8a8a",
+      line: "rgba(240, 240, 240, 0.05)",
+      lineStrong: "rgba(240, 240, 240, 0.1)",
+      green: "#8fd694",
+      red: "#ff6b61",
+      redBg: "rgba(255, 107, 97, 0.45)",
+      amber: "#d9a15c",
+      vynl: "#0a0a10",
+      scrollbar: "rgba(240, 240, 240, 0.16)",
+      scrollbarHover: "rgba(240, 240, 240, 0.26)",
+      placeholderGlow: "rgba(134, 133, 239, 0.1)",
+    },
+  },
 ] as const;
 
 const THEME_BY_ID = new Map<string, Theme>(THEMES.map((theme) => [theme.id, theme] as const));
@@ -114,6 +173,21 @@ function getTheme(id: string | null | undefined): Theme {
   return (isThemeId(id) ? THEME_BY_ID.get(id) : undefined) ?? THEMES[0];
 }
 
+export function applyBgImage(themeId: ThemeId, override?: string): void {
+  const img = themeId === "custom" ? (override ?? (getThemeBgImage() || DEFAULT_CUSTOM_BG)) : "";
+  const blur = themeId === "custom" ? getThemeBgBlur() : 0;
+  const root = document.documentElement;
+  const body = document.body;
+  root.style.setProperty("--app-bg-blur", `${blur}px`);
+  if (img) {
+    root.style.setProperty("--app-bg-image", `url("${img.replace(/"/g, '\\"')}")`);
+    body.classList.add("has-custom-bg");
+  } else {
+    root.style.setProperty("--app-bg-image", "none");
+    body.classList.remove("has-custom-bg");
+  }
+}
+
 export function applyTheme(id: string | null | undefined, persist = true): ThemeId {
   const theme = getTheme(id);
   const root = document.documentElement;
@@ -142,7 +216,13 @@ export function applyTheme(id: string | null | undefined, persist = true): Theme
     localStorage.setItem(THEME_STORAGE_KEY, theme.id);
   }
 
+  applyBgImage(theme.id);
   return theme.id;
+}
+
+export function refreshThemeBgImage(): void {
+  const id = (document.documentElement.dataset.theme as ThemeId | undefined) ?? DEFAULT_THEME;
+  applyBgImage(getTheme(id).id);
 }
 
 export function applyStoredTheme(): void {

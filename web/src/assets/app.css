@@ -111,6 +111,24 @@ body {
   overflow: hidden;
 }
 
+body.has-custom-bg {
+  background: transparent;
+}
+
+body.has-custom-bg::before {
+  content: "";
+  position: fixed;
+  inset: -20px;
+  background-image: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.5)), var(--app-bg-image);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--app-bg-blur, 0px));
+  transform: scale(1.03);
+  z-index: -1;
+  pointer-events: none;
+}
+
 html[data-platform="linux"] body {
   --bg: var(--bg-solid);
   --bg-raise: var(--bg-raise-solid);
@@ -271,7 +289,8 @@ select {
   color: var(--faint);
 }
 
-html[data-theme="espresso"] .tbl-head {
+html[data-theme="espresso"] .tbl-head,
+html[data-theme="custom"] .tbl-head {
   background: transparent;
 }
 
