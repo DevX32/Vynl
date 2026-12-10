@@ -45,7 +45,6 @@ pub struct CatalogueAlbum {
 #[serde(rename_all = "camelCase")]
 pub struct CatalogueAlbumDetail {
     pub album: CatalogueAlbum,
-    pub description: Option<String>,
     pub duration_text: Option<String>,
     pub tracks: Vec<CatalogueTrack>,
 }

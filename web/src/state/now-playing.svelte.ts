@@ -11,6 +11,7 @@ import {
   getCatalogueTracks,
 } from "./catalogue.svelte";
 import { hydrateTaste, recordTastePlay } from "./taste.svelte";
+import { recordStatPlay } from "./stats.svelte";
 import { isSameSong } from "@lib/util/format";
 import type { LoopMode } from "./player.svelte";
 import { isJamConnected, isJamHost } from "./listen-together.svelte";
@@ -399,6 +400,7 @@ export function setNowPlaying(t: NowPlaying, opts: { skipTaste?: boolean } = {})
   _currentTime = t.time;
   _playToken += 1;
   if (!opts.skipTaste && t.time < 1) {
+    recordStatPlay(t);
     const catalogueId = catalogueIdFromPath(t.path);
     if (catalogueId) {
       recordTastePlay({

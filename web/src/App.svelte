@@ -26,12 +26,17 @@
   import type { StreamImportResult } from "./lib/api/types";
   import AppOverlays from "./features/shell/AppOverlays.svelte";
   import AppShell from "./features/shell/AppShell.svelte";
+  import RecapModal from "./features/stats/RecapModal.svelte";
+  import type { StatsSummary } from "@lib/stats/compute";
+  import { takeYearEndRecap } from "@state/stats.svelte";
+  import { wasOnboarded } from "@lib/app/onboarding.svelte";
 
   const isMini = typeof window !== "undefined" && window.location.hash.startsWith("#mini");
 
   let showFullscreen = $state(false);
   let onboarded = $state(true);
   let profileOpen = $state(false);
+  let recap = $state<StatsSummary | null>(null);
 
   let moveToVynlOpen = $state(false);
   let createTarget = $state(false);
@@ -64,6 +69,10 @@
   onMount(() => {
     initListenSync();
     return () => disposeListenSync();
+  });
+
+  onMount(() => {
+    if (!isMini && wasOnboarded()) recap = takeYearEndRecap();
   });
 
   onMount(() =>
@@ -103,6 +112,10 @@
 
   function openSettings(): void {
     navigate("settings");
+  }
+
+  function openStats(): void {
+    navigate("stats");
   }
 
   function openAccount(): void {
@@ -148,6 +161,7 @@
     onLibrary={openLibrary}
     onCatalogue={openCatalogue}
     onPlayer={openPlayer}
+    onStats={openStats}
     onSettings={openSettings}
     onProfile={openAccount}
     onNewPlaylist={newPlaylist}
@@ -172,4 +186,8 @@
     {onMovedToVynl}
     onNewPlaylist={newPlaylist}
   />
+
+  {#if recap}
+    <RecapModal summary={recap} onClose={() => (recap = null)} />
+  {/if}
 {/if}

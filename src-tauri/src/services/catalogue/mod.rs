@@ -1,3 +1,4 @@
+mod genius;
 pub mod stream;
 
 use std::collections::HashMap;
@@ -125,7 +126,9 @@ impl CatalogueService {
     }
 
     async fn artist(&self, browse_id: &str) -> Result<CatalogueArtist, String> {
-        self.client.artist(browse_id).await
+        let mut artist = self.client.artist(browse_id).await?;
+        artist.description = genius::artist_bio(&artist.name).await;
+        Ok(artist)
     }
 
     async fn taste(&self, seeds: &[String]) -> Result<Vec<CatalogueTrack>, String> {

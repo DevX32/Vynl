@@ -59,8 +59,8 @@ jobs:
       - name: Build
         working-directory: site
         env:
-          GITHUB_TOKEN: ''
-          VYNL_OFFLINE_BUILD: '1'
+          GITHUB_TOKEN: ""
+          VYNL_OFFLINE_BUILD: "1"
         run: bun install --frozen-lockfile && bun run build
 
   mobile:

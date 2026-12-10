@@ -2,7 +2,7 @@
   import { X } from "lucide-svelte";
   import { t } from "@lib/i18n";
   import ModalShell from "@components/ModalShell.svelte";
-  import { splitWikiAttribution, blobSrc } from "@lib/util/format";
+  import { blobSrc } from "@lib/util/format";
 
   let {
     heading,
@@ -17,8 +17,6 @@
     subtitle?: string | null;
     onClose: () => void;
   } = $props();
-
-  const wiki = $derived(splitWikiAttribution(text));
 </script>
 
 <ModalShell ariaLabel={heading} {onClose} z="var(--z-float)" panelClass="bio-panel">
@@ -40,10 +38,7 @@
   {/snippet}
 
   <div class="body">
-    <p class="text">{wiki.body}</p>
-    {#if wiki.attribution}
-      <span class="source mono">{wiki.attribution}</span>
-    {/if}
+    <p class="text">{text}</p>
   </div>
 </ModalShell>
 
@@ -116,9 +111,4 @@
     white-space: pre-line;
   }
 
-  .source {
-    font-size: 10px;
-    color: var(--faint);
-    letter-spacing: 0.02em;
-  }
 </style>

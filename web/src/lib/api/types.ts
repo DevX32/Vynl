@@ -122,7 +122,6 @@ export interface CatalogueAlbum {
 
 export interface CatalogueAlbumDetail {
   album: CatalogueAlbum;
-  description: string | null;
   durationText: string | null;
   tracks: CatalogueTrack[];
 }
@@ -242,6 +241,7 @@ export type Page =
   | "playlist"
   | "player"
   | "settings"
+  | "stats"
   | "catalogue"
   | "catalogue:liked"
   | `catalogue:album:${string}`

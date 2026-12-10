@@ -120,7 +120,6 @@ async fn catalogue_album(
     match catalogue::catalogue_album(id).await {
         Ok(detail) => Json(CatalogueAlbumDetail {
             album: detail.album,
-            description: detail.description,
             duration_text: detail.duration_text,
             tracks: detail.tracks,
         })

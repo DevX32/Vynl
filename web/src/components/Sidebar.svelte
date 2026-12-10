@@ -12,6 +12,7 @@
     ChevronUp,
     UserRound,
     Import,
+    BarChart3,
   } from "lucide-svelte";
   import { Blobatar } from "@blobatar/svelte";
   import { blobSrc } from "../lib/util/format";
@@ -32,6 +33,7 @@
     onLibrary,
     onCatalogue,
     onPlayer,
+    onStats,
     onSettings,
     onProfile,
     onNewPlaylist,
@@ -49,6 +51,7 @@
     onLibrary: () => void;
     onCatalogue: () => void;
     onPlayer: () => void;
+    onStats: () => void;
     onSettings: () => void;
     onProfile: () => void;
     onNewPlaylist: () => void;
@@ -167,7 +170,6 @@
     onSettings();
   }
 
-
   function onRailPointerDown(e: PointerEvent, idx: number): void {
     const p = playlists[idx];
     if (p) {
@@ -192,6 +194,10 @@
     <button class="nav-link" class:active={page === "player"} onclick={onPlayer}>
       <span class="nav-icon"><Music2 size={15} stroke-width={1.5} /></span>
       <span class="nav-label">{t("nav.nowPlaying")}</span>
+    </button>
+    <button class="nav-link" class:active={page === "stats"} onclick={onStats}>
+      <span class="nav-icon"><BarChart3 size={15} stroke-width={1.5} /></span>
+      <span class="nav-label">{t("nav.statistics")}</span>
     </button>
   </div>
 

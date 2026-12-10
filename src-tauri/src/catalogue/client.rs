@@ -78,7 +78,6 @@ impl CatalogueClient {
             .map_err(|e| catalogue_error("album lookup", e))?;
         Ok(CatalogueAlbumDetail {
             album: album_dto(&detail.album),
-            description: detail.description,
             duration_text: detail.duration_text,
             tracks: detail.tracks.iter().filter_map(track_dto).collect(),
         })
@@ -93,7 +92,7 @@ impl CatalogueClient {
         Ok(CatalogueArtist {
             id: artist.browse_id,
             name: artist.name,
-            description: artist.description,
+            description: None,
             subscribers: artist.subscribers,
             cover: cover_of(&artist.thumbnails),
             top_tracks: artist.top_tracks.iter().filter_map(track_dto).collect(),

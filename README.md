@@ -10,6 +10,7 @@ A minimal music player built with Tauri, Svelte, and Rust.
 - Floating mini player, sleep timer
 - Library scanning with incremental cache updates
 - Playlists: create, rename, delete, reorder tracks, custom covers, M3U import
+- Listening stats with top artists/tracks and a yearly recap
 - Catalogue browsing and downloads
 - Lyrics: synced/word-level lyrics from multiple sources, embed/save lyrics
 - Listen together sessions, Discord Rich Presence, system tray, auto-updater, launch at startup

@@ -18,20 +18,6 @@ export function stripAlbumSuffix(title: string, albumName: string | null | undef
   return title;
 }
 
-interface WikiSplit {
-  body: string;
-  attribution: string | null;
-}
-
-export function splitWikiAttribution(value: string): WikiSplit {
-  const marker = /(?:^|\n)\s*from\s+wikipedia\b/i.exec(value);
-  if (!marker) return { body: value, attribution: null };
-  const body = value.slice(0, marker.index).trim();
-  const attribution = value.slice(marker.index).trim();
-  if (!body) return { body: attribution, attribution: null };
-  return { body, attribution };
-}
-
 export function fmtTime(sec: number | null | undefined, fallback = "0:00"): string {
   if (sec == null || !isFinite(sec) || sec <= 0) return fallback;
   const m = Math.floor(sec / 60);

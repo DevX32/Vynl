@@ -4,7 +4,7 @@
   import { cataloguePath, loadCatalogueArtist } from "@state/catalogue.svelte";
   import { requestPlay } from "@state/now-playing.svelte";
   import { setShuffle } from "@state/player.svelte";
-  import { blobSrc, splitWikiAttribution } from "@lib/util/format";
+  import { blobSrc } from "@lib/util/format";
   import { t } from "@lib/i18n";
   import { friendlyError } from "@lib/util/errors";
   import CatalogueTrackList from "./CatalogueTrackList.svelte";
@@ -170,7 +170,6 @@
       <div class="hero-meta">
         <div class="hero-title display">{artist.name}</div>
         {#if artist.description}
-          {@const wiki = splitWikiAttribution(artist.description)}
           <div class="bio">
             <div class="bio-head">
               <span class="bio-label mono">{t("common.about")}</span>
@@ -185,11 +184,8 @@
               {/if}
             </div>
             <p class="description" bind:this={bioEl}>
-              {wiki.body}
+              {artist.description}
             </p>
-            {#if wiki.attribution}
-              <span class="bio-source mono">{wiki.attribution}</span>
-            {/if}
           </div>
         {/if}
       </div>
@@ -511,15 +507,6 @@
     color: var(--text);
     text-decoration: underline;
     text-underline-offset: 2px;
-  }
-
-  .bio-source {
-    font-size: 9.5px;
-    line-height: 1.5;
-    letter-spacing: 0.02em;
-    color: var(--faint);
-    user-select: text;
-    overflow-wrap: anywhere;
   }
 
   .description {

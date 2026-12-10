@@ -24,6 +24,7 @@
     onLibrary,
     onCatalogue,
     onPlayer,
+    onStats,
     onSettings,
     onProfile,
     onNewPlaylist,
@@ -52,6 +53,7 @@
     onLibrary: () => void;
     onCatalogue: () => void;
     onPlayer: () => void;
+    onStats: () => void;
     onSettings: () => void;
     onProfile: () => void;
     onNewPlaylist: () => void;
@@ -87,6 +89,7 @@
       {onLibrary}
       {onCatalogue}
       {onPlayer}
+      {onStats}
       {onSettings}
       {onProfile}
       {onNewPlaylist}
