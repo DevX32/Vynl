@@ -198,7 +198,7 @@
   .block-title {
     font-size: 13px;
     font-weight: 500;
-    color: var(--text);
+    color: var(--dim);
   }
 
   .block-hint {

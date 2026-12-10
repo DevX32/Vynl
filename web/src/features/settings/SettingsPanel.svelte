@@ -10,6 +10,8 @@
     setThemeBgImage,
     getThemeBgBlur,
     setThemeBgBlur,
+    getThemeBgDynamic,
+    setThemeBgDynamic,
     refreshThemeBgImage,
     applyBgImage,
   } from "@lib/app/theme";
@@ -63,6 +65,7 @@
   let _bgImage = $state(getThemeBgImage());
   let _bgBlur = $state(getThemeBgBlur());
   let _bgUrl = $state("");
+  let _bgDynamic = $state(getThemeBgDynamic());
   let _blurEl = $state<HTMLDivElement | undefined>();
   let _blurDragging = $state(false);
 
@@ -258,8 +261,22 @@
       />
       <div class="hint mono">{t("settings.themeHint")}</div>
       {#if settings.theme === "custom"}
-        <div class="bg-image-row">
-          <div class="label mono">{t("settings.customBg")}</div>
+        <div class="bg-image-row accent-section">
+          <div class="label-row">
+            <div class="label mono">{t("settings.customBg")}</div>
+          </div>
+          <div class="label-toggle">
+            <span class="label mono">{t("settings.dynamicBg")}</span>
+            <Switch
+              on={_bgDynamic}
+              label={t("settings.dynamicBg")}
+              onclick={() => {
+                _bgDynamic = !_bgDynamic;
+                setThemeBgDynamic(_bgDynamic);
+                refreshThemeBgImage();
+              }}
+            />
+          </div>
           <div class="bg-controls">
             <input
               class="bg-url-input mono"
@@ -706,6 +723,8 @@
     color: var(--text);
     background: var(--surface);
   }
+
+
 
   .blur-row {
     display: flex;

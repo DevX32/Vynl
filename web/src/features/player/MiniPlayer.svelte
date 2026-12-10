@@ -11,7 +11,6 @@
   import {
     Expand,
     MicVocal,
-    Music2,
     Pause,
     Play,
     Repeat,
@@ -571,7 +570,6 @@
     {:else}
       <div class="label placeholder">
         <span class="ph">
-          <Music2 size={17} stroke-width={1.2} />
           <span class="ph-mark display">VYNL</span>
         </span>
       </div>

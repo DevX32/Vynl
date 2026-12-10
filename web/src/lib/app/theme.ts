@@ -29,6 +29,7 @@ export const THEME_STORAGE_KEY = "vynl.theme";
 const THEME_SOLID_STORAGE_KEY = "vynl.themeBgSolid";
 const THEME_BG_IMAGE_KEY = "vynl.themeBgImage";
 const THEME_BG_BLUR_KEY = "vynl.themeBgBlur";
+const THEME_BG_DYNAMIC_KEY = "vynl.themeBgDynamic";
 const DEFAULT_CUSTOM_BG = "https://i.ibb.co/yFjq4PcJ/hello-world.jpg";
 export const DEFAULT_THEME: ThemeId = "vynl";
 
@@ -63,6 +64,20 @@ export function getThemeBgBlur(): number {
 export function setThemeBgBlur(value: number): void {
   try {
     localStorage.setItem(THEME_BG_BLUR_KEY, String(Math.min(40, Math.max(0, value))));
+  } catch {}
+}
+
+export function getThemeBgDynamic(): boolean {
+  try {
+    return localStorage.getItem(THEME_BG_DYNAMIC_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setThemeBgDynamic(value: boolean): void {
+  try {
+    localStorage.setItem(THEME_BG_DYNAMIC_KEY, value ? "1" : "0");
   } catch {}
 }
 
@@ -173,9 +188,25 @@ function getTheme(id: string | null | undefined): Theme {
   return (isThemeId(id) ? THEME_BY_ID.get(id) : undefined) ?? THEMES[0];
 }
 
+let _dynamicCover = "";
+let _lastBg = "";
+
+export function setDynamicBgCover(cover: string): void {
+  if (cover === _dynamicCover) return;
+  _dynamicCover = cover;
+  const id = (document.documentElement.dataset.theme as ThemeId | undefined) ?? DEFAULT_THEME;
+  if (id === "custom" && getThemeBgDynamic()) applyBgImage("custom");
+}
+
 export function applyBgImage(themeId: ThemeId, override?: string): void {
-  const img = themeId === "custom" ? (override ?? (getThemeBgImage() || DEFAULT_CUSTOM_BG)) : "";
-  const blur = themeId === "custom" ? getThemeBgBlur() : 0;
+  const isMini = typeof window !== "undefined" && window.location.hash.startsWith("#mini");
+  const dynamic = getThemeBgDynamic() && _dynamicCover;
+  const base = override ?? (dynamic ? _dynamicCover : (getThemeBgImage() || DEFAULT_CUSTOM_BG));
+  const img = !isMini && themeId === "custom" ? base : "";
+  const blur = !isMini && themeId === "custom" ? getThemeBgBlur() : 0;
+  const key = `${img}|${blur}`;
+  if (key === _lastBg) return;
+  _lastBg = key;
   const root = document.documentElement;
   const body = document.body;
   root.style.setProperty("--app-bg-blur", `${blur}px`);
@@ -204,8 +235,7 @@ export function applyTheme(id: string | null | undefined, persist = true): Theme
 
   root.style.setProperty(
     "--placeholder-gradient",
-    `radial-gradient(circle at 50% 50%, ${theme.colors.placeholderGlow} 0 14%, transparent 30%), ` +
-      `repeating-radial-gradient(circle at 50% 50%, var(--bg-raise) 0 2px, var(--bg) 2px 4px)`,
+    `repeating-radial-gradient(circle at 50% 50%, var(--bg-raise) 0 2px, var(--bg) 2px 4px)`,
   );
 
   try {

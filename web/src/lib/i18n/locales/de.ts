@@ -282,6 +282,7 @@ export const de = {
     imageUrl: "Bild-URL",
     applyImageUrl: "Anwenden",
     imageTooLarge: "Bild konnte nicht gespeichert werden (zu groß für den Speicher)",
+    dynamicBg: "Dynamischer Hintergrund",
     bgBlur: "Unschärfe",
     language: "Sprache",
     languageHint: "Wird sofort angewendet. Einige Kataloginhalte bleiben in ihrer Originalsprache.",

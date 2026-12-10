@@ -330,8 +330,6 @@
     border-radius: var(--radius-sm);
     background: rgba(14, 14, 16, 0.78);
     color: #fff;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(2px);
     animation: check-in 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
     will-change: transform, opacity;
   }

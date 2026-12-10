@@ -5,6 +5,7 @@ import "blobatar/motion.css";
 import { applyStoredTheme } from "./lib/app/theme";
 
 applyStoredTheme();
+if (window.location.hash.startsWith("#mini")) document.getElementById("splash")?.remove();
 
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 

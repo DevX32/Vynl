@@ -280,6 +280,7 @@ export const es = {
     imageUrl: "URL de imagen",
     applyImageUrl: "Aplicar",
     imageTooLarge: "No se pudo guardar la imagen (demasiado grande para el almacenamiento)",
+    dynamicBg: "Fondo dinámico",
     bgBlur: "Desenfoque",
     language: "Idioma",
     languageHint:

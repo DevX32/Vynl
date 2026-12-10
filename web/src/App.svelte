@@ -10,6 +10,8 @@
   import { getCurrentSettings } from "@state/settings.svelte";
   import { t } from "@lib/i18n";
   import { toasts } from "./lib/ui/notch";
+  import { setDynamicBgCover } from "@lib/app/theme";
+  import { convertFileSrc } from "@tauri-apps/api/core";
   import { toggleShortcutsOverlay } from "@state/shortcuts.svelte";
   import Onboarding from "./features/onboarding/Onboarding.svelte";
   import {
@@ -37,6 +39,13 @@
   let onboarded = $state(true);
   let profileOpen = $state(false);
   let recap = $state<StatsSummary | null>(null);
+
+  $effect(() => {
+    if (isMini) return;
+    const t = getCurrentTrack();
+    const cover = t?.cover ?? "";
+    setDynamicBgCover(!cover ? "" : /^https?:\/\//i.test(cover) ? cover : convertFileSrc(cover));
+  });
 
   let moveToVynlOpen = $state(false);
   let createTarget = $state(false);

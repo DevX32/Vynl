@@ -86,7 +86,6 @@
             </span>
           {:else}
             <span class="ph">
-              <Music2 size={17} stroke-width={1.1} />
               <span class="ph-mark display">VYNL</span>
             </span>
           {/if}
