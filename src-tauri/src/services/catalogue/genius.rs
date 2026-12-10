@@ -54,10 +54,10 @@ fn token_from_dotenv() -> Option<String> {
             dirs.push(parent.to_path_buf());
         }
     }
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            dirs.push(dir.to_path_buf());
-        }
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        dirs.push(dir.to_path_buf());
     }
     for dir in dirs {
         let Ok(env) = std::fs::read_to_string(dir.join(".env")) else {
@@ -93,10 +93,10 @@ pub async fn artist_bio(name: &str) -> Option<String> {
     if token.is_empty() || key.is_empty() {
         return None;
     }
-    if let Ok(hit) = cache().lock() {
-        if let Some(bio) = hit.get(&key) {
-            return Some(bio.clone());
-        }
+    if let Ok(hit) = cache().lock()
+        && let Some(bio) = hit.get(&key)
+    {
+        return Some(bio.clone());
     }
 
     let search = get_json(format!("{API}/search"), &token, &[("q", name)]).await?;

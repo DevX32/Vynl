@@ -4,7 +4,7 @@ import { resolve } from 'path'
 
 export default defineConfig({
   root: 'web',
-  envDir: '..',
+  envDir: resolve('.'),
   plugins: [svelte()],
   resolve: {
     alias: {
