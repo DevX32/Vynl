@@ -219,7 +219,7 @@
   .year-chip.active {
     color: var(--accent);
     border-color: var(--line);
-    background: var(--accent-soft);
+    background: var(--bg-raise);
   }
 
   .kicker {

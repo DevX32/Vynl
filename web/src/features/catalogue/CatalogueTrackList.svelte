@@ -428,7 +428,7 @@
   }
 
   .row.playing {
-    background: var(--accent-soft);
+    background: var(--bg-raise);
   }
 
   .row:focus-visible {

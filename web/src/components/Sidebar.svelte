@@ -439,7 +439,7 @@
 
   .nav-link.active {
     color: var(--text);
-    background: var(--accent-soft);
+    background: var(--bg-raise);
   }
 
   .nav-icon {
@@ -535,7 +535,7 @@
   }
 
   .rail-item.active {
-    background: var(--accent-soft);
+    background: var(--bg-raise);
   }
 
   .rail-item.dragging {
