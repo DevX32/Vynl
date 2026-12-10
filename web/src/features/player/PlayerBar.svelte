@@ -228,10 +228,10 @@
         onclick={toggleCurrentLike}
         aria-label={currentLiked ? t("catalogue.unlikeTrack") : t("catalogue.likeTrack")}
       >
-        <Heart size={14} stroke-width={2} fill={currentLiked ? "currentColor" : "none"} />
+        <Heart size={15} stroke-width={2} fill={currentLiked ? "currentColor" : "none"} />
       </button>
       <button class="now-like" onclick={openAddToPlaylist} aria-label={t("common.addToPlaylist")}>
-        <Plus size={14} stroke-width={1.5} />
+        <Plus size={15} stroke-width={1.5} />
       </button>
     {/if}
   </div>

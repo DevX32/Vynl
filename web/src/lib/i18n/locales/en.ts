@@ -280,6 +280,7 @@ export const en = {
     imageTooLarge: "Image could not be saved (too large for storage)",
     dynamicBg: "Dynamic Background",
     bgBlur: "Blur",
+    bgDim: "Darken",
     language: "Language",
     languageHint: "Applies immediately. Some catalogue content stays in its original language.",
     hardwareAcceleration: "Hardware Acceleration",

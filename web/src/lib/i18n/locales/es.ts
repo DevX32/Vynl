@@ -282,6 +282,7 @@ export const es = {
     imageTooLarge: "No se pudo guardar la imagen (demasiado grande para el almacenamiento)",
     dynamicBg: "Fondo dinámico",
     bgBlur: "Desenfoque",
+    bgDim: "Oscurecer",
     language: "Idioma",
     languageHint:
       "Se aplica al instante. Parte del contenido del catálogo permanece en su idioma original.",

@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { onMount } from "svelte";
   import { Image, ImageOff } from "lucide-svelte";
   import { LOCALES, getLocale, setLocale, t, tp } from "@lib/i18n";
@@ -10,6 +10,8 @@
     setThemeBgImage,
     getThemeBgBlur,
     setThemeBgBlur,
+    getThemeBgDim,
+    setThemeBgDim,
     getThemeBgDynamic,
     setThemeBgDynamic,
     refreshThemeBgImage,
@@ -64,6 +66,7 @@
   let _removingDownloads = $state(false);
   let _bgImage = $state(getThemeBgImage());
   let _bgBlur = $state(getThemeBgBlur());
+  let _bgDim = $state(getThemeBgDim());
   let _bgUrl = $state("");
   let _bgDynamic = $state(getThemeBgDynamic());
   let _blurEl = $state<HTMLDivElement | undefined>();
@@ -84,6 +87,26 @@
   function endBlurDrag(e?: PointerEvent): void {
     _blurDragging = false;
     if (e && _blurEl?.hasPointerCapture(e.pointerId)) _blurEl.releasePointerCapture(e.pointerId);
+  }
+
+  let _dimEl = $state<HTMLDivElement | undefined>();
+  let _dimDragging = $state(false);
+
+  function setBgDim(v: number): void {
+    const next = Math.round(Math.min(85, Math.max(0, v)));
+    _bgDim = next;
+    setThemeBgDim(next);
+    refreshThemeBgImage();
+  }
+
+  function onDimPointer(e: PointerEvent): void {
+    if (!_dimEl) return;
+    setBgDim(pointerRatio(_dimEl, e.clientX) * 85);
+  }
+
+  function endDimDrag(e?: PointerEvent): void {
+    _dimDragging = false;
+    if (e && _dimEl?.hasPointerCapture(e.pointerId)) _dimEl.releasePointerCapture(e.pointerId);
   }
 
   function pickBgImage(): void {
@@ -296,43 +319,84 @@
               </button>
             {/if}
           </div>
-          <div class="blur-row">
-            <span class="mono blur-label">{t("settings.bgBlur")}</span>
-            <div
-              class="blur-track"
-              class:active={_blurDragging}
-              bind:this={_blurEl}
-              role="slider"
-              aria-label={t("settings.bgBlur")}
-              aria-valuemin="0"
-              aria-valuemax="40"
-              aria-valuenow={_bgBlur}
-              tabindex="0"
-              onpointerdown={(e) => {
-                if (!_blurEl) return;
-                _blurDragging = true;
-                _blurEl.setPointerCapture(e.pointerId);
-                onBlurPointer(e);
-              }}
-              onpointermove={(e) => {
-                if (_blurDragging) onBlurPointer(e);
-              }}
-              onpointerup={endBlurDrag}
-              onpointercancel={endBlurDrag}
-              onlostpointercapture={() => endBlurDrag()}
-              onkeydown={(e) => {
-                if (e.key === "ArrowRight" || e.key === "ArrowUp") {
-                  e.preventDefault();
-                  setBgBlur(_bgBlur + 1);
-                }
-                if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
-                  e.preventDefault();
-                  setBgBlur(_bgBlur - 1);
-                }
-              }}
-            >
-              <div class="blur-fill" style:width={`${(_bgBlur / 40) * 100}%`}></div>
-              <div class="blur-thumb" style:left={`calc((100% - 10px) * ${_bgBlur / 40})`}></div>
+          <div class="blur-pair">
+            <div class="blur-row">
+              <span class="mono blur-label">{t("settings.bgBlur")}</span>
+              <div
+                class="blur-track"
+                class:active={_blurDragging}
+                bind:this={_blurEl}
+                role="slider"
+                aria-label={t("settings.bgBlur")}
+                aria-valuemin="0"
+                aria-valuemax="40"
+                aria-valuenow={_bgBlur}
+                tabindex="0"
+                onpointerdown={(e) => {
+                  if (!_blurEl) return;
+                  _blurDragging = true;
+                  _blurEl.setPointerCapture(e.pointerId);
+                  onBlurPointer(e);
+                }}
+                onpointermove={(e) => {
+                  if (_blurDragging) onBlurPointer(e);
+                }}
+                onpointerup={endBlurDrag}
+                onpointercancel={endBlurDrag}
+                onlostpointercapture={() => endBlurDrag()}
+                onkeydown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setBgBlur(_bgBlur + 1);
+                  }
+                  if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setBgBlur(_bgBlur - 1);
+                  }
+                }}
+              >
+                <div class="blur-fill" style:width={`${(_bgBlur / 40) * 100}%`}></div>
+                <div class="blur-thumb" style:left={`calc((100% - 10px) * ${_bgBlur / 40})`}></div>
+              </div>
+            </div>
+            <div class="blur-row">
+              <span class="mono blur-label">{t("settings.bgDim")}</span>
+              <div
+                class="blur-track"
+                class:active={_dimDragging}
+                bind:this={_dimEl}
+                role="slider"
+                aria-label={t("settings.bgDim")}
+                aria-valuemin="0"
+                aria-valuemax="85"
+                aria-valuenow={_bgDim}
+                tabindex="0"
+                onpointerdown={(e) => {
+                  if (!_dimEl) return;
+                  _dimDragging = true;
+                  _dimEl.setPointerCapture(e.pointerId);
+                  onDimPointer(e);
+                }}
+                onpointermove={(e) => {
+                  if (_dimDragging) onDimPointer(e);
+                }}
+                onpointerup={endDimDrag}
+                onpointercancel={endDimDrag}
+                onlostpointercapture={() => endDimDrag()}
+                onkeydown={(e) => {
+                  if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+                    e.preventDefault();
+                    setBgDim(_bgDim + 1);
+                  }
+                  if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+                    e.preventDefault();
+                    setBgDim(_bgDim - 1);
+                  }
+                }}
+              >
+                <div class="blur-fill" style:width={`${(_bgDim / 85) * 100}%`}></div>
+                <div class="blur-thumb" style:left={`calc((100% - 10px) * ${_bgDim / 85})`}></div>
+              </div>
             </div>
           </div>
         </div>
@@ -724,7 +788,11 @@
     background: var(--surface);
   }
 
-
+  .blur-pair {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
 
   .blur-row {
     display: flex;

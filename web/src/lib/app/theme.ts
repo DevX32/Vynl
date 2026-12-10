@@ -29,6 +29,7 @@ export const THEME_STORAGE_KEY = "vynl.theme";
 const THEME_SOLID_STORAGE_KEY = "vynl.themeBgSolid";
 const THEME_BG_IMAGE_KEY = "vynl.themeBgImage";
 const THEME_BG_BLUR_KEY = "vynl.themeBgBlur";
+const THEME_BG_DIM_KEY = "vynl.themeBgDim";
 const THEME_BG_DYNAMIC_KEY = "vynl.themeBgDynamic";
 const DEFAULT_CUSTOM_BG = "https://i.ibb.co/yFjq4PcJ/hello-world.jpg";
 export const DEFAULT_THEME: ThemeId = "vynl";
@@ -64,6 +65,23 @@ export function getThemeBgBlur(): number {
 export function setThemeBgBlur(value: number): void {
   try {
     localStorage.setItem(THEME_BG_BLUR_KEY, String(Math.min(40, Math.max(0, value))));
+  } catch {}
+}
+
+export function getThemeBgDim(): number {
+  try {
+    const raw = localStorage.getItem(THEME_BG_DIM_KEY);
+    if (raw === null) return 50;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.min(85, Math.max(0, n)) : 50;
+  } catch {
+    return 50;
+  }
+}
+
+export function setThemeBgDim(value: number): void {
+  try {
+    localStorage.setItem(THEME_BG_DIM_KEY, String(Math.min(85, Math.max(0, value))));
   } catch {}
 }
 
@@ -204,12 +222,14 @@ export function applyBgImage(themeId: ThemeId, override?: string): void {
   const base = override ?? (dynamic ? _dynamicCover : (getThemeBgImage() || DEFAULT_CUSTOM_BG));
   const img = !isMini && themeId === "custom" ? base : "";
   const blur = !isMini && themeId === "custom" ? getThemeBgBlur() : 0;
-  const key = `${img}|${blur}`;
+  const dim = !isMini && themeId === "custom" ? getThemeBgDim() : 50;
+  const key = `${img}|${blur}|${dim}`;
   if (key === _lastBg) return;
   _lastBg = key;
   const root = document.documentElement;
   const body = document.body;
   root.style.setProperty("--app-bg-blur", `${blur}px`);
+  root.style.setProperty("--app-bg-dim", `${dim / 100}`);
   if (img) {
     root.style.setProperty("--app-bg-image", `url("${img.replace(/"/g, '\\"')}")`);
     body.classList.add("has-custom-bg");

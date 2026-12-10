@@ -372,7 +372,7 @@
     bottom: 22px;
     width: 36px;
     height: 36px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--accent);
     color: var(--accent-text);
     display: flex;

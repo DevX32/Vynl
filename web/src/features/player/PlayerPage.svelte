@@ -63,7 +63,7 @@
 
 <section class="player-page" class:lyrics-open={getLyricsOpen()}>
   {#if track?.cover}
-    <ArtBackdrop path={track.cover} />
+    <ArtBackdrop path={track.cover} showGlow={true} />
   {/if}
   <div class="stage">
     {#if getLyricsOpen()}

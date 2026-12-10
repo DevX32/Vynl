@@ -284,6 +284,7 @@ export const de = {
     imageTooLarge: "Bild konnte nicht gespeichert werden (zu groß für den Speicher)",
     dynamicBg: "Dynamischer Hintergrund",
     bgBlur: "Unschärfe",
+    bgDim: "Abdunkeln",
     language: "Sprache",
     languageHint: "Wird sofort angewendet. Einige Kataloginhalte bleiben in ihrer Originalsprache.",
     hardwareAcceleration: "Hardwarebeschleunigung",
