@@ -158,7 +158,10 @@ pub async fn cache_cover(user_data: &Path, url: &str) -> Result<String, String> 
         .unwrap_or("")
         .to_ascii_lowercase();
 
-    if !content_type.starts_with("image/") {
+    let generic = content_type.is_empty()
+        || content_type.starts_with("application/octet-stream")
+        || content_type.starts_with("binary/octet-stream");
+    if !content_type.starts_with("image/") && !generic {
         return Err(format!("unexpected cover content type: {content_type}"));
     }
 

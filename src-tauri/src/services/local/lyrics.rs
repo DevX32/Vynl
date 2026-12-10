@@ -147,6 +147,11 @@ pub fn save_manual_lyrics(file: &str, kind: LyricsKind, text: &str) -> Result<()
     };
 
     let path = sidecar_path(file, ext);
+    if text.trim().is_empty() {
+        let _ = fs::remove_file(&path);
+        let _ = fs::remove_file(legacy_sidecar_path(file, ext));
+        return Ok(());
+    }
     let Some(parent) = path.parent() else {
         return Err("Could not resolve lyrics directory".into());
     };
@@ -340,6 +345,10 @@ fn disk_cache_remove(user_data_dir: &Path, key: &str) {
 
 pub fn save_path_lyrics(user_data_dir: &Path, path: &str, text: &str, kind: LyricsKind) {
     let key = path_cache_key(path);
+    if text.trim().is_empty() {
+        disk_cache_remove(user_data_dir, &key);
+        return;
+    }
     disk_cache_update(
         user_data_dir,
         &key,

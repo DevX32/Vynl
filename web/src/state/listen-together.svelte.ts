@@ -167,7 +167,7 @@ function closeSocket(sendBye: boolean): void {
   } catch {}
 }
 
-export function leaveJam(): void {
+export function leaveJam(closeText = ""): void {
   _manualClose = true;
   _connecting = false;
   _error = null;
@@ -175,7 +175,7 @@ export function leaveJam(): void {
   closeSocket(true);
   resetRoom();
   _code = "";
-  if (code) emit({ type: "closed", text: "" });
+  if (code) emit({ type: "closed", text: closeText });
 }
 
 function serverNow(): number {
@@ -235,6 +235,7 @@ export function endJam(): void {
 
 function connect(code: string, create: boolean, name: string): void {
   _manualClose = false;
+  closeSocket(false);
   _connecting = true;
   _error = null;
   _code = code;
@@ -244,6 +245,7 @@ function connect(code: string, create: boolean, name: string): void {
   _ws = ws;
 
   ws.onopen = () => {
+    if (_ws !== ws) return;
     _retries = 0;
     _bestRtt = Number.MAX_SAFE_INTEGER;
     _pingsLeft = 5;
@@ -265,6 +267,7 @@ function connect(code: string, create: boolean, name: string): void {
   };
 
   ws.onmessage = (ev) => {
+    if (_ws !== ws) return;
     if (typeof ev.data !== "string") return;
     if (ev.data === "pong") return;
     let msg: any;
@@ -372,13 +375,9 @@ function connect(code: string, create: boolean, name: string): void {
             taken: "listenAlong.roomTaken",
             full: "listenAlong.roomFull",
           };
-          _manualClose = true;
-          _connecting = false;
-          resetRoom();
-          _error = null;
           const msgText = t(keys[msg.code] ?? "listenAlong.roomEnded");
           toasts.error(msgText);
-          emit({ type: "closed", text: msgText });
+          leaveJam(msgText);
         } else if (msg.code === "bad") {
           emit({ type: "notice", text });
           toasts.warning(text);
@@ -395,15 +394,17 @@ function connect(code: string, create: boolean, name: string): void {
         }
         break;
       }
-      case "ended":
-        leaveJam();
-        toasts.info(t("listenAlong.roomEnded"));
-        emit({ type: "closed", text: t("listenAlong.roomEnded") });
+      case "ended": {
+        const text = t("listenAlong.roomEnded");
+        toasts.info(text);
+        leaveJam(text);
         break;
+      }
     }
   };
 
   ws.onclose = () => {
+    if (_ws !== ws) return;
     clearTimers();
     if (_ws === ws) _ws = null;
     const wasConnected = _connected;
