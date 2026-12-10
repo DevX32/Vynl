@@ -1019,7 +1019,7 @@
     align-items: center;
     justify-content: center;
     padding: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--line-strong);
     background: var(--bg-raise);
     color: var(--faint);

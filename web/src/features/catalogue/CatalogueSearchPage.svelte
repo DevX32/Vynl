@@ -178,7 +178,7 @@
     <div class="mix-heading mono">
       <span>{t("catalogue.madeForYou")}</span>
       <button
-        class="mix-refresh"
+        class="icon-btn small mix-refresh"
         class:busy={tasteLoading}
         onclick={retryTaste}
         disabled={tasteLoading}
@@ -356,29 +356,6 @@
     padding: 0 0 10px;
   }
 
-  .mix-refresh {
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius-sm);
-    color: var(--faint);
-    cursor: pointer;
-    transition:
-      color 0.12s,
-      background 0.12s;
-  }
-
-  .mix-refresh:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-raise);
-  }
-
-  .mix-refresh:disabled {
-    cursor: default;
-  }
-
   .mix-refresh.busy {
     animation: spin 0.85s linear infinite;
   }
@@ -417,7 +394,7 @@
   .play-btn {
     width: 36px;
     height: 36px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -452,7 +429,7 @@
   .shuffle-btn {
     width: 32px;
     height: 32px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     border: 1px solid var(--line-strong);
     background: var(--bg-raise);
     color: var(--dim);

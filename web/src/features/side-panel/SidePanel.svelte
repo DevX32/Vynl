@@ -103,7 +103,7 @@
       onchange={(v) => (tab = v as "queue" | "listen")}
     />
     <button
-      class="icon-btn close-btn"
+      class="icon-btn close-btn diamond small"
       aria-label={t("player.closeQueue")}
       onclick={() => setSidePanelOpen(false)}
     >

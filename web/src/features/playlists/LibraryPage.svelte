@@ -536,7 +536,7 @@
   .play-btn {
     width: 36px;
     height: 36px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -571,7 +571,7 @@
   .shuffle-btn {
     width: 32px;
     height: 32px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     border: 1px solid var(--line-strong);
     background: var(--bg-raise);
     color: var(--dim);

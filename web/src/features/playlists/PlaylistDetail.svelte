@@ -1,4 +1,4 @@
-ï»¿<script lang="ts">
+<script lang="ts">
   import { untrack } from "svelte";
   import {
     Play,
@@ -471,7 +471,7 @@
         <div class="hero-sub mono">
           {#if currentTracks.length > 0}
             {currentTracks.length}
-            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} Â·
+            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} ·
             {t("common.about")}
             {fmtTotalDuration(totalDur)}
           {:else}
@@ -495,7 +495,7 @@
           <Play size={16} fill="currentColor" stroke-width={0} />
         </button>
         <button
-          class="icon-btn round"
+          class="icon-btn diamond"
           onclick={() => playAll(true)}
           disabled={currentTracks.length === 0}
           aria-label={t("common.shuffle")}
@@ -503,7 +503,7 @@
           <Shuffle size={14} stroke-width={1.5} />
         </button>
         <button
-          class="icon-btn round"
+          class="icon-btn diamond"
           onclick={() => (adding = true)}
           disabled={downloadBusy}
           aria-label={t("playlist.addTracks")}
@@ -512,7 +512,7 @@
         </button>
         {#if downloadBusy}
           <button
-            class="icon-btn round"
+            class="icon-btn diamond"
             onclick={() => void vynl.cancelDownload()}
             aria-label={t("common.cancel")}
           >
@@ -566,7 +566,7 @@
               class:dragging={drag.dragging && drag.grabIdx === i}
               role="button"
               tabindex="0"
-              aria-label={`${trk.title} â€” ${trk.artist}`}
+              aria-label={`${trk.title} — ${trk.artist}`}
               style:cursor={!q ? (drag.dragging ? "grabbing" : "grab") : "pointer"}
               onpointerdown={(e) => onRowPointerDown(e, i)}
               oncontextmenu={(e) => showTrackCtx(e, i)}
@@ -930,40 +930,7 @@
     opacity: 0.4;
     cursor: default;
   }
-
-  .icon-btn.round {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line-strong);
-    background: var(--bg-raise);
-    color: var(--dim);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      color 0.15s,
-      border-color 0.15s,
-      background 0.15s;
-  }
-
-  .icon-btn.round :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .icon-btn.round:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-raise);
-  }
-
-  .icon-btn.round:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .tracks {
+.tracks {
     flex: 1;
     min-height: 0;
     overflow-y: auto;

@@ -189,7 +189,7 @@
   }
   .fs-seek .time {
     font-size: 11px;
-    color: var(--faint);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
     text-align: center;
   }

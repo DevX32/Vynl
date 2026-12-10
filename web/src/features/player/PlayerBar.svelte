@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import {
@@ -198,7 +198,7 @@
           {/key}
         {:else}
           <div class="mini-cover placeholder" class:empty={!current}>
-            {current ? current.title.charAt(0).toUpperCase() : "·"}
+            {current ? current.title.charAt(0).toUpperCase() : "�"}
           </div>
         {/if}
       </div>
@@ -346,13 +346,13 @@
   }
 
   .player-bar.empty .transport {
-    --tc-idle-opacity: 0.4;
+    --tc-idle-opacity: 0.6;
   }
 
   .player-bar.empty .vol,
   .player-bar.empty .seek-group,
   .player-bar.empty .bar-right .icon-btn {
-    opacity: 0.4;
+    opacity: 0.6;
   }
 
   .now-group {
@@ -506,7 +506,7 @@
 
   .time {
     font-size: 10.5px;
-    color: var(--faint);
+    color: var(--text);
     min-width: 28px;
     text-align: center;
     font-variant-numeric: tabular-nums;
@@ -533,7 +533,7 @@
     flex-shrink: 0;
     width: 26px;
     height: 26px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: none;
     border-color: transparent;
     transform: rotate(45deg);
@@ -551,14 +551,13 @@
 
   .bar-right .icon-btn:hover:not(:disabled) {
     color: var(--text);
-    border-color: var(--line-strong);
-    background: var(--bg-raise);
+    background: var(--hover-surface);
+    border-color: var(--hover-border);
     box-shadow: var(--shadow-sm);
   }
 
   .bar-right .icon-btn.on {
     color: var(--accent);
-    background: var(--accent-soft);
   }
 
   .vol {

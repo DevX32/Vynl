@@ -159,7 +159,7 @@
         ]}
         onchange={(v) => (mode = v as "add" | "download")}
       />
-      <button class="icon-btn close-btn" onclick={onClose} aria-label={t("common.close")}>
+      <button class="icon-btn close-btn diamond small" onclick={onClose} aria-label={t("common.close")}>
         <X size={12} stroke-width={1.6} />
       </button>
     </div>

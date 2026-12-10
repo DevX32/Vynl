@@ -126,7 +126,7 @@
           <Play size={16} fill="currentColor" stroke-width={0} />
         </button>
         <button
-          class="icon-btn round"
+          class="icon-btn diamond"
           onclick={() => play(true)}
           disabled={tracks.length === 0}
           aria-label={t("common.shuffle")}
@@ -307,40 +307,7 @@
     opacity: 0.4;
     cursor: default;
   }
-
-  .icon-btn.round {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line-strong);
-    background: var(--bg-raise);
-    color: var(--dim);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      color 0.15s,
-      border-color 0.15s,
-      background 0.15s;
-  }
-
-  .icon-btn.round :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .icon-btn.round:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface);
-  }
-
-  .icon-btn.round:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-
-  .more {
+.more {
     display: flex;
     flex-direction: column;
     align-items: center;

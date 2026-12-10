@@ -74,7 +74,7 @@
         <span class="title display">{title}</span>
         {#if showClose}
           <button
-            class="icon-btn close-btn"
+            class="icon-btn close-btn diamond small"
             onclick={close}
             disabled={closeDisabled}
             aria-label={t("common.close")}

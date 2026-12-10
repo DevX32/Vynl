@@ -34,11 +34,11 @@
   --bg-solid: #0e0e10;
   --bg-raise-solid: #151519;
   --surface-solid: #131317;
-  --text: #f0f0f0;
-  --dim: #a3a3a3;
-  --faint: #7a7a7a;
-  --line: rgba(240, 240, 240, 0.03);
-  --line-strong: rgba(240, 240, 240, 0.07);
+  --text: #cad3f5;
+  --dim: #a5adcb;
+  --faint: #8087a2;
+  --line: rgba(202, 211, 245, 0.03);
+  --line-strong: rgba(202, 211, 245, 0.07);
   --accent: #8685ef;
   --accent-soft: rgba(134, 133, 239, 0.11);
   --accent-glow: rgba(134, 133, 239, 0.38);
@@ -51,14 +51,15 @@
   --accent-text: #161128;
   --vynl: #14141c;
   --vynl-disc: clamp(240px, 33vh, 360px);
-  --scrollbar: rgba(240, 240, 240, 0.12);
-  --scrollbar-hover: rgba(240, 240, 240, 0.22);
+  --scrollbar: rgba(202, 211, 245, 0.12);
+  --scrollbar-hover: rgba(202, 211, 245, 0.22);
   --placeholder-glow: rgba(134, 133, 239, 0.08);
   --placeholder-gradient:
     repeating-radial-gradient(circle at 50% 50%, var(--bg-raise) 0 2px, var(--bg) 2px 4px);
 
   --radius-xs: 2px;
   --radius-sm: 3px;
+  --radius-md: 6px;
   --radius: 10px;
   --radius-pill: 999px;
 
@@ -258,6 +259,35 @@ select {
   width: 26px;
   height: 26px;
   border-radius: var(--radius-sm);
+}
+
+.icon-btn.diamond {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--bg-raise);
+  transform: rotate(45deg);
+}
+
+.icon-btn.diamond svg {
+  transform: rotate(-45deg);
+}
+
+.icon-btn.diamond:hover {
+  color: var(--text);
+  background: var(--hover-surface);
+  border-color: var(--hover-border);
+  box-shadow: var(--shadow-sm);
+}
+
+.icon-btn.diamond.active,
+.icon-btn.diamond.on {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.icon-btn.diamond:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .dlg-input {

@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { Pause, Play, Repeat, Repeat1, Shuffle, SkipBack, SkipForward } from "lucide-svelte";
   import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
   import {
@@ -32,7 +32,7 @@
   aria-label={t("common.shuffle")}
   aria-pressed={getCurrentShuffle()}
 >
-  <Shuffle size={15} stroke-width={1.5} />
+  <Shuffle size={14} stroke-width={1.6} />
 </button>
 <button
   class="icon-btn"
@@ -40,7 +40,7 @@
   aria-label={t("player.previous")}
   disabled={!getCurrentTrack()}
 >
-  <SkipBack size={14} fill="currentColor" stroke-width={0} />
+  <SkipBack size={15} fill="currentColor" stroke-width={0} />
 </button>
 <button
   class="play-btn"
@@ -49,10 +49,10 @@
   disabled={!getCurrentTrack()}
 >
   <span class="p-icon" class:show={getIsTrackPlaying()}>
-    <Pause size={14} fill="currentColor" stroke-width={0} />
+    <Pause size={16} fill="currentColor" stroke-width={0} />
   </span>
   <span class="p-icon" class:show={!getIsTrackPlaying()}>
-    <Play size={14} fill="currentColor" stroke-width={0} />
+    <Play size={16} fill="currentColor" stroke-width={0} />
   </span>
 </button>
 <button
@@ -61,7 +61,7 @@
   aria-label={t("player.next")}
   disabled={!getCurrentTrack()}
 >
-  <SkipForward size={14} fill="currentColor" stroke-width={0} />
+  <SkipForward size={15} fill="currentColor" stroke-width={0} />
 </button>
 <button
   class="icon-btn small"
@@ -75,9 +75,9 @@
   aria-pressed={getCurrentLoop() !== "off"}
 >
   {#if getCurrentLoop() === "one"}
-    <Repeat1 size={15} stroke-width={1.5} />
+    <Repeat1 size={14} stroke-width={1.6} />
   {:else}
-    <Repeat size={15} stroke-width={1.5} />
+    <Repeat size={14} stroke-width={1.6} />
   {/if}
 </button>
 
@@ -86,7 +86,7 @@
     flex-shrink: 0;
     width: 32px;
     height: 32px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--bg-raise);
     border: 1px solid var(--line);
     color: var(--tc-icon-color, var(--faint));
@@ -100,20 +100,25 @@
       box-shadow 0.15s;
   }
 
+  .icon-btn.small {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px;
+  }
+
   .icon-btn :global(svg) {
     transform: rotate(-45deg);
   }
 
   .icon-btn:hover:not(:disabled) {
     color: var(--text);
-    border-color: var(--line-strong);
-    background: var(--bg-raise);
+    background: var(--hover-surface);
+    border-color: var(--hover-border);
     box-shadow: var(--shadow-sm);
   }
 
   .icon-btn.on {
     color: var(--accent);
-    background: var(--accent-soft);
   }
 
   .icon-btn:disabled {
@@ -126,7 +131,7 @@
     position: relative;
     width: 40px;
     height: 40px;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     background: var(--accent);
     color: var(--accent-text);
     display: flex;
