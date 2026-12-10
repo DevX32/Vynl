@@ -127,8 +127,10 @@ export function newJamCode(): string {
   return out;
 }
 
+const RELAY = "wss://vynl-listen.devx32.workers.dev";
+
 function relayBase(): string {
-  const raw = (import.meta.env.VITE_LISTEN_RELAY as string | undefined) || "ws://127.0.0.1:8787";
+  const raw = (import.meta.env.VITE_LISTEN_RELAY as string | undefined) || RELAY;
   return raw.replace(/\/$/, "");
 }
 
