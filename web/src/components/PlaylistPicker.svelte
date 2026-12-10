@@ -73,7 +73,7 @@
           {trackCount}
           {trackCount === 1 ? t("common.trackLc") : t("common.tracks")}
           {#if suggestedName}
-            \u00B7 {suggestedName}{/if}
+            · {suggestedName}{/if}
         </span>
       </div>
     </header>

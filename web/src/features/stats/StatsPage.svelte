@@ -129,7 +129,7 @@
                     <span
                       class="bar"
                       style:height={`${Math.max(3, (count / maxHour) * 100)}%`}
-                      title={`${String(hour).padStart(2, "0")}:00 Â· ${count}`}
+                      title={`${String(hour).padStart(2, "0")}:00 · ${count}`}
                     ></span>
                   </span>
                 {/each}
