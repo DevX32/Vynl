@@ -325,7 +325,7 @@
           oninput={(q) => (query = q)}
         />
         <button
-          class="play-btn"
+          class="page-play-btn"
           onclick={() => playAll(false)}
           disabled={hits.length === 0}
           aria-label={t("common.playAll")}
@@ -333,7 +333,7 @@
           <Play size={16} fill="currentColor" stroke-width={0} />
         </button>
         <button
-          class="shuffle-btn"
+          class="page-shuffle-btn"
           onclick={() => playAll(true)}
           disabled={hits.length === 0}
           aria-label={t("common.shuffle")}
@@ -532,74 +532,7 @@
     gap: 18px;
     margin-right: 16px;
   }
-
-  .play-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: none;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      transform 0.15s,
-      background 0.15s;
-  }
-
-  .play-btn :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .play-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 82%, #ffffff);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-
-  .play-btn:active:not(:disabled) {
-    transform: rotate(45deg) scale(0.92);
-  }
-
-  .play-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .shuffle-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--line-strong);
-    background: var(--bg-raise);
-    color: var(--dim);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      color 0.15s,
-      border-color 0.15s,
-      background 0.15s;
-  }
-
-  .shuffle-btn :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .shuffle-btn:hover:not(:disabled) {
-    color: var(--text);
-  }
-
-  .shuffle-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .tracks {
+.tracks {
     flex: 1;
     min-height: 0;
     overflow-y: auto;

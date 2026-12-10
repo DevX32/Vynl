@@ -169,7 +169,7 @@
             <span class="featured-title">{featuredTrack.title}</span>
             <span class="featured-artist">{featuredTrack.artist}</span>
           </div>
-          <div class="featured-play">
+          <div class="play-big featured-play">
             <Play size={16} fill="currentColor" stroke-width={0} />
           </div>
         </button>
@@ -370,36 +370,16 @@
     position: absolute;
     right: 22px;
     bottom: 22px;
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-md);
-    background: var(--accent);
-    color: var(--accent-text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: rotate(45deg);
-    transition:
-      background 0.15s,
-      transform 0.1s,
-      box-shadow 0.15s;
-  }
-
-  .featured-play :global(svg) {
-    transform: rotate(-45deg);
   }
 
   .featured:hover .featured-play {
     background: color-mix(in srgb, var(--accent) 82%, #ffffff);
-    transform: rotate(45deg);
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
   }
 
   .featured:active .featured-play {
     transform: rotate(45deg) scale(0.92);
-  }
-
-  .section {
+  }.section {
     margin-bottom: 28px;
   }
 
@@ -426,7 +406,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    padding: 7px 14px;
+    padding: 9px 14px;
     border-radius: var(--radius-sm);
     background: var(--bg-raise);
     border: 1px solid var(--line);

@@ -401,41 +401,6 @@
     gap: 18px;
     flex-shrink: 0;
   }
-
-  .play-big {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-sm);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: none;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      transform 0.15s,
-      background 0.15s;
-  }
-
-  .play-big :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .play-big:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 82%, #ffffff);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-
-  .play-big:active:not(:disabled) {
-    transform: rotate(45deg) scale(0.92);
-  }
-
-  .play-big:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
 .bio {
     display: flex;
     flex-direction: column;

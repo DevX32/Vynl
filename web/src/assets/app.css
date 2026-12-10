@@ -290,6 +290,107 @@ select {
   cursor: default;
 }
 
+.page-play-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: none;
+  cursor: pointer;
+  transform: rotate(45deg);
+  transition:
+    transform 0.15s,
+    background 0.15s;
+}
+
+.page-play-btn svg {
+  transform: rotate(-45deg);
+}
+
+.page-play-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 82%, #ffffff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.page-play-btn:active:not(:disabled) {
+  transform: rotate(45deg) scale(0.92);
+}
+
+.page-play-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.page-shuffle-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: var(--bg-raise);
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transform: rotate(45deg);
+  transition:
+    color 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.page-shuffle-btn svg {
+  transform: rotate(-45deg);
+}
+
+.page-shuffle-btn:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.page-shuffle-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.play-big {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: none;
+  cursor: pointer;
+  transform: rotate(45deg);
+  transition:
+    transform 0.15s,
+    background 0.15s;
+}
+
+.play-big svg {
+  transform: rotate(-45deg);
+}
+
+.play-big:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 82%, #ffffff);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.play-big:active:not(:disabled) {
+  transform: rotate(45deg) scale(0.92);
+}
+
+.play-big:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .dlg-input {
   width: 100%;
   padding: 8px 10px;

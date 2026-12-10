@@ -157,14 +157,14 @@
       />
       {#if playableSongs.length > 0}
         <button
-          class="play-btn"
+          class="page-play-btn"
           onclick={() => playList(playableSongs, false)}
           aria-label={t("common.playAll")}
         >
           <Play size={16} fill="currentColor" stroke-width={0} />
         </button>
         <button
-          class="shuffle-btn"
+          class="page-shuffle-btn"
           onclick={() => playList(playableSongs, true)}
           aria-label={t("common.shuffle")}
         >
@@ -178,13 +178,13 @@
     <div class="mix-heading mono">
       <span>{t("catalogue.madeForYou")}</span>
       <button
-        class="icon-btn small mix-refresh"
+        class="mix-refresh"
         class:busy={tasteLoading}
         onclick={retryTaste}
         disabled={tasteLoading}
         aria-label={t("catalogue.refreshMix")}
       >
-        <RefreshCw size={13} stroke-width={1.6} />
+        <RefreshCw size={15} stroke-width={1.6} />
       </button>
     </div>
   {/if}
@@ -356,6 +356,25 @@
     padding: 0 0 10px;
   }
 
+  .mix-refresh {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--faint);
+    cursor: pointer;
+    transition: color 0.12s;
+  }
+
+  .mix-refresh:hover:not(:disabled) {
+    color: var(--text);
+  }
+
+  .mix-refresh:disabled {
+    cursor: default;
+  }
+
   .mix-refresh.busy {
     animation: spin 0.85s linear infinite;
   }
@@ -390,75 +409,7 @@
     margin-left: auto;
     margin-top: 0;
   }
-
-  .play-btn {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: none;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      transform 0.15s,
-      background 0.15s;
-  }
-
-  .play-btn :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .play-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 82%, #ffffff);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-
-  .play-btn:active:not(:disabled) {
-    transform: rotate(45deg) scale(0.92);
-  }
-
-  .play-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .shuffle-btn {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--line-strong);
-    background: var(--bg-raise);
-    color: var(--dim);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      color 0.15s,
-      border-color 0.15s,
-      background 0.15s;
-  }
-
-  .shuffle-btn :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .shuffle-btn:hover:not(:disabled) {
-    color: var(--text);
-    background: var(--surface);
-  }
-
-  .shuffle-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .card-grid {
+.card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
     gap: 10px;
