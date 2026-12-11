@@ -510,8 +510,8 @@ export function toLyricLines(res: LyricsResult): LyricLine[] {
 }
 
 const DECORATION_ONLY_RE = /^[\s\p{P}\p{S}]+$/u;
-const WRAP_OPEN_RE = /^[[({<【（\s]*/;
-const WRAP_CLOSE_RE = /[\s:;,.·…~～\-–—_)\]}>）】]*$/;
+const WRAP_OPEN_RE = /^[\[({<【（\s♪♫♩♬*]*/u;
+const WRAP_CLOSE_RE = /[\s:;,.·…~～\-–—_)\]}>\uff09】♪♫♩♬*]*$/u;
 const INSTRUMENTAL_WORD_RE =
   /^(?:instrumental|inst\.?|interlude|intermission|outro|intro|solo|break|bridge|build[\s._-]?up|fade[\s._-]?(?:out|in)|prelude|postlude|reprise|silence|soundcheck|music)$/i;
 const INSTRUMENTAL_PHRASE_RE =

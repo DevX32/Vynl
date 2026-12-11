@@ -1532,7 +1532,51 @@ fn is_instrumental_line(text: &str) -> bool {
         return true;
     }
     let stripped = t
-        .trim_matches(|c: char| "[](){}<>【】（） \t:;,.·…~～-_—".contains(c))
+        .trim_matches(|c: char| {
+            matches!(
+                c,
+                '[' | ']'
+                    | '('
+                    | ')'
+                    | '{'
+                    | '}'
+                    | '<'
+                    | '>'
+                    | '*'
+                    | ' '
+                    | '\t'
+                    | ':'
+                    | ';'
+                    | ','
+                    | '.'
+                    | '\''
+                    | '"'
+                    | '`'
+                    | '~'
+                    | '-'
+                    | '_'
+                    | '!'
+                    | '?'
+                    | '/'
+                    | '\\'
+                    | '|'
+                    | '#'
+                    | '%'
+                    | '\u{3010}'
+                    | '\u{3011}'
+                    | '\u{ff08}'
+                    | '\u{ff09}'
+                    | '\u{00b7}'
+                    | '\u{2026}'
+                    | '\u{ff5e}'
+                    | '\u{2013}'
+                    | '\u{2014}'
+                    | '\u{266a}'
+                    | '\u{266b}'
+                    | '\u{2669}'
+                    | '\u{266c}'
+            )
+        })
         .trim();
     if stripped.is_empty() {
         return true;
@@ -1550,9 +1594,13 @@ fn is_instrumental_line(text: &str) -> bool {
             | "bridge"
             | "silence"
             | "music"
+            | "no lyrics"
+            | "end of song"
     ) || lower.starts_with("instrumental ")
+        || lower.starts_with("music ")
         || lower.ends_with(" solo")
-        || lower == "no lyrics"
+        || lower.ends_with(" break")
+        || lower.ends_with(" interlude")
 }
 
 pub async fn translate_lines(
