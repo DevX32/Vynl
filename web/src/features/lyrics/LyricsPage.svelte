@@ -963,10 +963,6 @@
     display: grid;
     grid-template-rows: 1fr;
     transform-origin: center;
-    text-wrap: balance;
-    overflow-wrap: break-word;
-    content-visibility: auto;
-    contain-intrinsic-size: auto 64px;
     transition:
       grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1),
       margin 0.32s cubic-bezier(0.22, 1, 0.36, 1),
@@ -986,7 +982,7 @@
   .line.active {
     color: var(--text);
     font-weight: 600;
-    transform: scale(1.06);
+    transform: scale(1.12);
     will-change: transform;
   }
   .line.before {
