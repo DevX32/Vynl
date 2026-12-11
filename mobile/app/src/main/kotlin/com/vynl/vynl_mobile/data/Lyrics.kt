@@ -227,8 +227,8 @@ fun wordFill(words: List<LyricWord>, index: Int, positionMs: Long): Float {
 }
 
 private val SYMBOLS_ONLY = Regex("^[\\s\\p{P}\\p{S}]+$")
-private val WRAP_OPEN = Regex("^[\\[({<【（\\s]+")
-private val WRAP_CLOSE = Regex("[\\s:;,.·…~～\\-–—_)\\]}>）】]+$")
+private val WRAP_OPEN = Regex("^[\\[({<\u3010\uff08\\s\u266a\u266b\u2669\u266c*]+")
+private val WRAP_CLOSE = Regex("[\\s:;,.·\u2026~\uff5e\\-\u2013\u2014_)\\]}>\uff09\u3011\u266a\u266b\u2669\u266c*]+$")
 private val STAMP_RE = Regex("\\[[ \\t]*(\\d{1,3}):(\\d{1,2})(?::(\\d{1,4}))?(?:[.,](\\d{1,4}))?[ \\t]*]")
 private val WORD_TAG_RE = Regex("<[ \\t]*(\\d{1,3}):(\\d{1,2})(?::(\\d{1,4}))?(?:[.,](\\d{1,4}))?[ \\t]*>")
 private val WHITESPACE_RE = Regex("\\s+")
