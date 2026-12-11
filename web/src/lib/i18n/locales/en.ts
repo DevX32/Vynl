@@ -147,7 +147,7 @@ export const en = {
     stageSave: "Creating the playlist",
     destination: "Destination",
     existingPlaylist: "Existing playlist",
-    createAndAdd: "Create & move {n} tracks",
+    createAndAdd: "Create",
     filter: "Filter playlists",
     importFailed: "Could not move that playlist",
     notPlaylist: "That link is not supported.",

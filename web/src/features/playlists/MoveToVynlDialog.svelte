@@ -399,7 +399,7 @@
             onclick={submitCreate}
           >
             <span>
-              {t("moveToVynl.createAndAdd", { n: collection.tracks.length })}
+              {t("moveToVynl.createAndAdd")}
             </span>
           </Button>
         </div>

@@ -140,7 +140,8 @@ export const de = {
     filter: "Playlists filtern",
   },
   moveToVynl: {
-    description: "Füge einen öffentlichen Playlist-Link ein. Titel werden erkannt und zu Vynl hinzugefügt.",
+    description:
+      "Füge einen öffentlichen Playlist-Link ein. Titel werden erkannt und zu Vynl hinzugefügt.",
     placeholder: "Playlist-Link einfügen",
     continue: "Verschieben",
     stages: "Importschritte",
@@ -149,7 +150,7 @@ export const de = {
     stageSave: "Playlist wird erstellt",
     destination: "Ziel",
     existingPlaylist: "Vorhandene Playlist",
-    createAndAdd: "Erstellen & {n} Titel verschieben",
+    createAndAdd: "Erstellen",
     filter: "Playlists filtern",
     importFailed: "Diese Playlist konnte nicht verschoben werden",
     notPlaylist: "Dieser Link wird nicht unterstützt.",
@@ -337,7 +338,8 @@ export const de = {
     clearCacheHint:
       "Lösche zwischengespeicherte Cover, gestreamtes Audio und Suchdaten. Deine Bibliothek und Downloads bleiben erhalten.",
     clearCacheTitle: "Cache leeren?",
-    clearCacheBody: "Zwischengespeicherte Cover, Audio- und Suchdaten werden gelöscht. Deine Bibliothek und Downloads bleiben sicher.",
+    clearCacheBody:
+      "Zwischengespeicherte Cover, Audio- und Suchdaten werden gelöscht. Deine Bibliothek und Downloads bleiben sicher.",
     cacheClearing: "Wird geleert",
     cacheCleared: "Cache geleert. {mb} MB freigegeben.",
     cacheClearFailed: "Cache konnte nicht geleert werden: {error}",
@@ -369,7 +371,8 @@ export const de = {
   downloads: {
     hint: "Songs in deinem Musikordner. Streaming aus dem Katalog zählt nicht als Download – nur Dateien auf der Festplatte.",
     removeAll: "Alle heruntergeladenen Songs entfernen",
-    removeAllHint: "Löscht alle Audiodateien im Musikordner (auch eigene). Songtexte und Playlist-Einträge werden auch bereinigt. Nicht rückgängig.",
+    removeAllHint:
+      "Löscht alle Audiodateien im Musikordner (auch eigene). Songtexte und Playlist-Einträge werden auch bereinigt. Nicht rückgängig.",
     removeAllConfirm: "Alle löschen",
     removeAllTitle: "Alle heruntergeladenen Songs entfernen?",
     removeAllBody:

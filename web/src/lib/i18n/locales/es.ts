@@ -149,7 +149,7 @@ export const es = {
     stageSave: "Creando la lista",
     destination: "Destino",
     existingPlaylist: "Lista existente",
-    createAndAdd: "Crear y mover {n} pistas",
+    createAndAdd: "Crear",
     filter: "Filtrar listas",
     importFailed: "No se pudo mover esa lista",
     notPlaylist: "Ese enlace no es compatible.",
@@ -371,7 +371,8 @@ export const es = {
   downloads: {
     hint: "Canciones guardadas en tu carpeta de música. Reproducir desde el catálogo no cuenta como descarga: solo los archivos en disco.",
     removeAll: "Eliminar todas las canciones descargadas",
-    removeAllHint: "Borra todos los audios de tu carpeta de música (incluidos los tuyos). También limpia letras y listas. No se puede deshacer.",
+    removeAllHint:
+      "Borra todos los audios de tu carpeta de música (incluidos los tuyos). También limpia letras y listas. No se puede deshacer.",
     removeAllConfirm: "Eliminar todo",
     removeAllTitle: "¿Eliminar todas las canciones descargadas?",
     removeAllBody:

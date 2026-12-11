@@ -31,7 +31,7 @@ const THEME_BG_IMAGE_KEY = "vynl.themeBgImage";
 const THEME_BG_BLUR_KEY = "vynl.themeBgBlur";
 const THEME_BG_DIM_KEY = "vynl.themeBgDim";
 const THEME_BG_DYNAMIC_KEY = "vynl.themeBgDynamic";
-const DEFAULT_CUSTOM_BG = "https://i.postimg.cc/0j6xTkP3/helloworld.jpg";
+const DEFAULT_CUSTOM_BG = "/default-bg.webp";
 export const DEFAULT_THEME: ThemeId = "vynl";
 
 export function getThemeBgImage(): string {
@@ -219,7 +219,7 @@ export function setDynamicBgCover(cover: string): void {
 export function applyBgImage(themeId: ThemeId, override?: string): void {
   const isMini = typeof window !== "undefined" && window.location.hash.startsWith("#mini");
   const dynamic = getThemeBgDynamic() && _dynamicCover;
-  const base = override ?? (dynamic ? _dynamicCover : (getThemeBgImage() || DEFAULT_CUSTOM_BG));
+  const base = override ?? (dynamic ? _dynamicCover : getThemeBgImage() || DEFAULT_CUSTOM_BG);
   const img = !isMini && themeId === "custom" ? base : "";
   const blur = !isMini && themeId === "custom" ? getThemeBgBlur() : 0;
   const dim = !isMini && themeId === "custom" ? getThemeBgDim() : 50;

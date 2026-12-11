@@ -1,29 +1,19 @@
-use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
-use hmac::{Hmac, Mac};
 use once_cell::sync::Lazy;
-use reqwest::{Client, StatusCode};
+use reqwest::Client;
 use serde_json::{Value, json};
-use sha1::Sha1;
 
 use crate::commands::types::*;
 
-type HmacSha1 = Hmac<Sha1>;
-
-const SECRETS_URL: &str =
-    "https://code.thetadev.de/ThetaDev/spotify-secrets/raw/branch/main/secrets/secretDict.json";
-
-const FALLBACK_TOTP_VERSION: u32 = 18;
-const FALLBACK_TOTP_SECRET: &[u8] = &[
-    70, 60, 33, 57, 92, 120, 90, 33, 32, 62, 62, 55, 126, 93, 66, 35, 108, 68,
-];
-
 const FETCH_PLAYLIST_HASH: &str =
-    "bb67e0af06e8d6f52b531f97468ee4acd44cd0f82b988e15c2ea47b1148efc77";
-const GET_ALBUM_HASH: &str = "b9bfabef66ed756e5e13f68a942deb60bd4125ec1f1be8cc42769dc0259b4b10";
+    "9d10e82a075b6d371a5a8161fc8b1b802ca55971d52bb79d127a0251a432c57e";
+const GET_ALBUM_HASH: &str = "0b6ce3511e1b02e4a40fa95440f992acbe85080eb308af9194322d708fc1914f";
+const SEARCH_DESKTOP_HASH: &str =
+    "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc";
 
+const TOKEN_SOURCE_URL: &str = "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M";
 const PAGE_SIZE: u32 = 50;
 const GQL_PAGE_CONCURRENCY: usize = 3;
 pub const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -34,16 +24,8 @@ struct CachedSession {
     created_at: Instant,
 }
 
-struct CachedSecret {
-    version: u32,
-    key_bytes: Vec<u8>,
-    fetched_at: Instant,
-}
-
 static CACHED_SESSION: Lazy<Mutex<Option<CachedSession>>> = Lazy::new(|| Mutex::new(None));
-static CACHED_SECRET: Lazy<Mutex<Option<CachedSecret>>> = Lazy::new(|| Mutex::new(None));
 const SESSION_MAX_AGE: Duration = Duration::from_secs(300);
-const SECRET_MAX_AGE: Duration = Duration::from_secs(3600);
 
 pub fn build_client(ua: &str, timeout_secs: u64) -> Result<Client, String> {
     Client::builder()
@@ -53,83 +35,17 @@ pub fn build_client(ua: &str, timeout_secs: u64) -> Result<Client, String> {
         .map_err(|e| format!("Failed to build HTTP client: {e}"))
 }
 
-fn transform_secret(secret_bytes: &[u8]) -> Vec<u8> {
-    secret_bytes
-        .iter()
-        .enumerate()
-        .map(|(i, &b)| b ^ (((i as u8) % 33) + 9))
-        .collect()
-}
-
-async fn fetch_latest_totp_secret(client: &Client) -> (u32, Vec<u8>) {
-    {
-        let cache = CACHED_SECRET.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(ref cached) = *cache
-            && cached.fetched_at.elapsed() < SECRET_MAX_AGE
-            && !cached.key_bytes.is_empty()
-        {
-            return (cached.version, cached.key_bytes.clone());
-        }
-    }
-
-    if let Ok(resp) = client.get(SECRETS_URL).send().await {
-        if resp.status().is_success()
-            && let Ok(secrets) = resp.json::<HashMap<String, Vec<u8>>>().await
-            && let Some((ver_str, secret)) = secrets
-                .iter()
-                .max_by_key(|(k, _)| k.parse::<u32>().unwrap_or(0))
-            && let Ok(ver) = ver_str.parse::<u32>()
-        {
-            let key_bytes = transform_secret(secret);
-            if !key_bytes.is_empty() {
-                let mut cache = CACHED_SECRET.lock().unwrap_or_else(|e| e.into_inner());
-                *cache = Some(CachedSecret {
-                    version: ver,
-                    key_bytes: key_bytes.clone(),
-                    fetched_at: Instant::now(),
-                });
-                log::warn!("[Vynl] Fetched TOTP secret v{ver} from community endpoint");
-                return (ver, key_bytes);
-            }
-        }
-        log::warn!("[Vynl] Failed to fetch TOTP secret from community endpoint, using fallback");
-    } else {
-        log::warn!("[Vynl] Could not reach TOTP secrets endpoint, using fallback");
-    }
-
-    (
-        FALLBACK_TOTP_VERSION,
-        transform_secret(FALLBACK_TOTP_SECRET),
-    )
-}
-
-fn generate_totp_from_key(key_bytes: &[u8], offset_secs: i64) -> Result<String, String> {
-    let epoch = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| format!("Time error: {e}"))?;
-    let secs = epoch.as_secs() as i64 + offset_secs;
-    let counter = ((secs / 30) as u64).to_be_bytes();
-
-    let mut mac = HmacSha1::new_from_slice(key_bytes).map_err(|e| format!("HMAC error: {e}"))?;
-    mac.update(&counter);
-    let result = mac.finalize().into_bytes();
-
-    let off = (result[19] & 0x0F) as usize;
-    let code_bytes = &result[off..off + 4];
-    let code = ((code_bytes[0] as u32 & 0x7f) << 24)
-        | ((code_bytes[1] as u32) << 16)
-        | ((code_bytes[2] as u32) << 8)
-        | (code_bytes[3] as u32);
-    let otp = format!("{:06}", code % 1_000_000);
-
-    Ok(otp)
-}
-
 #[derive(Clone)]
 pub struct Session {
     pub access_token: String,
-    pub client_token: String,
-    pub client_version: String,
+}
+
+fn extract_access_token(html: &str) -> Option<String> {
+    let marker = "\"accessToken\":\"";
+    let start = html.find(marker)? + marker.len();
+    let end = html[start..].find('"')?;
+    let token = &html[start..start + end];
+    (!token.is_empty()).then(|| token.to_string())
 }
 
 pub async fn init_session(client: &Client) -> Result<Session, String> {
@@ -142,35 +58,27 @@ pub async fn init_session(client: &Client) -> Result<Session, String> {
         }
     }
 
-    let (access_token, client_id, cookies) = get_access_token(client).await?;
-
-    let device_id = cookies
-        .get("sp_t")
-        .cloned()
-        .unwrap_or_else(|| "vynl-device".to_string());
-
-    let session_page = client
-        .get("https://open.spotify.com")
+    let resp = client
+        .get(TOKEN_SOURCE_URL)
         .header("User-Agent", UA)
         .send()
         .await
         .map_err(|e| format!("Session init failed: {e}"))?;
 
-    let body_bytes = crate::services::common::util::read_body_limited(
-        session_page,
+    let status = resp.status();
+    let body = crate::services::common::util::read_body_limited(
+        resp,
         crate::services::common::util::MAX_BODY_BYTES,
     )
-    .await
-    .unwrap_or_default();
-    let body = String::from_utf8(body_bytes).unwrap_or_default();
-    let client_version = extract_client_version(&body);
-
-    let client_token = get_client_token(client, &client_id, &device_id, &client_version).await?;
+    .await?;
+    if !status.is_success() {
+        return Err(format!("Session init failed: HTTP {status}"));
+    }
+    let html = String::from_utf8_lossy(&body);
 
     let session = Session {
-        access_token,
-        client_token,
-        client_version,
+        access_token: extract_access_token(&html)
+            .ok_or("Session init failed: no access token found")?,
     };
 
     {
@@ -182,103 +90,6 @@ pub async fn init_session(client: &Client) -> Result<Session, String> {
     }
 
     Ok(session)
-}
-
-fn extract_client_version(html: &str) -> String {
-    if let Some(start) = html.find("clientVersion") {
-        let slice = &html[start..];
-        if let Some(colon) = slice.find(':') {
-            let after = &slice[colon + 1..].trim_start();
-            if let Some(after_q) = after.strip_prefix('"')
-                && let Some(end) = after_q.find('"')
-            {
-                return after_q[..end].to_string();
-            }
-        }
-    }
-    "1.2.52.0".to_string()
-}
-
-fn token_failure_message(status: StatusCode, body: &str) -> String {
-    let lower = body.to_ascii_lowercase();
-    if lower.contains("not permitted") || lower.contains("developer terms") {
-        return "This service blocked the request.".to_string();
-    }
-    if status == StatusCode::TOO_MANY_REQUESTS {
-        return "Too many sign-in attempts. Try again in a moment.".to_string();
-    }
-    if status.is_client_error() {
-        return "The service rejected the sign-in request.".to_string();
-    }
-    format!(
-        "The service could not be reached (HTTP {}).",
-        status.as_u16()
-    )
-}
-
-async fn get_access_token(
-    client: &Client,
-) -> Result<(String, String, std::collections::HashMap<String, String>), String> {
-    let (totp_version, key_bytes) = fetch_latest_totp_secret(client).await;
-
-    let windows: [i64; 5] = [-60, -30, 0, 30, 60];
-    let mut last_err = String::new();
-
-    for offset in &windows {
-        let totp_code = generate_totp_from_key(&key_bytes, *offset)?;
-        log::warn!(
-            "[Vynl] fetching access token (version: {totp_version}, offset: {offset}, key_len: {})",
-            key_bytes.len()
-        );
-
-        let url = format!(
-            "https://open.spotify.com/api/token?reason=init&productType=web-player&totp={}&totpVer={}&totpServer={}",
-            totp_code, totp_version, totp_code
-        );
-
-        let resp = client
-            .get(&url)
-            .header("User-Agent", UA)
-            .header("Content-Type", "application/json;charset=UTF-8")
-            .send()
-            .await
-            .map_err(|e| format!("Access token request failed: {e}"))?;
-
-        let status = resp.status();
-        let mut cookies = std::collections::HashMap::new();
-        for cookie in resp.cookies() {
-            cookies.insert(cookie.name().to_string(), cookie.value().to_string());
-        }
-
-        if status.is_success() {
-            let data: Value = read_json(resp).await?;
-
-            let access_token = data
-                .get("accessToken")
-                .and_then(|v| v.as_str())
-                .ok_or("No accessToken in response")?
-                .to_string();
-            let client_id = data
-                .get("clientId")
-                .and_then(|v| v.as_str())
-                .ok_or("No clientId in response")?
-                .to_string();
-
-            return Ok((access_token, client_id, cookies));
-        }
-
-        let body = error_body(resp).await;
-        log::warn!("[Vynl] access token request failed: HTTP {status}");
-        last_err = token_failure_message(status, &body);
-        if body.to_ascii_lowercase().contains("not permitted")
-            || body.to_ascii_lowercase().contains("developer terms")
-        {
-            return Err(last_err);
-        }
-        tokio::time::sleep(Duration::from_millis(800)).await;
-    }
-
-    Err(last_err)
 }
 
 async fn read_json(resp: reqwest::Response) -> Result<Value, String> {
@@ -299,53 +110,6 @@ async fn error_body(resp: reqwest::Response) -> String {
         .unwrap_or_default()
 }
 
-async fn get_client_token(
-    client: &Client,
-    client_id: &str,
-    device_id: &str,
-    client_version: &str,
-) -> Result<String, String> {
-    let payload = json!({
-        "client_data": {
-            "client_version": client_version,
-            "client_id": client_id,
-            "js_sdk_data": {
-                "device_brand": "unknown",
-                "device_model": "unknown",
-                "os": "windows",
-                "os_version": "NT 10.0",
-                "device_id": device_id,
-                "device_type": "computer"
-            }
-        }
-    });
-
-    let resp = client
-        .post("https://clienttoken.spotify.com/v1/clienttoken")
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json")
-        .header("User-Agent", UA)
-        .json(&payload)
-        .send()
-        .await
-        .map_err(|e| format!("Client token request failed: {e}"))?;
-
-    let status = resp.status();
-    if !status.is_success() {
-        let body = error_body(resp).await;
-        log::warn!("[Vynl] Client token HTTP {status}: {body}");
-        return Err(token_failure_message(status, &body));
-    }
-
-    let data: Value = read_json(resp).await?;
-
-    data.get("granted_token")
-        .and_then(|gt| gt.get("token"))
-        .and_then(|t| t.as_str())
-        .map(|s| s.to_string())
-        .ok_or_else(|| "No token in client token response".to_string())
-}
-
 pub async fn graphql_query(
     client: &Client,
     session: &Session,
@@ -355,8 +119,6 @@ pub async fn graphql_query(
         let resp = client
             .post("https://api-partner.spotify.com/pathfinder/v2/query")
             .header("Authorization", format!("Bearer {}", session.access_token))
-            .header("Client-Token", &session.client_token)
-            .header("Spotify-App-Version", &session.client_version)
             .header("Content-Type", "application/json")
             .header("User-Agent", UA)
             .json(payload)
@@ -382,8 +144,13 @@ pub async fn graphql_query(
         }
 
         if !status.is_success() {
-            let _body = error_body(resp).await;
-            return Err(format!("GraphQL HTTP {status}"));
+            let body = error_body(resp).await;
+            let hint = if body.contains("PersistedQueryNotFound") {
+                " (stale Spotify query hash)"
+            } else {
+                ""
+            };
+            return Err(format!("GraphQL HTTP {status}{hint}"));
         }
 
         return read_json(resp).await;
@@ -800,11 +567,15 @@ fn extract_from_sources(val: Option<&Value>) -> Option<String> {
 
     let mut best_url = None;
     let mut best_width: u64 = 0;
+    let mut fallback: Option<String> = None;
 
     for source in sources {
         let Some(url) = source.get("url").and_then(|v| v.as_str()) else {
             continue;
         };
+        if fallback.is_none() {
+            fallback = Some(url.to_string());
+        }
         let width = source
             .get("width")
             .or_else(|| source.get("maxWidth"))
@@ -822,7 +593,7 @@ fn extract_from_sources(val: Option<&Value>) -> Option<String> {
         }
     }
 
-    best_url
+    best_url.or(fallback)
 }
 
 fn extract_url_from_object(val: &Value) -> Option<String> {
@@ -856,7 +627,7 @@ pub async fn search_tracks(
         "extensions": {
             "persistedQuery": {
                 "version": 1,
-                "sha256Hash": "3c9d3f60dac5dea3876b6db3f534192b1c1d90032c4233c1bbaba526db41eb31"
+                "sha256Hash": SEARCH_DESKTOP_HASH
             }
         }
     });
@@ -864,8 +635,6 @@ pub async fn search_tracks(
     let resp = http
         .post("https://api-partner.spotify.com/pathfinder/v2/query")
         .header("Authorization", format!("Bearer {}", session.access_token))
-        .header("Client-Token", &session.client_token)
-        .header("Spotify-App-Version", &session.client_version)
         .header("Content-Type", "application/json")
         .header("Accept", "application/json")
         .header("User-Agent", UA)
@@ -978,4 +747,16 @@ pub async fn search_tracks(
 
     results.truncate(limit as usize);
     Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::extract_access_token;
+
+    #[test]
+    fn extracts_access_token_from_embed_html() {
+        let html = r#"{"settings":{"session":{"accessToken":"BQ123","isAnonymous":true}}}"#;
+        assert_eq!(extract_access_token(html).as_deref(), Some("BQ123"));
+        assert_eq!(extract_access_token("no token here"), None);
+    }
 }
