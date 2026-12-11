@@ -182,7 +182,7 @@ impl StreamCache {
         if !state.dirty {
             return;
         }
-        if let Ok(bytes) = serde_json::to_vec_pretty(&state.index) {
+        if let Ok(bytes) = serde_json::to_vec(&state.index) {
             let tmp = self.index_path().with_extension("json.tmp");
             let target = self.index_path();
             if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, &target).is_ok() {

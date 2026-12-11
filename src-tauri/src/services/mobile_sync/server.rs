@@ -566,8 +566,10 @@ fn streamed_entries(playlist: &crate::commands::types::Playlist) -> Vec<MobileSt
     out
 }
 
-async fn sync_manifest(State(state): State<SharedState>) -> Json<Vec<MobileSyncManifestEntry>> {
-    Json(cached_manifest(&state).await.as_ref().clone())
+async fn sync_manifest(
+    State(state): State<SharedState>,
+) -> Json<Arc<Vec<MobileSyncManifestEntry>>> {
+    Json(cached_manifest(&state).await)
 }
 
 async fn track_audio(

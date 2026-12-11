@@ -408,7 +408,7 @@ pub fn record_source_url(user_data_dir: &Path, track_path: &Path, source_url: &s
         source_url.to_string(),
     );
     let path = source_map_path(user_data_dir);
-    let _ = crate::services::common::util::write_json(&path, &map);
+    let _ = crate::services::common::util::write_json_compact(&path, &map);
 }
 
 pub fn load_cache(user_data_dir: &Path) -> Option<Vec<LibraryTrack>> {
@@ -431,7 +431,7 @@ pub fn load_cache(user_data_dir: &Path) -> Option<Vec<LibraryTrack>> {
 
 fn save_cache(user_data_dir: &Path, tracks: &[LibraryTrack]) {
     let path = cache_path(user_data_dir);
-    let _ = crate::services::common::util::write_json(&path, &tracks);
+    let _ = crate::services::common::util::write_json_compact(&path, &tracks);
     if let (Ok(mt), Ok(mut g)) = (
         fs::metadata(&path).and_then(|m| m.modified()),
         lib_cache().lock(),

@@ -920,6 +920,8 @@ pub async fn catalogue_download_tracks(
 
     let mut done: u64 = 0;
     let mut playlist: Option<Playlist> = None;
+    let mut disk_index: Option<HashMap<String, Vec<(f64, PathBuf)>>> = None;
+    let mut resolved_items: Vec<(String, String)> = Vec::new();
     for item in &items {
         let mut path = item.path.clone();
         if !path.is_file() {
@@ -929,7 +931,9 @@ pub async fn catalogue_download_tracks(
             }
         }
         if !path.is_file() {
-            match acquisition::find_song_on_disk(output, &user_data, &item.meta, None) {
+            let index = disk_index
+                .get_or_insert_with(|| acquisition::existing_song_paths(output, &user_data));
+            match acquisition::find_song_on_disk(output, &user_data, &item.meta, Some(&*index)) {
                 Some(found) => path = found,
                 None => {
                     failed += 1;
@@ -937,19 +941,17 @@ pub async fn catalogue_download_tracks(
                 }
             }
         }
-        match playlists::add_local_replacing_stream(
-            output,
-            &resolved.id,
-            &path.to_string_lossy(),
-            &item.video_id,
-        ) {
+        resolved_items.push((path.to_string_lossy().to_string(), item.video_id.clone()));
+    }
+    if !resolved_items.is_empty() {
+        match playlists::add_local_replacing_streams(output, &resolved.id, &resolved_items) {
             Ok(updated) => {
+                done = resolved_items.len() as u64;
                 playlist = Some(updated);
-                done += 1;
             }
             Err(e) => {
-                log::warn!("[catalogue] batch add failed for {}: {e}", item.video_id);
-                failed += 1;
+                log::warn!("[catalogue] batch add failed: {e}");
+                failed += resolved_items.len() as u64;
             }
         }
     }

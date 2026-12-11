@@ -141,8 +141,9 @@ if (typeof window !== "undefined" && !IS_MINI) {
   const mediaTimer = window.setInterval(() => {
     const np = getCurrentTrack();
     if (!np) return;
-    if (Date.now() - getLastMediaSentAt() < 1_000) return;
-    syncMedia(np, getIsTrackPlaying(), getCurrentTime());
+    const playing = getIsTrackPlaying();
+    if (Date.now() - getLastMediaSentAt() < (playing ? 1_000 : 15_000)) return;
+    syncMedia(np, playing, getCurrentTime());
   }, 1_000);
   const unlistenMediaControl = vynl.onMediaControl(handleMediaControl, () => {
     void vynl.mediaControlsReady().catch(() => {});
