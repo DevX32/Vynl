@@ -69,7 +69,8 @@
   const error = $derived(getLyricsError());
   const playing = $derived(getIsTrackPlaying());
   const hasRoman = $derived(lines.some((l) => !!l.roman && l.roman.trim() !== ""));
-  const hasContent = $derived(lines.some((l) => l.text.trim() !== "" || isInstrumental(l.text)));
+  const hasContent = $derived(lines.some((l) => l.text.trim() !== "" && !isInstrumental(l.text)));
+  const allInstrumental = $derived(lines.length > 0 && lines.every((l) => isInstrumental(l.text)));
 
   function readAutoScroll(): boolean {
     if (typeof localStorage === "undefined") return true;
@@ -529,6 +530,10 @@
           <div class="empty mono" transition:fade={{ duration: 120 }}>
             {t("lyrics.emptyLyricsFile")}
           </div>
+        {:else if allInstrumental}
+          <div class="empty empty-state" transition:fade={{ duration: 120 }}>
+            <div class="empty-title display">{t("lyrics.instrumental")}</div>
+          </div>
         {:else}
           {#each lines as line, i (i)}
             {@const active = i === activeIndex}
@@ -943,6 +948,10 @@
     display: grid;
     grid-template-rows: 1fr;
     transform-origin: center;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 64px;
     transition:
       grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1),
       margin 0.32s cubic-bezier(0.22, 1, 0.36, 1),
@@ -962,7 +971,7 @@
   .line.active {
     color: var(--text);
     font-weight: 600;
-    transform: scale(1.12);
+    transform: scale(1.06);
     will-change: transform;
   }
   .line.before {
