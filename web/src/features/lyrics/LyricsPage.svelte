@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ClipboardPaste, Copy, Keyboard, Search, Settings2, X } from "lucide-svelte";
+  import { ClipboardPaste, Copy, Keyboard, RotateCcw, Search, Settings2, X } from "lucide-svelte";
   import { cubicOut } from "svelte/easing";
   import { fade, fly } from "svelte/transition";
   import { t, getLocale } from "@lib/i18n";
@@ -19,6 +19,7 @@
     getLyricsSynced,
     isInstrumental,
     loadLyrics,
+    resetLyrics,
     translateCurrentLyrics,
   } from "@state/lyrics.svelte";
   import { startClock, stopClock } from "@state/media-clock.svelte";
@@ -467,6 +468,20 @@
                 {t("lyrics.paste")}
               </button>
             </div>
+            {#if result}
+              <div class="settings-row">
+                <button
+                  class="btn-ghost settings-action mono"
+                  onclick={async () => {
+                    settingsOpen = false;
+                    await resetLyrics();
+                  }}
+                >
+                  <RotateCcw size={13} stroke-width={1.5} />
+                  {t("lyrics.resetLyrics")}
+                </button>
+              </div>
+            {/if}
             <div class="settings-row">
               <button class="btn-ghost settings-action mono" onclick={() => open("help")}>
                 <Keyboard size={13} stroke-width={1.5} />

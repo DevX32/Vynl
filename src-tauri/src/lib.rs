@@ -462,6 +462,7 @@ pub fn run() {
             commands::lyrics_fetch,
             commands::lyrics_embed,
             commands::lyrics_save,
+            commands::lyrics_clear,
             commands::lyrics_search,
             commands::lyrics_translate,
             commands::rpc_update,

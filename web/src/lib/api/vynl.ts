@@ -170,6 +170,8 @@ export const vynl = {
     text: string;
   }): Promise<void> => cmd("lyrics_save", payload),
 
+  lyricsClear: (file: string): Promise<void> => cmd("lyrics_clear", { file }),
+
   lyricsSearch: (opts: {
     query: string;
     trackName?: string;

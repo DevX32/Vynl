@@ -72,12 +72,13 @@
 
   function apply(item: LrcSearchResult): void {
     const text = item.syncedLyrics ?? item.plainLyrics ?? "";
-    if (!text) return;
+    if (!text && !item.instrumental) return;
+    const value = text || "Instrumental";
     const result: LyricsResult = {
-      kind: lyricsKindOf(text),
-      text,
+      kind: text ? lyricsKindOf(text) : "txt",
+      text: value,
       source: "remote",
-      translation: item.translation ?? null,
+      ...(text ? { translation: item.translation ?? null } : {}),
     };
     setLyricsManual(result, toLyricLines(result));
     onClose();
@@ -190,7 +191,12 @@
                   <Button variant="ghost" size="sm" onclick={() => (selectedId = null)}>
                     {t("common.cancel")}
                   </Button>
-                  <Button variant="primary" size="sm" onclick={() => apply(item)} disabled={!text}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onclick={() => apply(item)}
+                    disabled={!text && !item.instrumental}
+                  >
                     {t("lyrics.apply")}
                   </Button>
                 </div>

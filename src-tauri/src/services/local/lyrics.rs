@@ -176,6 +176,14 @@ pub fn save_manual_lyrics(file: &str, kind: LyricsKind, text: &str) -> Result<()
     Ok(())
 }
 
+pub fn clear_manual_lyrics(file: &str) -> Result<(), String> {
+    for ext in ["lrc", "ttml", "txt"] {
+        let _ = fs::remove_file(sidecar_path(file, ext));
+        let _ = fs::remove_file(legacy_sidecar_path(file, ext));
+    }
+    Ok(())
+}
+
 pub fn embed_lyrics(file: &str, text: &str) -> Result<(), String> {
     crate::services::media::audio::embed_lyrics(Path::new(file), text)
 }
@@ -360,6 +368,10 @@ pub fn save_path_lyrics(user_data_dir: &Path, path: &str, text: &str, kind: Lyri
             translation: None,
         }),
     );
+}
+
+pub fn clear_path_lyrics(user_data_dir: &Path, path: &str) {
+    disk_cache_remove(user_data_dir, &path_cache_key(path));
 }
 
 pub fn path_lyrics(user_data_dir: &Path, path: &str) -> Option<LyricsResult> {

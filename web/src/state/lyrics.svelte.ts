@@ -252,6 +252,51 @@ export function setLyricsManual(res: LyricsResult, parsedLines: LyricLine[]): vo
   void persistManualLyrics(track.path, res);
 }
 
+export async function resetLyrics(): Promise<void> {
+  const track = getCurrentTrack();
+  const id = getCurrentId();
+  if (!track || !id) return;
+  const version = ++loadVersion;
+  translateVersion++;
+  activeId = id;
+  loadingId = id;
+  loading = true;
+  result = null;
+  lines = [];
+  loadError = null;
+  dropCache(track.path);
+  try {
+    await vynl.lyricsClear(track.path);
+  } catch (e) {
+    console.warn("Failed to clear lyrics", e);
+  }
+  try {
+    const res = await vynl.lyricsFetch(
+      { title: track.title, artist: track.artist, album: track.album, duration: track.duration },
+      true,
+    );
+    if (version !== loadVersion) return;
+    result = res;
+    lines = res ? toLyricLines(res) : [];
+    loadError = null;
+    if (res) {
+      tryEmbed(res, track.path);
+      storeCache(track.path, res, lines);
+    } else {
+      activeId = null;
+    }
+  } catch (error) {
+    if (version !== loadVersion) return;
+    result = null;
+    lines = [];
+    loadError = error instanceof Error && error.message ? error.message : "could not load lyrics";
+    activeId = null;
+  } finally {
+    if (loadingId === id) loadingId = null;
+    if (version === loadVersion) loading = false;
+  }
+}
+
 function findActiveLineIndex(lyricLines: LyricLine[], t: number): number {
   let lo = 0;
   let hi = lyricLines.length - 1;

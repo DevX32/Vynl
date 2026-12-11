@@ -224,6 +224,7 @@ export const es = {
     helpCtrlClick: "Seleccionar línea",
     helpRightClick: "Copiar línea",
     searchLyrics: "Buscar letra",
+    resetLyrics: "Reset",
     searchPlaceholder: "Nombre de la pista, artista",
     synced: "Sincronizada",
     plain: "Simple",

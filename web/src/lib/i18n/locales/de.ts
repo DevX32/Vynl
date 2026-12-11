@@ -226,6 +226,7 @@ export const de = {
     helpCtrlClick: "Zeile auswählen",
     helpRightClick: "Zeile kopieren",
     searchLyrics: "Songtext suchen",
+    resetLyrics: "Reset",
     searchPlaceholder: "Titelname, Künstler",
     synced: "Synchronisiert",
     plain: "Nur Text",

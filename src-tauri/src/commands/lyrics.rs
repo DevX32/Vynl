@@ -69,6 +69,22 @@ pub async fn lyrics_save(
 }
 
 #[tauri::command]
+pub async fn lyrics_clear(file: String, app: AppHandle) -> Result<(), String> {
+    match require_path_in_output(&file, &app) {
+        Ok(validated) => tokio::task::spawn_blocking(move || {
+            crate::services::local::lyrics::clear_manual_lyrics(&validated.to_string_lossy())
+        })
+        .await
+        .map_err(|e| e.to_string())?,
+        Err(_) => {
+            let user_data = user_data_dir(&app)?;
+            crate::services::local::lyrics::clear_path_lyrics(&user_data, &file);
+            Ok(())
+        }
+    }
+}
+
+#[tauri::command]
 pub async fn lyrics_search(
     query: String,
     track_name: Option<String>,

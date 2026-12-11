@@ -223,6 +223,7 @@ export const en = {
     helpCtrlClick: "Select line",
     helpRightClick: "Copy line",
     searchLyrics: "Search Lyrics",
+    resetLyrics: "Reset",
     searchPlaceholder: "Track name, artist",
     synced: "Synced",
     plain: "Plain",
