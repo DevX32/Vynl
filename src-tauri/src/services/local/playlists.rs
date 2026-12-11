@@ -8,66 +8,177 @@ use crate::services::common::util;
 
 crate::declare_file_mutex!();
 
-static ORDER_LOCK: once_cell::sync::Lazy<std::sync::Mutex<()>> =
-    once_cell::sync::Lazy::new(|| std::sync::Mutex::new(()));
-
 pub const LIKED_PLAYLIST_ID: &str = "liked";
 
 const CATALOGUE_PREFIX: &str = "ytm:";
-
-fn playlists_dir(output_dir: &Path) -> std::path::PathBuf {
-    output_dir.join("playlists")
-}
-
-fn playlist_file(output_dir: &Path, id: &str) -> std::path::PathBuf {
-    playlists_dir(output_dir).join(format!("{}.json", id))
-}
-
-const ORDER_FILE: &str = "order.json";
-const ORDER_META_FILE: &str = "order.json.meta";
+const STORE_FILE: &str = "playlists.json";
+const STORE_VERSION: u32 = 1;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct OrderMeta {
-    updated_at: i64,
+struct PlaylistsStore {
+    version: u32,
+    #[serde(default)]
+    order: Vec<String>,
+    #[serde(default)]
+    items: Vec<Playlist>,
 }
 
-fn order_file(output_dir: &Path) -> std::path::PathBuf {
-    playlists_dir(output_dir).join(ORDER_FILE)
+impl Default for PlaylistsStore {
+    fn default() -> Self {
+        Self {
+            version: STORE_VERSION,
+            order: Vec::new(),
+            items: Vec::new(),
+        }
+    }
 }
 
-fn order_meta_file(output_dir: &Path) -> std::path::PathBuf {
-    playlists_dir(output_dir).join(ORDER_META_FILE)
+fn playlists_dir(user_data_dir: &Path) -> PathBuf {
+    user_data_dir.join("playlists")
 }
 
-pub fn read_order(output_dir: &Path) -> Vec<String> {
-    util::read_json::<Vec<String>>(&order_file(output_dir)).unwrap_or_default()
+fn store_path(user_data_dir: &Path) -> PathBuf {
+    playlists_dir(user_data_dir).join(STORE_FILE)
 }
 
-pub fn write_order(output_dir: &Path, ids: &[String]) -> Result<(), String> {
-    let _lock = ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    util::write_json(&order_file(output_dir), &ids)?;
-    util::write_json(
-        &order_meta_file(output_dir),
-        &OrderMeta {
-            updated_at: util::now_ms(),
-        },
-    )
+fn legacy_order_file(dir: &Path) -> PathBuf {
+    dir.join("order.json")
 }
 
-fn prune_order(output_dir: &Path, id: &str) {
-    let order = read_order(output_dir);
-    if !order.iter().any(|existing| existing == id) {
+fn normalize_playlist(mut pl: Playlist) -> Playlist {
+    if pl.name.trim().is_empty() {
+        pl.name = "Untitled".into();
+    }
+    let mut seen_paths: HashSet<String> = HashSet::new();
+    pl.paths
+        .retain(|p| !p.is_empty() && seen_paths.insert(p.clone()));
+    pl.streams
+        .retain(|track| seen_paths.contains(&format!("{CATALOGUE_PREFIX}{}", track.id)));
+    let now = util::now_ms();
+    if pl.created_at == 0 {
+        pl.created_at = now;
+    }
+    if pl.updated_at == 0 {
+        pl.updated_at = pl.created_at;
+    }
+    if pl.cover.as_deref().is_some_and(|c| !Path::new(c).is_file()) {
+        pl.cover = None;
+    }
+    pl
+}
+
+fn read_store(user_data_dir: &Path) -> PlaylistsStore {
+    let mut store =
+        util::read_json::<PlaylistsStore>(&store_path(user_data_dir)).unwrap_or_default();
+    if store.version == 0 {
+        store.version = STORE_VERSION;
+    }
+    let mut seen = HashSet::new();
+    store.items = store
+        .items
+        .into_iter()
+        .filter(|pl| {
+            (pl.id == LIKED_PLAYLIST_ID || validate_id(&pl.id)) && seen.insert(pl.id.clone())
+        })
+        .map(normalize_playlist)
+        .collect();
+    let known: HashSet<String> = store.items.iter().map(|p| p.id.clone()).collect();
+    store.order.retain(|id| known.contains(id));
+    for pl in &store.items {
+        if pl.id != LIKED_PLAYLIST_ID && !store.order.iter().any(|id| id == &pl.id) {
+            store.order.push(pl.id.clone());
+        }
+    }
+    store
+}
+
+fn write_store(user_data_dir: &Path, store: &PlaylistsStore) -> Result<(), String> {
+    util::write_json(&store_path(user_data_dir), store)
+}
+
+fn read_legacy_store(dir: &Path) -> Option<PlaylistsStore> {
+    if !dir.is_dir() {
+        return None;
+    }
+    let mut names: Vec<String> = Vec::new();
+    let entries = fs::read_dir(dir).ok()?;
+    for entry in entries.flatten() {
+        if let Some(name) = entry.file_name().to_str()
+            && name.ends_with(".json")
+            && name != STORE_FILE
+            && name != "order.json"
+            && name != "order.json.meta"
+        {
+            names.push(name.to_string());
+        }
+    }
+    if names.is_empty() && !legacy_order_file(dir).is_file() {
+        return None;
+    }
+    names.sort();
+    let mut items = Vec::new();
+    for name in names {
+        let id = &name[..name.len() - 5];
+        if id != LIKED_PLAYLIST_ID && !validate_id(id) {
+            continue;
+        }
+        if let Some(pl) = util::read_json::<Playlist>(&dir.join(&name))
+            && pl.id == id
+        {
+            items.push(normalize_playlist(pl));
+        }
+    }
+    let order = util::read_json::<Vec<String>>(&legacy_order_file(dir)).unwrap_or_default();
+    let mut store = PlaylistsStore {
+        version: STORE_VERSION,
+        order,
+        items,
+    };
+    // normalize order against items
+    let known: HashSet<String> = store.items.iter().map(|p| p.id.clone()).collect();
+    store
+        .order
+        .retain(|id| known.contains(id) && id != LIKED_PLAYLIST_ID);
+    for pl in &store.items {
+        if pl.id != LIKED_PLAYLIST_ID && !store.order.iter().any(|id| id == &pl.id) {
+            store.order.push(pl.id.clone());
+        }
+    }
+    Some(store)
+}
+
+pub fn migrate_legacy_playlists(user_data_dir: &Path, output_dir: &Path) {
+    let new_dir = playlists_dir(user_data_dir);
+    let new_store = store_path(user_data_dir);
+    if new_store.exists() {
         return;
     }
-    let kept: Vec<String> = order
-        .into_iter()
-        .filter(|existing| existing != id)
-        .collect();
-    let _ = write_order(output_dir, &kept);
+    // If old per-file data exists in the new dir (pre-consolidation), consolidate in place.
+    if new_dir.is_dir()
+        && let Some(store) = read_legacy_store(&new_dir)
+        && (!store.items.is_empty() || !store.order.is_empty())
+    {
+        if write_store(user_data_dir, &store).is_ok() {
+            let _ = fs::remove_file(new_dir.join("order.json"));
+            let _ = fs::remove_file(new_dir.join("order.json.meta"));
+            for pl in &store.items {
+                let _ = fs::remove_file(new_dir.join(format!("{}.json", pl.id)));
+            }
+        }
+        return;
+    }
+
+    let old_dir = output_dir.join("playlists");
+    if let Some(store) = read_legacy_store(&old_dir) {
+        let _ = fs::create_dir_all(&new_dir);
+        if write_store(user_data_dir, &store).is_ok() {
+            // keep legacy folder untouched (non-destructive)
+        }
+    }
 }
 
-pub fn covers_dir(user_data_dir: &Path) -> std::path::PathBuf {
+pub fn covers_dir(user_data_dir: &Path) -> PathBuf {
     user_data_dir.join("covers")
 }
 
@@ -158,66 +269,27 @@ pub fn validate_id(id: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-fn read_playlist(output_dir: &Path, id: &str) -> Option<Playlist> {
-    let mut pl: Playlist = util::read_json(&playlist_file(output_dir, id))?;
-    if pl.name.trim().is_empty() {
-        pl.name = "Untitled".into();
-    }
-    let mut seen_paths: std::collections::HashSet<String> = std::collections::HashSet::new();
-    pl.paths
-        .retain(|p| !p.is_empty() && seen_paths.insert(p.clone()));
-    pl.streams
-        .retain(|track| seen_paths.contains(&format!("{CATALOGUE_PREFIX}{}", track.id)));
-    let now = util::now_ms();
-    if pl.created_at == 0 {
-        pl.created_at = now;
-    }
-    if pl.updated_at == 0 {
-        pl.updated_at = pl.created_at;
-    }
-    if pl.cover.as_deref().is_some_and(|c| !Path::new(c).is_file()) {
-        pl.cover = None;
-    }
-    Some(pl)
-}
-
-fn write_playlist(output_dir: &Path, pl: &Playlist) -> Result<(), String> {
-    util::write_json_compact(&playlist_file(output_dir, &pl.id), pl)
-}
-
 fn touch(pl: &mut Playlist) {
     pl.updated_at = util::now_ms();
 }
 
-pub fn list_playlists(output_dir: &Path) -> Vec<PlaylistMeta> {
+pub fn list_playlists(user_data_dir: &Path) -> Vec<PlaylistMeta> {
     let _lock = file_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    let dir = playlists_dir(output_dir);
-    let mut names: Vec<String> = Vec::new();
-    if let Ok(entries) = fs::read_dir(&dir) {
-        for entry in entries.flatten() {
-            if let Some(name) = entry.file_name().to_str()
-                && name.ends_with(".json")
-                && name != ORDER_FILE
-            {
-                names.push(name.to_string());
-            }
-        }
-    }
-    let mut out: Vec<PlaylistMeta> = Vec::new();
-    for name in &names {
-        let id = &name[..name.len() - 5];
-        if let Some(pl) = read_playlist(output_dir, id) {
-            out.push(PlaylistMeta {
-                id: pl.id,
-                name: pl.name,
-                track_count: pl.paths.len() as i64,
-                created_at: pl.created_at,
-                updated_at: pl.updated_at,
-            });
-        }
-    }
-    let order = read_order(output_dir);
-    let rank: std::collections::HashMap<&str, usize> = order
+    let store = read_store(user_data_dir);
+    let mut out: Vec<PlaylistMeta> = store
+        .items
+        .iter()
+        .filter(|pl| pl.id != LIKED_PLAYLIST_ID)
+        .map(|pl| PlaylistMeta {
+            id: pl.id.clone(),
+            name: pl.name.clone(),
+            track_count: pl.paths.len() as i64,
+            created_at: pl.created_at,
+            updated_at: pl.updated_at,
+        })
+        .collect();
+    let rank: HashMap<&str, usize> = store
+        .order
         .iter()
         .enumerate()
         .map(|(i, id)| (id.as_str(), i))
@@ -230,9 +302,9 @@ pub fn list_playlists(output_dir: &Path) -> Vec<PlaylistMeta> {
     out
 }
 
-pub fn reorder_playlists(output_dir: &Path, ids: &[String]) -> Result<(), String> {
+pub fn reorder_playlists(user_data_dir: &Path, ids: &[String]) -> Result<(), String> {
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     let mut clean: Vec<String> = Vec::with_capacity(ids.len());
     for id in ids {
         if !validate_id(id) {
@@ -242,44 +314,67 @@ pub fn reorder_playlists(output_dir: &Path, ids: &[String]) -> Result<(), String
             clean.push(id.clone());
         }
     }
-    write_order(output_dir, &clean)
+    let mut store = read_store(user_data_dir);
+    store.order = clean;
+    // keep any known ids not mentioned at the end (stable)
+    let known: Vec<String> = store.items.iter().map(|p| p.id.clone()).collect();
+    for id in known {
+        if !store.order.iter().any(|x| x == &id) {
+            store.order.push(id);
+        }
+    }
+    write_store(user_data_dir, &store)
 }
 
-pub fn get_playlist(output_dir: &Path, id: &str) -> Option<Playlist> {
+pub fn get_playlist(user_data_dir: &Path, id: &str) -> Option<Playlist> {
     if !validate_id(id) {
         return None;
     }
     let _lock = file_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    read_playlist(output_dir, id)
+    read_store(user_data_dir)
+        .items
+        .into_iter()
+        .find(|p| p.id == id)
 }
 
-pub fn upsert_playlist(output_dir: &Path, playlist: &Playlist) -> Result<(), String> {
+pub fn upsert_playlist(user_data_dir: &Path, playlist: &Playlist) -> Result<(), String> {
     if !validate_id(&playlist.id) {
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut order = read_order(output_dir);
-    if !order.iter().any(|id| id == &playlist.id) {
-        order.push(playlist.id.clone());
-        write_order(output_dir, &order)?;
+    let mut store = read_store(user_data_dir);
+    if let Some(existing) = store.items.iter_mut().find(|p| p.id == playlist.id) {
+        *existing = normalize_playlist(playlist.clone());
+    } else {
+        store.items.push(normalize_playlist(playlist.clone()));
+        store.order.push(playlist.id.clone());
     }
-    write_playlist(output_dir, playlist)
+    write_store(user_data_dir, &store)
 }
 
-pub fn get_reserved_playlist(output_dir: &Path, id: &str) -> Option<Playlist> {
+pub fn get_reserved_playlist(user_data_dir: &Path, id: &str) -> Option<Playlist> {
     if id != LIKED_PLAYLIST_ID {
         return None;
     }
     let _lock = file_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    read_playlist(output_dir, id)
+    read_store(user_data_dir)
+        .items
+        .into_iter()
+        .find(|p| p.id == id)
 }
 
-pub fn upsert_reserved_playlist(output_dir: &Path, playlist: &Playlist) -> Result<(), String> {
+pub fn upsert_reserved_playlist(user_data_dir: &Path, playlist: &Playlist) -> Result<(), String> {
     if playlist.id != LIKED_PLAYLIST_ID {
         return Err("invalid reserved playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    write_playlist(output_dir, playlist)
+    let mut store = read_store(user_data_dir);
+    if let Some(existing) = store.items.iter_mut().find(|p| p.id == playlist.id) {
+        *existing = normalize_playlist(playlist.clone());
+    } else {
+        store.items.push(normalize_playlist(playlist.clone()));
+    }
+    write_store(user_data_dir, &store)
 }
 
 fn to_base36(mut num: u64) -> String {
@@ -312,13 +407,14 @@ fn random_hex_8() -> String {
     format!("{:08x}", (mixed >> 16) as u32)
 }
 
-pub fn create_playlist(output_dir: &Path, name: &str) -> Result<Playlist, String> {
+pub fn create_playlist(user_data_dir: &Path, name: &str) -> Result<Playlist, String> {
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
+    let mut store = read_store(user_data_dir);
     let now = util::now_ms();
     let mut id = String::new();
     for _ in 0..16 {
         let candidate = format!("pl-{}-{}", to_base36((now / 1000) as u64), random_hex_8());
-        if !playlist_file(output_dir, &candidate).exists() {
+        if !store.items.iter().any(|p| p.id == candidate) {
             id = candidate;
             break;
         }
@@ -341,161 +437,143 @@ pub fn create_playlist(output_dir: &Path, name: &str) -> Result<Playlist, String
         adds: Vec::new(),
         removals: Vec::new(),
     };
-    write_playlist(output_dir, &pl)?;
-    let mut order = read_order(output_dir);
-    if !order.iter().any(|existing| existing == &id) {
-        order.push(id.clone());
-        write_order(output_dir, &order)?;
-    }
+    store.items.push(pl.clone());
+    store.order.push(id);
+    write_store(user_data_dir, &store)?;
     Ok(pl)
 }
 
-pub fn rename_playlist(output_dir: &Path, id: &str, name: &str) -> Result<Playlist, String> {
+pub fn rename_playlist(user_data_dir: &Path, id: &str, name: &str) -> Result<Playlist, String> {
     if !validate_id(id) {
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
     let new_name = if name.trim().is_empty() {
         pl.name.clone()
     } else {
         name.trim().into()
     };
     pl.name = new_name;
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
-pub(crate) fn delete_playlist_locked(
-    output_dir: &Path,
-    user_data_dir: &Path,
-    id: &str,
-) -> Result<(), String> {
-    let path = playlist_file(output_dir, id);
-    match fs::remove_file(&path) {
-        Ok(()) => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        Err(error) => return Err(format!("could not delete the playlist: {error}")),
+pub(crate) fn delete_playlist_locked(user_data_dir: &Path, id: &str) -> Result<(), String> {
+    let mut store = read_store(user_data_dir);
+    let before = store.items.len();
+    store.items.retain(|p| p.id != id);
+    store.order.retain(|x| x != id);
+    if store.items.len() != before || before == 0 {
+        let _ = write_store(user_data_dir, &store);
     }
-    prune_order(output_dir, id);
     remove_playlist_covers(user_data_dir, id);
     Ok(())
 }
 
-pub fn delete_playlist(output_dir: &Path, user_data_dir: &Path, id: &str) -> Result<(), String> {
+pub fn delete_playlist(user_data_dir: &Path, id: &str) -> Result<(), String> {
     if !validate_id(id) {
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    delete_playlist_locked(output_dir, user_data_dir, id)
+    delete_playlist_locked(user_data_dir, id)
 }
 
-pub fn remove_paths_from_all(output_dir: &Path, paths: &[String]) {
+pub fn remove_paths_from_all(user_data_dir: &Path, paths: &[String]) {
     if paths.is_empty() {
         return;
     }
     let _lock = file_mutex().lock().unwrap_or_else(|e| e.into_inner());
-    let Ok(entries) = fs::read_dir(playlists_dir(output_dir)) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else {
-            continue;
-        };
-        if !name.ends_with(".json") {
-            continue;
-        }
-        let id = &name[..name.len() - 5];
-        let Some(mut pl) = read_playlist(output_dir, id) else {
-            continue;
-        };
+    let mut store = read_store(user_data_dir);
+    let mut changed = false;
+    let stale_keys: HashSet<String> = paths.iter().map(|p| util::norm_path_key(p)).collect();
+    for pl in &mut store.items {
         let before = pl.paths.len();
-        let stale_keys: std::collections::HashSet<String> = paths
-            .iter()
-            .map(|p| crate::services::common::util::norm_path_key(p))
-            .collect();
         let removed: Vec<String> = pl
             .paths
             .iter()
-            .filter(|p| stale_keys.contains(&crate::services::common::util::norm_path_key(p)))
+            .filter(|p| stale_keys.contains(&util::norm_path_key(p)))
             .cloned()
             .collect();
         pl.paths
-            .retain(|p| !stale_keys.contains(&crate::services::common::util::norm_path_key(p)));
+            .retain(|p| !stale_keys.contains(&util::norm_path_key(p)));
         if pl.paths.len() != before {
-            record_marks(&mut pl, &[], &removed);
-            touch(&mut pl);
-            let _ = write_playlist(output_dir, &pl);
+            record_marks(pl, &[], &removed);
+            touch(pl);
+            changed = true;
         }
+    }
+    if changed {
+        let _ = write_store(user_data_dir, &store);
     }
 }
 
-pub fn find_playlist_by_name(output_dir: &Path, name: &str) -> Option<Playlist> {
+pub fn find_playlist_by_name(user_data_dir: &Path, name: &str) -> Option<Playlist> {
     let wanted = name.trim();
     if wanted.is_empty() {
         return None;
     }
-    let dir = playlists_dir(output_dir);
-    let Ok(entries) = fs::read_dir(&dir) else {
-        return None;
-    };
-    let mut files: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str().map(str::to_string))
-        .filter(|name| name.ends_with(".json") && name != ORDER_FILE)
-        .collect();
-    files.sort();
-    for file in files {
-        let id = &file[..file.len() - 5];
-        if id == LIKED_PLAYLIST_ID {
-            continue;
-        }
-        if let Some(pl) = read_playlist(output_dir, id)
-            && pl.name.trim().eq_ignore_ascii_case(wanted)
-        {
-            return Some(pl);
-        }
-    }
-    None
+    let _lock = file_mutex().lock().unwrap_or_else(|e| e.into_inner());
+    let store = read_store(user_data_dir);
+    let mut items = store.items;
+    items.sort_by(|a, b| a.id.cmp(&b.id));
+    items
+        .into_iter()
+        .find(|pl| pl.id != LIKED_PLAYLIST_ID && pl.name.trim().eq_ignore_ascii_case(wanted))
 }
 
-pub fn add_to_playlist(output_dir: &Path, id: &str, paths: &[String]) -> Result<Playlist, String> {
+pub fn add_to_playlist(
+    user_data_dir: &Path,
+    id: &str,
+    paths: &[String],
+) -> Result<Playlist, String> {
     if !validate_id(id) {
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
-    let mut existing: std::collections::HashSet<String> = pl
-        .paths
-        .iter()
-        .map(|p| crate::services::common::util::norm_path_key(p))
-        .collect();
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
+    let mut existing: HashSet<String> = pl.paths.iter().map(|p| util::norm_path_key(p)).collect();
     let mut added: Vec<String> = Vec::new();
     for p in paths {
-        if existing.insert(crate::services::common::util::norm_path_key(p)) {
+        if existing.insert(util::norm_path_key(p)) {
             pl.paths.push(p.clone());
             added.push(p.clone());
         }
     }
-    record_marks(&mut pl, &added, &[]);
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    record_marks(pl, &added, &[]);
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
 pub fn add_local_replacing_stream(
-    output_dir: &Path,
+    user_data_dir: &Path,
     id: &str,
     path: &str,
     video_id: &str,
 ) -> Result<Playlist, String> {
-    add_local_replacing_streams(output_dir, id, &[(path.to_string(), video_id.to_string())])
+    add_local_replacing_streams(
+        user_data_dir,
+        id,
+        &[(path.to_string(), video_id.to_string())],
+    )
 }
 
 pub fn add_local_replacing_streams(
-    output_dir: &Path,
+    user_data_dir: &Path,
     id: &str,
     items: &[(String, String)],
 ) -> Result<Playlist, String> {
@@ -503,11 +581,15 @@ pub fn add_local_replacing_streams(
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
     if items.is_empty() {
-        return Ok(pl);
+        return Ok(pl.clone());
     }
-
     let stream_paths: HashSet<String> = items
         .iter()
         .map(|(_, video_id)| format!("{CATALOGUE_PREFIX}{video_id}"))
@@ -521,7 +603,6 @@ pub fn add_local_replacing_streams(
     pl.paths.retain(|p| !stream_paths.contains(p));
     let video_ids: HashSet<&str> = items.iter().map(|(_, vid)| vid.as_str()).collect();
     pl.streams.retain(|t| !video_ids.contains(t.id.as_str()));
-
     let mut existing: HashSet<String> = pl.paths.iter().map(|p| util::norm_path_key(p)).collect();
     let mut added: Vec<String> = Vec::new();
     for (path, _) in items {
@@ -530,14 +611,15 @@ pub fn add_local_replacing_streams(
             added.push(path.clone());
         }
     }
-    record_marks(&mut pl, &added, &removed);
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    record_marks(pl, &added, &removed);
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
 pub fn add_stream_to_playlist(
-    output_dir: &Path,
+    user_data_dir: &Path,
     id: &str,
     track: &CatalogueTrack,
     local_path: Option<&str>,
@@ -550,38 +632,41 @@ pub fn add_stream_to_playlist(
         return Err("This track has no video id.".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
     let path = format!("{CATALOGUE_PREFIX}{video_id}");
     if let Some(local) = local_path {
-        let local_key = crate::services::common::util::norm_path_key(local);
-        if pl
-            .paths
-            .iter()
-            .any(|p| crate::services::common::util::norm_path_key(p) == local_key)
-        {
-            record_marks(&mut pl, &[], std::slice::from_ref(&path));
+        let local_key = util::norm_path_key(local);
+        if pl.paths.iter().any(|p| util::norm_path_key(p) == local_key) {
+            record_marks(pl, &[], std::slice::from_ref(&path));
             pl.paths.retain(|p| p != &path);
             pl.streams.retain(|t| t.id != video_id);
-            touch(&mut pl);
-            write_playlist(output_dir, &pl)?;
-            return Ok(pl);
+            touch(pl);
+            let out = pl.clone();
+            write_store(user_data_dir, &store)?;
+            return Ok(out);
         }
     }
     if !pl.paths.contains(&path) {
         pl.paths.push(path.clone());
-        record_marks(&mut pl, &[path], &[]);
+        record_marks(pl, &[path], &[]);
     }
     match pl.streams.iter_mut().find(|t| t.id == video_id) {
         Some(existing) => *existing = track.clone(),
         None => pl.streams.push(track.clone()),
     }
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
 pub fn add_streams_to_playlist(
-    output_dir: &Path,
+    user_data_dir: &Path,
     id: &str,
     tracks: &[CatalogueTrack],
 ) -> Result<Playlist, String> {
@@ -589,13 +674,14 @@ pub fn add_streams_to_playlist(
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
     let mut added: Vec<String> = Vec::new();
-    let mut paths: HashSet<String> = pl
-        .paths
-        .iter()
-        .map(|p| crate::services::common::util::norm_path_key(p))
-        .collect();
+    let mut paths: HashSet<String> = pl.paths.iter().map(|p| util::norm_path_key(p)).collect();
     let mut stream_index: HashMap<String, usize> = pl
         .streams
         .iter()
@@ -608,7 +694,7 @@ pub fn add_streams_to_playlist(
             continue;
         }
         let path = format!("{CATALOGUE_PREFIX}{video_id}");
-        if paths.insert(crate::services::common::util::norm_path_key(&path)) {
+        if paths.insert(util::norm_path_key(&path)) {
             pl.paths.push(path.clone());
             added.push(path);
         }
@@ -619,14 +705,15 @@ pub fn add_streams_to_playlist(
             pl.streams.push(track.clone());
         }
     }
-    record_marks(&mut pl, &added, &[]);
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    record_marks(pl, &added, &[]);
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
 pub fn remove_from_playlist(
-    output_dir: &Path,
+    user_data_dir: &Path,
     id: &str,
     track_path: &str,
 ) -> Result<Playlist, String> {
@@ -634,21 +721,26 @@ pub fn remove_from_playlist(
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
-    let key = crate::services::common::util::norm_path_key(track_path);
-    pl.paths
-        .retain(|p| crate::services::common::util::norm_path_key(p) != key);
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
+    let key = util::norm_path_key(track_path);
+    pl.paths.retain(|p| util::norm_path_key(p) != key);
     if let Some(video_id) = track_path.strip_prefix(CATALOGUE_PREFIX) {
         pl.streams.retain(|t| t.id != video_id);
     }
-    record_marks(&mut pl, &[], &[track_path.to_string()]);
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    record_marks(pl, &[], &[track_path.to_string()]);
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
 pub fn move_in_playlist(
-    output_dir: &Path,
+    user_data_dir: &Path,
     id: &str,
     from: usize,
     to: usize,
@@ -657,20 +749,25 @@ pub fn move_in_playlist(
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
     if from >= pl.paths.len() {
         return Err("index out of bounds".into());
     }
     let item = pl.paths.remove(from);
     let clamped = to.min(pl.paths.len());
     pl.paths.insert(clamped, item);
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    Ok(pl)
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
 }
 
 pub fn set_playlist_cover(
-    output_dir: &Path,
     user_data_dir: &Path,
     id: &str,
     cover: Option<String>,
@@ -679,23 +776,29 @@ pub fn set_playlist_cover(
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
     if let Some(cover) = cover.as_ref()
         && !cover_path_allowed(cover, user_data_dir, id)
     {
         return Err("cover is not a file from the covers directory".into());
     }
     pl.cover = cover;
-    touch(&mut pl);
-    write_playlist(output_dir, &pl)?;
-    if pl.cover.is_none() {
+    touch(pl);
+    let out = pl.clone();
+    let clear = out.cover.is_none();
+    write_store(user_data_dir, &store)?;
+    if clear {
         remove_playlist_covers(user_data_dir, id);
     }
-    Ok(pl)
+    Ok(out)
 }
 
 pub fn save_imported_cover(
-    output_dir: &Path,
     user_data_dir: &Path,
     id: &str,
     source: &Path,
@@ -742,12 +845,7 @@ pub fn save_imported_cover(
             }
         }
     }
-    set_playlist_cover(
-        output_dir,
-        user_data_dir,
-        id,
-        Some(dest.to_string_lossy().into_owned()),
-    )
+    set_playlist_cover(user_data_dir, id, Some(dest.to_string_lossy().into_owned()))
 }
 
 pub fn validate_cover_ext(ext: &str) -> bool {

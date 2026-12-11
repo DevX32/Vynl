@@ -28,6 +28,7 @@ function defaultSettings(): Settings {
     eqEnabled: false,
     eqBands: eqFlat(),
     globalMediaKeys: true,
+    autoBackup: false,
   };
 }
 

@@ -140,6 +140,8 @@ pub struct Settings {
     pub eq_bands: Vec<f32>,
     #[serde(default = "default_true")]
     pub global_media_keys: bool,
+    #[serde(default)]
+    pub auto_backup: bool,
 }
 
 fn default_true() -> bool {

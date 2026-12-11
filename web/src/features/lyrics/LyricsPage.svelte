@@ -189,13 +189,6 @@
     resumeTimer = setTimeout(() => (userScrolling = false), 4000);
   }
 
-  function jumpToCurrent(): void {
-    userScrolling = false;
-    if (resumeTimer) clearTimeout(resumeTimer);
-    resumeTimer = null;
-    if (activeIndex >= 0) scrollToActive(false);
-  }
-
   $effect(() => {
     const id = getCurrentId();
     if (id === lastTrackId) return;
@@ -615,15 +608,6 @@
         </div>
       {/if}
 
-      {#if userScrolling && synced && activeIndex >= 0 && autoScroll && selected.length === 0}
-        <button
-          class="jump-btn"
-          onclick={jumpToCurrent}
-          transition:fly={{ y: 8, duration: 140, easing: cubicOut }}
-        >
-          {t("lyrics.jumpToCurrent")}
-        </button>
-      {/if}
     </div>
 
     {#if overlay === "help"}{@render modal(
@@ -1074,35 +1058,6 @@
     background: var(--surface);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
-  }
-  .jump-btn {
-    position: absolute;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
-    z-index: 30;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 7px 14px;
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--line);
-    background: var(--bg-raise);
-    color: var(--dim);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-    white-space: nowrap;
-    transition:
-      color 0.15s,
-      border-color 0.15s,
-      background 0.15s;
-  }
-  .jump-btn:hover {
-    color: var(--text);
-    border-color: var(--line-strong);
-    background: var(--surface);
   }
   .selection-count {
     font-size: 10px;

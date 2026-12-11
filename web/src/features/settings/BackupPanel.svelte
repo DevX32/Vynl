@@ -6,7 +6,9 @@
   import { toasts } from "@lib/ui/notch";
   import { refreshLibrary } from "@state/library.svelte";
   import { refreshPlaylists } from "@state/playlists.svelte";
+  import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
   import Button from "@components/Button.svelte";
+  import Switch from "@components/Switch.svelte";
   import type { ExportSummary } from "@lib/api/types";
 
   let exporting = $state(false);
@@ -29,15 +31,19 @@
         tracks: lastExport.trackCount,
         playlists: lastExport.playlistCount,
         bytes: fmtBytes(lastExport.bytes),
-        format: lastExport.format.toUpperCase(),
       });
     }
     return t("backup.lastExport", {
       tracks: lastExport.trackCount,
       bytes: fmtBytes(lastExport.bytes),
-      format: lastExport.format.toUpperCase(),
     });
   });
+
+  const autoBackup = $derived(getCurrentSettings().autoBackup);
+
+  function toggleAutoBackup(): void {
+    void patchSettings({ autoBackup: !autoBackup });
+  }
 
   async function loadLibrary(): Promise<void> {
     libraryError = null;
@@ -68,15 +74,7 @@
       const result = await vynl.exportBackup();
       if (!result) return;
       lastExport = result;
-      const params = {
-        tracks: result.trackCount,
-        playlists: result.playlistCount,
-        path: result.path,
-      };
-      toasts.success(
-        result.playlistCount > 0 ? t("backup.savedPlaylists", params) : t("backup.saved", params),
-        6000,
-      );
+      toasts.success(t("backup.saved"), 6000);
     } catch (e) {
       toasts.error(
         t("backup.failed", {
@@ -119,6 +117,20 @@
   <div class="head">
     <span class="label mono">{t("backup.title")}</span>
   </div>
+
+  <section class="block">
+    <div class="text">
+      <div class="block-title">{t("backup.autoTitle")}</div>
+      <p class="block-hint">{t("backup.autoHint")}</p>
+    </div>
+    <div class="action">
+      <Switch
+        on={autoBackup}
+        label={t("backup.autoTitle")}
+        onclick={toggleAutoBackup}
+      />
+    </div>
+  </section>
 
   <section class="block">
     <div class="text">

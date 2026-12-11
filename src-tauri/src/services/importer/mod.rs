@@ -148,7 +148,6 @@ async fn do_import(
         return Err("That playlist has no tracks.".into());
     }
 
-    let output = crate::commands::output_dir_from_settings(&app)?;
     let user_data = app
         .path()
         .app_data_dir()
@@ -237,7 +236,7 @@ async fn do_import(
             if !playlists::validate_id(&id) {
                 return Err("invalid playlist id".into());
             }
-            playlists::get_playlist(&output, &id)
+            playlists::get_playlist(&user_data, &id)
                 .ok_or_else(|| "Playlist not found.".to_string())?
         }
         None => {
@@ -250,17 +249,17 @@ async fn do_import(
                 })
                 .unwrap_or_else(|| "Playlist".to_string());
             created_new = true;
-            playlists::create_playlist(&output, &title)?
+            playlists::create_playlist(&user_data, &title)?
         }
     };
 
     let mut playlist = playlist;
     if !picked.is_empty() {
-        playlist = match playlists::add_streams_to_playlist(&output, &playlist.id, &picked) {
+        playlist = match playlists::add_streams_to_playlist(&user_data, &playlist.id, &picked) {
             Ok(updated) => updated,
             Err(error) => {
                 if created_new {
-                    let _ = playlists::delete_playlist(&output, &user_data, &playlist.id);
+                    let _ = playlists::delete_playlist(&user_data, &playlist.id);
                 }
                 return Err(error);
             }
@@ -268,7 +267,7 @@ async fn do_import(
     }
 
     for lt in &local_tracks {
-        match playlists::add_local_replacing_stream(&output, &playlist.id, &lt.url, "") {
+        match playlists::add_local_replacing_stream(&user_data, &playlist.id, &lt.url, "") {
             Ok(updated) => {
                 playlist = updated;
                 matched += 1;
@@ -293,12 +292,8 @@ async fn do_import(
             .filter(|u| !u.is_empty())
         && let Ok(local) = cover_cache::cache_cover(&user_data, cover_url).await
     {
-        match playlists::save_imported_cover(
-            &output,
-            &user_data,
-            &playlist.id,
-            std::path::Path::new(&local),
-        ) {
+        match playlists::save_imported_cover(&user_data, &playlist.id, std::path::Path::new(&local))
+        {
             Ok(updated) => playlist = updated,
             Err(error) => {
                 log::error!("[Vynl] could not set the imported playlist cover: {error}")

@@ -126,6 +126,7 @@ export function prefetchLyrics(
       if (!res && embeddedText) {
         res = { kind: "txt", text: embeddedText, source: "local" };
       }
+      if (res && toLyricLines(res).length === 0) res = null;
       if (res && !cache.has(path)) storeCache(path, res, toLyricLines(res));
     } catch {
     } finally {
@@ -206,6 +207,7 @@ export function loadLyrics(id: string | null, force = false): void {
       }
 
       if (version !== loadVersion) return;
+      if (res && toLyricLines(res).length === 0) res = null;
       result = res;
       lines = res ? toLyricLines(res) : [];
       loadError = null;
@@ -221,14 +223,15 @@ export function loadLyrics(id: string | null, force = false): void {
             source: "local",
           } as LyricsResult)
         : null;
-      result = res;
-      lines = res ? toLyricLines(res) : [];
-      loadError = res
+      const usable = res && toLyricLines(res).length > 0 ? res : null;
+      result = usable;
+      lines = usable ? toLyricLines(usable) : [];
+      loadError = usable
         ? null
         : error instanceof Error && error.message
           ? error.message
           : "could not load lyrics";
-      if (res) storeCache(track.path, res, lines);
+      if (usable) storeCache(track.path, usable, lines);
       else activeId = null;
     } finally {
       if (loadingId === id) loadingId = null;

@@ -1,4 +1,4 @@
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -12,8 +12,9 @@ use crate::services::{
 pub const BACKUP_VERSION: u32 = 1;
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub const EXPORT_EXTENSION: &str = "json";
-pub const EXPORT_LABEL: &str = "Vynl backup (JSON)";
+pub const EXPORT_EXTENSION: &str = "zip";
+pub const EXPORT_LABEL: &str = "Vynl backup";
+const MANIFEST_NAME: &str = "manifest.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -114,7 +115,7 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
     let by_path: std::collections::HashMap<String, &ExportedTrack> =
         tracks.iter().map(|t| (t.file.clone(), t)).collect();
 
-    let metas = playlists::list_playlists(&output_dir);
+    let metas = playlists::list_playlists(user_data_dir);
     let metas: Vec<PlaylistMeta> = metas
         .into_iter()
         .filter(|meta| meta.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
@@ -122,7 +123,7 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
     let playlists = metas
         .iter()
         .map(|meta: &PlaylistMeta| {
-            let full = playlists::get_playlist(&output_dir, &meta.id);
+            let full = playlists::get_playlist(user_data_dir, &meta.id);
             let paths = full.as_ref().map(|p| p.paths.clone()).unwrap_or_default();
             let playlist_tracks = paths
                 .iter()
@@ -173,7 +174,7 @@ fn iso_stamp(ms: i64) -> String {
     let secs = (ms / 1000).max(0) as u64;
     let days = secs / 86_400;
     let rem = secs % 86_400;
-    let (hour, minute, second) = (rem / 3600, (rem % 3600) / 60, rem % 60);
+    let (hour, minute, _) = (rem / 3600, (rem % 3600) / 60, rem % 60);
 
     let z = days as i64 + 719_468;
     let era = z.div_euclid(146_097);
@@ -186,7 +187,12 @@ fn iso_stamp(ms: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
 
-    format!("{y:04}{m:02}{d:02}-{hour:02}{minute:02}{second:02}")
+    let hour12 = match hour {
+        0 => 12,
+        1..=12 => hour,
+        _ => hour - 12,
+    };
+    format!("{y:04}-{m:02}-{d:02}_{hour12:02}-{minute:02}")
 }
 
 pub fn render(backup: &LibraryBackup) -> Result<String, String> {
@@ -202,8 +208,11 @@ pub fn read_backup(path: &Path) -> Result<LibraryBackup, String> {
         return Err("That file is too large to be a backup.".into());
     }
     let bytes = std::fs::read(path).map_err(|e| format!("Could not read that file: {e}"))?;
-    let backup: LibraryBackup = serde_json::from_slice(&bytes)
-        .map_err(|_| "That file is not a Vynl backup.".to_string())?;
+    if !bytes.starts_with(b"PK") {
+        return Err("That file is not a Vynl backup.".into());
+    }
+
+    let backup = read_zip_backup(&bytes)?;
     if backup.app != "vynl" {
         return Err("That file is not a Vynl backup.".into());
     }
@@ -213,7 +222,24 @@ pub fn read_backup(path: &Path) -> Result<LibraryBackup, String> {
     Ok(backup)
 }
 
-pub fn write_backup(content: &str, path: &Path) -> Result<u64, String> {
+fn read_zip_backup(bytes: &[u8]) -> Result<LibraryBackup, String> {
+    let reader = std::io::Cursor::new(bytes);
+    let mut archive =
+        zip::ZipArchive::new(reader).map_err(|_| "That file is not a Vynl backup.".to_string())?;
+    let mut entry = archive
+        .by_name(MANIFEST_NAME)
+        .map_err(|_| "That file is not a Vynl backup.".to_string())?;
+    if entry.size() > 64 * 1024 * 1024 {
+        return Err("That file is too large to be a backup.".into());
+    }
+    let mut buf = Vec::new();
+    entry
+        .read_to_end(&mut buf)
+        .map_err(|_| "That file is not a Vynl backup.".to_string())?;
+    serde_json::from_slice(&buf).map_err(|_| "That file is not a Vynl backup.".to_string())
+}
+
+pub fn write_backup(manifest_json: &str, path: &Path) -> Result<u64, String> {
     if let Some(parent) = path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -224,7 +250,7 @@ pub fn write_backup(content: &str, path: &Path) -> Result<u64, String> {
     let name = path
         .file_name()
         .and_then(|name| name.to_str())
-        .unwrap_or("backup.json");
+        .unwrap_or("backup.zip");
     temp.set_file_name(format!(".{name}.tmp-{}", std::process::id()));
 
     let mut options = std::fs::OpenOptions::new();
@@ -234,11 +260,21 @@ pub fn write_backup(content: &str, path: &Path) -> Result<u64, String> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options
+    let file = options
         .open(&temp)
         .map_err(|e| format!("Failed to create backup: {e}"))?;
-    file.write_all(content.as_bytes())
-        .and_then(|()| file.sync_all())
+
+    let mut zip = zip::ZipWriter::new(file);
+    let zip_opts = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file(MANIFEST_NAME, zip_opts)
+        .map_err(|e| format!("Failed to write backup: {e}"))?;
+    zip.write_all(manifest_json.as_bytes())
+        .map_err(|e| format!("Failed to write backup: {e}"))?;
+    let file = zip
+        .finish()
+        .map_err(|e| format!("Failed to write backup: {e}"))?;
+    file.sync_all()
         .map_err(|e| format!("Failed to write backup: {e}"))?;
     drop(file);
 
@@ -250,5 +286,60 @@ pub fn write_backup(content: &str, path: &Path) -> Result<u64, String> {
         let _ = std::fs::remove_file(&temp);
         format!("Failed to save backup: {e}")
     })?;
-    Ok(content.len() as u64)
+
+    std::fs::metadata(path)
+        .map(|m| m.len())
+        .map_err(|e| format!("Failed to save backup: {e}"))
+}
+
+pub fn maybe_auto_backup(
+    settings: &Settings,
+    user_data_dir: &Path,
+) -> Result<Option<PathBuf>, String> {
+    if !settings.auto_backup {
+        return Ok(None);
+    }
+    let output_dir = PathBuf::from(&settings.output_dir);
+    if output_dir.as_os_str().is_empty() {
+        return Ok(None);
+    }
+    let dir = output_dir.join("backups");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create backup folder: {e}"))?;
+
+    let mut autos: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("Failed to read backup folder: {e}"))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| {
+            p.file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("vynl-auto-") && n.ends_with(".zip"))
+        })
+        .collect();
+    autos.sort();
+
+    if let Some(last) = autos.last()
+        && let Ok(meta) = std::fs::metadata(last)
+        && let Ok(modified) = meta.modified()
+        && let Ok(age) = std::time::SystemTime::now().duration_since(modified)
+        && age.as_millis() < 24 * 60 * 60 * 1000
+    {
+        return Ok(None);
+    }
+
+    let backup = build_backup(settings, user_data_dir);
+    let stamp = iso_stamp(backup.exported_at);
+    let path = dir.join(format!("vynl-auto-{stamp}.{EXPORT_EXTENSION}"));
+    let manifest = render(&backup)?;
+    write_backup(&manifest, &path)?;
+    autos.push(path.clone());
+    autos.sort();
+
+    const KEEP: usize = 7;
+    if autos.len() > KEEP {
+        for old in &autos[..autos.len() - KEEP] {
+            let _ = std::fs::remove_file(old);
+        }
+    }
+
+    Ok(Some(path))
 }

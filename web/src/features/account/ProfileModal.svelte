@@ -76,7 +76,7 @@
   });
 </script>
 
-<ModalShell ariaLabel={t("settings.groupProfile")} onClose={onclose} panelClass="account-panel">
+<ModalShell ariaLabel={t("settings.groupProfile")} onClose={onclose} panelClass="profile-panel">
   {#snippet header()}
     <div class="head">
       <span class="brand mono">VYNL</span>
@@ -91,13 +91,13 @@
       <Blobatar {...avatar} class="avatar" />
       <div class="banner-copy">
         <span class="banner-title">{displayName}</span>
-        <span class="banner-hint">{t("account.localHint")}</span>
+        <span class="banner-hint">{t("settings.profileHint")}</span>
       </div>
       <button
         type="button"
         class="reroll-btn"
         onclick={rerollAvatar}
-        aria-label={t("account.avatarReroll")}
+        aria-label={t("settings.avatarReroll")}
       >
         <Dices size={15} stroke-width={1.6} />
       </button>
@@ -127,7 +127,7 @@
 </ModalShell>
 
 <style>
-  :global(.account-panel) {
+  :global(.profile-panel) {
     width: min(500px, calc(100vw - 48px));
     max-height: 85vh;
   }

@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { fly, fade } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import {
@@ -89,43 +89,43 @@
     return avatarProps(seed || "vynl", 32);
   });
 
-  let accountMenuOpen = $state(false);
-  let accountMenuLeft = $state(0);
-  let accountMenuBottom = $state(0);
-  let accountWrap: HTMLDivElement | undefined = $state();
-  let accountButton: HTMLButtonElement | undefined = $state();
+  let profileMenuOpen = $state(false);
+  let profileMenuLeft = $state(0);
+  let profileMenuBottom = $state(0);
+  let profileWrap: HTMLDivElement | undefined = $state();
+  let profileButton: HTMLButtonElement | undefined = $state();
 
   function toggleAccountMenu(event: MouseEvent): void {
     event.stopPropagation();
-    const next = !accountMenuOpen;
-    accountMenuOpen = next;
+    const next = !profileMenuOpen;
+    profileMenuOpen = next;
     if (!next) return;
-    const rect = accountButton?.getBoundingClientRect();
+    const rect = profileButton?.getBoundingClientRect();
     if (rect) {
       const width = 220;
       const margin = 12;
       const left = sidebarOpen
         ? rect.left + margin
         : Math.min(rect.right + margin, window.innerWidth - width - margin);
-      accountMenuLeft = left;
-      accountMenuBottom = Math.max(4, window.innerHeight - rect.bottom - 8);
+      profileMenuLeft = left;
+      profileMenuBottom = Math.max(4, window.innerHeight - rect.bottom - 8);
     }
   }
 
   $effect(() => {
-    if (!accountMenuOpen) return;
+    if (!profileMenuOpen) return;
     const focusFirst = (): void => {
-      accountWrap?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+      profileWrap?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
     };
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
-        accountMenuOpen = false;
-        accountButton?.focus();
+        profileMenuOpen = false;
+        profileButton?.focus();
         return;
       }
-      const items = accountWrap?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+      const items = profileWrap?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
       if (!items || items.length === 0) return;
       const list = Array.from(items);
       const active = document.activeElement as HTMLButtonElement | null;
@@ -152,21 +152,21 @@
   });
 
   function closeAccountMenu(event: MouseEvent): void {
-    if (!accountMenuOpen) return;
+    if (!profileMenuOpen) return;
     const target = event.target;
-    if (accountWrap && target instanceof Node && accountWrap.contains(target)) {
+    if (profileWrap && target instanceof Node && profileWrap.contains(target)) {
       return;
     }
-    accountMenuOpen = false;
+    profileMenuOpen = false;
   }
 
   function openProfileModal(): void {
-    accountMenuOpen = false;
+    profileMenuOpen = false;
     onProfile();
   }
 
   function openAccountSettings(): void {
-    accountMenuOpen = false;
+    profileMenuOpen = false;
     onSettings();
   }
 
@@ -310,17 +310,17 @@
   </div>
 
   <div class="sidebar-foot">
-    <div class="account-wrap" bind:this={accountWrap}>
-      {#if accountMenuOpen}
+    <div class="profile-wrap" bind:this={profileWrap}>
+      {#if profileMenuOpen}
         <div
-          class="account-menu"
-          style:left={`${accountMenuLeft}px`}
-          style:bottom={`${accountMenuBottom}px`}
+          class="profile-menu"
+          style:left={`${profileMenuLeft}px`}
+          style:bottom={`${profileMenuBottom}px`}
           role="menu"
           in:fly={{ y: 6, duration: 140, easing: cubicOut }}
           out:fade={{ duration: 90 }}
         >
-          <div class="account-menu-head">
+          <div class="profile-menu-head">
             <span class="menu-avatar">
               <Blobatar {...avatar} class="avatar-blob" />
             </span>
@@ -330,7 +330,7 @@
             </div>
           </div>
 
-          <div class="account-menu-body">
+          <div class="profile-menu-body">
             <button class="menu-item" role="menuitem" onclick={openProfileModal}>
               <UserRound size={14} stroke-width={1.5} />
               <span>{t("settings.groupProfile")}</span>
@@ -344,26 +344,26 @@
       {/if}
 
       <button
-        class="account-btn"
-        class:open={accountMenuOpen}
-        bind:this={accountButton}
+        class="profile-btn"
+        class:open={profileMenuOpen}
+        bind:this={profileButton}
         onclick={toggleAccountMenu}
         aria-label={t("settings.groupProfile")}
         aria-haspopup="menu"
-        aria-expanded={accountMenuOpen}
+        aria-expanded={profileMenuOpen}
         title={sidebarOpen ? undefined : displayName}
       >
         <span class="avatar">
           <Blobatar {...avatar} class="avatar-blob" />
         </span>
         {#if sidebarOpen}
-          <span class="account-meta">
-            <span class="account-name">{displayName}</span>
-            <span class="account-sub">
+          <span class="profile-meta">
+            <span class="profile-name">{displayName}</span>
+            <span class="profile-sub">
               {t("settings.groupProfile")}
             </span>
           </span>
-          <span class="account-chevron" class:open={accountMenuOpen}>
+          <span class="profile-chevron" class:open={profileMenuOpen}>
             <ChevronUp size={14} stroke-width={1.5} />
           </span>
         {/if}
@@ -663,11 +663,11 @@
     border-top: 1px solid var(--line);
   }
 
-  .account-wrap {
+  .profile-wrap {
     position: relative;
   }
 
-  .account-btn {
+  .profile-btn {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -684,13 +684,13 @@
       color 0.15s;
   }
 
-  .account-btn:hover,
-  .account-btn.open {
+  .profile-btn:hover,
+  .profile-btn.open {
     background: var(--bg-raise);
     color: var(--text);
   }
 
-  .sidebar.collapsed .account-btn {
+  .sidebar.collapsed .profile-btn {
     justify-content: center;
     width: calc(var(--collapsed-w) - 8px);
     aspect-ratio: 1;
@@ -715,7 +715,7 @@
     user-select: none;
   }
 
-  .account-meta {
+  .profile-meta {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -723,7 +723,7 @@
     gap: 2px;
   }
 
-  .account-name {
+  .profile-name {
     font-size: 12.5px;
     color: var(--text);
     white-space: nowrap;
@@ -731,7 +731,7 @@
     text-overflow: ellipsis;
   }
 
-  .account-sub {
+  .profile-sub {
     font-size: 10px;
     color: var(--faint);
     white-space: nowrap;
@@ -739,18 +739,18 @@
     text-overflow: ellipsis;
   }
 
-  .account-chevron {
+  .profile-chevron {
     display: flex;
     flex-shrink: 0;
     color: var(--faint);
     transition: transform 0.15s;
   }
 
-  .account-chevron.open {
+  .profile-chevron.open {
     transform: rotate(180deg);
   }
 
-  .account-menu {
+  .profile-menu {
     position: fixed;
     z-index: var(--z-flyout);
     width: 220px;
@@ -763,7 +763,7 @@
     overflow: hidden;
   }
 
-  .account-menu-head {
+  .profile-menu-head {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -816,7 +816,7 @@
     text-overflow: ellipsis;
   }
 
-  .account-menu-body {
+  .profile-menu-body {
     display: flex;
     flex-direction: column;
     gap: 2px;

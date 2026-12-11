@@ -58,6 +58,7 @@ fn defaults() -> Settings {
         eq_enabled: false,
         eq_bands: crate::services::player::normalize_eq_bands(&[]),
         global_media_keys: true,
+        auto_backup: false,
     }
 }
 
@@ -117,6 +118,7 @@ pub fn set_settings(user_data_dir: &Path, patch: Settings) -> Result<Settings, S
         eq_enabled: patch.eq_enabled,
         eq_bands: crate::services::player::normalize_eq_bands(&patch.eq_bands),
         global_media_keys: patch.global_media_keys,
+        auto_backup: patch.auto_backup,
     };
 
     util::write_json(&settings_file(user_data_dir), &next)?;

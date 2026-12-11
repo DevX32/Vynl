@@ -103,7 +103,7 @@ pub async fn taste_save(
 }
 
 pub fn mirror_taste_to_liked(
-    output_dir: &std::path::Path,
+    _output_dir: &std::path::Path,
     user_data_dir: &std::path::Path,
     entries: &[crate::services::local::taste::TasteEntry],
     _app: &AppHandle,
@@ -129,7 +129,7 @@ pub fn mirror_taste_to_liked(
     let now = crate::services::common::util::now_ms();
     let id = crate::services::local::playlists::LIKED_PLAYLIST_ID;
     let mut playlist =
-        match crate::services::local::playlists::get_reserved_playlist(output_dir, id) {
+        match crate::services::local::playlists::get_reserved_playlist(user_data_dir, id) {
             Some(found) => found,
             None => {
                 let streams: Vec<crate::commands::types::CatalogueTrack> = entries
@@ -184,7 +184,7 @@ pub fn mirror_taste_to_liked(
     }
     crate::services::local::playlists::record_marks(&mut playlist, &adds, &removals);
     playlist.updated_at = now;
-    crate::services::local::playlists::upsert_reserved_playlist(output_dir, &playlist)?;
+    crate::services::local::playlists::upsert_reserved_playlist(user_data_dir, &playlist)?;
     Ok(())
 }
 

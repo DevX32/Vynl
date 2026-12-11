@@ -18,7 +18,6 @@ pub async fn delete_library_track(
     let canonical_path = require_deletable_path(&path, &app)?;
     let canonical_str = canonical_path.to_string_lossy().to_string();
     let user_data = user_data_dir(&app)?;
-    let output = output_dir_from_settings(&app)?;
 
     crate::services::local::library::remove_cached_cover(&user_data, id.as_deref(), &path);
 
@@ -36,7 +35,7 @@ pub async fn delete_library_track(
     if !stale.contains(&canonical_str) {
         stale.push(canonical_str);
     }
-    crate::services::local::playlists::remove_paths_from_all(&output, &stale);
+    crate::services::local::playlists::remove_paths_from_all(&user_data, &stale);
 
     Ok(())
 }
@@ -108,7 +107,7 @@ pub async fn delete_all_library_tracks(app: AppHandle) -> Result<DeleteTracksRes
         }
     }
     if !stale.is_empty() {
-        crate::services::local::playlists::remove_paths_from_all(&output, &stale);
+        crate::services::local::playlists::remove_paths_from_all(&user_data, &stale);
     }
     prune_empty_dirs(&output);
     Ok(DeleteTracksResult { deleted, failed })

@@ -285,6 +285,23 @@ pub fn run() {
 
             let user_data = app.path().app_data_dir().unwrap_or_default();
             let settings = crate::services::app::settings::get_settings(&user_data);
+            crate::services::local::playlists::migrate_legacy_playlists(
+                &user_data,
+                std::path::Path::new(&settings.output_dir),
+            );
+            {
+                let user_data = user_data.clone();
+                let settings = settings.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    match crate::services::local::export::maybe_auto_backup(&settings, &user_data) {
+                        Ok(Some(path)) => {
+                            log::info!("[Vynl] auto backup saved: {}", path.display())
+                        }
+                        Ok(None) => {}
+                        Err(e) => log::warn!("[Vynl] auto backup failed: {e}"),
+                    }
+                });
+            }
             {
                 let allow = |path: &std::path::Path| {
                     if let Err(error) = app.asset_protocol_scope().allow_directory(path, true) {

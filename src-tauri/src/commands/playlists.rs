@@ -4,16 +4,18 @@ use std::path::Path;
 use tauri::AppHandle;
 
 use super::types::*;
-use super::{output_dir_from_settings, require_deletable_path, user_data_dir};
+use super::{require_deletable_path, user_data_dir};
 
 #[tauri::command]
 pub async fn list_playlists(app: AppHandle) -> Result<Vec<PlaylistMeta>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let output = output_dir_from_settings(&app)?;
-        Ok(crate::services::local::playlists::list_playlists(&output)
-            .into_iter()
-            .filter(|meta| meta.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
-            .collect())
+        let user_data = user_data_dir(&app)?;
+        Ok(
+            crate::services::local::playlists::list_playlists(&user_data)
+                .into_iter()
+                .filter(|meta| meta.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
+                .collect(),
+        )
     })
     .await
     .map_err(|e| e.to_string())?
@@ -25,9 +27,9 @@ pub async fn get_playlist(id: String, app: AppHandle) -> Result<Option<Playlist>
         return Ok(None);
     }
     tauri::async_runtime::spawn_blocking(move || {
-        let output = output_dir_from_settings(&app)?;
+        let user_data = user_data_dir(&app)?;
         Ok(crate::services::local::playlists::get_playlist(
-            &output, &id,
+            &user_data, &id,
         ))
     })
     .await
@@ -38,8 +40,8 @@ pub async fn get_playlist(id: String, app: AppHandle) -> Result<Option<Playlist>
 pub async fn create_playlist(name: String, app: AppHandle) -> Result<Playlist, String> {
     let blocking_app = app.clone();
     let playlist = tauri::async_runtime::spawn_blocking(move || {
-        let output = output_dir_from_settings(&blocking_app)?;
-        crate::services::local::playlists::create_playlist(&output, &name)
+        let user_data = user_data_dir(&blocking_app)?;
+        crate::services::local::playlists::create_playlist(&user_data, &name)
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -48,8 +50,8 @@ pub async fn create_playlist(name: String, app: AppHandle) -> Result<Playlist, S
 
 #[tauri::command]
 pub async fn reorder_playlists(ids: Vec<String>, app: AppHandle) -> Result<(), String> {
-    let output = output_dir_from_settings(&app)?;
-    crate::services::local::playlists::reorder_playlists(&output, &ids)?;
+    let user_data = user_data_dir(&app)?;
+    crate::services::local::playlists::reorder_playlists(&user_data, &ids)?;
     Ok(())
 }
 
@@ -63,8 +65,8 @@ pub(crate) fn ensure_not_hidden_playlist(id: &str) -> Result<(), String> {
 #[tauri::command]
 pub async fn rename_playlist(id: String, name: String, app: AppHandle) -> Result<Playlist, String> {
     ensure_not_hidden_playlist(&id)?;
-    let output = output_dir_from_settings(&app)?;
-    let playlist = crate::services::local::playlists::rename_playlist(&output, &id, &name)?;
+    let user_data = user_data_dir(&app)?;
+    let playlist = crate::services::local::playlists::rename_playlist(&user_data, &id, &name)?;
     Ok(playlist)
 }
 
@@ -112,11 +114,10 @@ pub(crate) fn prune_empty_dirs(root: &Path) {
 #[tauri::command]
 pub async fn delete_playlist(id: String, app: AppHandle) -> Result<DeleteTracksResult, String> {
     ensure_not_hidden_playlist(&id)?;
-    let output = output_dir_from_settings(&app)?;
     let user_data = user_data_dir(&app)?;
     let mut deleted = 0_u64;
     let mut failed = 0_u64;
-    if let Some(playlist) = crate::services::local::playlists::get_playlist(&output, &id) {
+    if let Some(playlist) = crate::services::local::playlists::get_playlist(&user_data, &id) {
         let mut stale: Vec<String> = Vec::new();
         for path in playlist
             .paths
@@ -142,11 +143,11 @@ pub async fn delete_playlist(id: String, app: AppHandle) -> Result<DeleteTracksR
             }
         }
         if !stale.is_empty() {
-            crate::services::local::playlists::remove_paths_from_all(&output, &stale);
+            crate::services::local::playlists::remove_paths_from_all(&user_data, &stale);
         }
-        crate::services::local::playlists::delete_playlist(&output, &user_data, &id)?;
+        crate::services::local::playlists::delete_playlist(&user_data, &id)?;
     } else {
-        crate::services::local::playlists::delete_playlist(&output, &user_data, &id)?;
+        crate::services::local::playlists::delete_playlist(&user_data, &id)?;
     }
     Ok(DeleteTracksResult { deleted, failed })
 }
@@ -158,13 +159,13 @@ pub async fn add_to_playlist(
     app: AppHandle,
 ) -> Result<Playlist, String> {
     ensure_not_hidden_playlist(&id)?;
-    let output = output_dir_from_settings(&app)?;
+    let user_data = user_data_dir(&app)?;
     let validated_paths: Vec<String> = paths
         .iter()
         .map(|p| require_deletable_path(p, &app).map(|c| c.to_string_lossy().to_string()))
         .collect::<Result<Vec<String>, String>>()?;
     let playlist =
-        crate::services::local::playlists::add_to_playlist(&output, &id, &validated_paths)?;
+        crate::services::local::playlists::add_to_playlist(&user_data, &id, &validated_paths)?;
     Ok(playlist)
 }
 
@@ -175,11 +176,10 @@ pub async fn remove_from_playlist(
     app: AppHandle,
 ) -> Result<Playlist, String> {
     ensure_not_hidden_playlist(&id)?;
-    let output = output_dir_from_settings(&app)?;
     let user_data = user_data_dir(&app)?;
     if track_path.starts_with("ytm:") {
         let playlist =
-            crate::services::local::playlists::remove_from_playlist(&output, &id, &track_path)?;
+            crate::services::local::playlists::remove_from_playlist(&user_data, &id, &track_path)?;
         return Ok(playlist);
     }
 
@@ -192,7 +192,7 @@ pub async fn remove_from_playlist(
         }
     } else {
         let playlist =
-            crate::services::local::playlists::remove_from_playlist(&output, &id, &track_path)?;
+            crate::services::local::playlists::remove_from_playlist(&user_data, &id, &track_path)?;
         return Ok(playlist);
     }
     let mut stale = vec![track_path.clone()];
@@ -202,8 +202,8 @@ pub async fn remove_from_playlist(
             stale.push(canonical_str);
         }
     }
-    crate::services::local::playlists::remove_paths_from_all(&output, &stale);
-    let playlist = crate::services::local::playlists::get_playlist(&output, &id)
+    crate::services::local::playlists::remove_paths_from_all(&user_data, &stale);
+    let playlist = crate::services::local::playlists::get_playlist(&user_data, &id)
         .ok_or_else(|| "playlist not found".to_string())?;
     Ok(playlist)
 }
@@ -219,9 +219,8 @@ pub async fn move_in_playlist(
         return Err("from and to must be non-negative".into());
     }
     ensure_not_hidden_playlist(&id)?;
-    let output = output_dir_from_settings(&app)?;
-    let output_clone = output.clone();
-    let playlist = crate::services::local::playlists::get_playlist(&output, &id)
+    let user_data = user_data_dir(&app)?;
+    let playlist = crate::services::local::playlists::get_playlist(&user_data, &id)
         .ok_or("playlist not found")?;
     let len = playlist.paths.len() as i64;
     if from >= len {
@@ -229,7 +228,7 @@ pub async fn move_in_playlist(
     }
     let to = to.min(len - 1);
     let playlist = crate::services::local::playlists::move_in_playlist(
-        &output_clone,
+        &user_data,
         &id,
         from as usize,
         to as usize,
@@ -244,10 +243,8 @@ pub async fn set_playlist_cover(
     app: AppHandle,
 ) -> Result<Playlist, String> {
     ensure_not_hidden_playlist(&id)?;
-    let output = output_dir_from_settings(&app)?;
     let user_data = user_data_dir(&app)?;
-    let playlist =
-        crate::services::local::playlists::set_playlist_cover(&output, &user_data, &id, cover)?;
+    let playlist = crate::services::local::playlists::set_playlist_cover(&user_data, &id, cover)?;
     Ok(playlist)
 }
 

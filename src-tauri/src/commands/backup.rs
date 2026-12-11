@@ -163,11 +163,11 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
         if paths.is_empty() {
             continue;
         }
-        let target = match playlists::find_playlist_by_name(&output, &exported_playlist.name) {
+        let target = match playlists::find_playlist_by_name(&user_data, &exported_playlist.name) {
             Some(found) => found,
-            None => playlists::create_playlist(&output, &exported_playlist.name)?,
+            None => playlists::create_playlist(&user_data, &exported_playlist.name)?,
         };
-        playlists::add_to_playlist(&output, &target.id, &paths)?;
+        playlists::add_to_playlist(&user_data, &target.id, &paths)?;
     }
 
     let queued_count = queued.len();

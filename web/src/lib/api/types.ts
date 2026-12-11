@@ -50,6 +50,7 @@ export interface Settings {
   eqEnabled: boolean;
   eqBands: number[];
   globalMediaKeys: boolean;
+  autoBackup: boolean;
 }
 
 export interface EqDesign {
