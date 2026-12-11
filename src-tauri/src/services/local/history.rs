@@ -37,7 +37,7 @@ fn read_history(user_data_dir: &Path) -> HistoryFile {
 }
 
 fn write_history(user_data_dir: &Path, data: &HistoryFile) -> Result<(), String> {
-    util::write_json(&history_file(user_data_dir), data)
+    util::write_json_compact(&history_file(user_data_dir), data)
 }
 
 fn read_sync(user_data_dir: &Path) -> SyncFile {
@@ -45,7 +45,7 @@ fn read_sync(user_data_dir: &Path) -> SyncFile {
 }
 
 fn write_sync(user_data_dir: &Path, data: &SyncFile) -> Result<(), String> {
-    util::write_json(&sync_file(user_data_dir), data)
+    util::write_json_compact(&sync_file(user_data_dir), data)
 }
 
 pub fn record_download(user_data_dir: &Path, entry: &HistoryEntry) -> Result<(), String> {
@@ -120,26 +120,29 @@ impl HistoryLookup {
             .unwrap_or_default()
             .into_iter()
             .filter(|e| e.ok && file_exists(&e.file))
-            .map(|e| (e.title, e.artist))
+            // Normalized once here; lookups run per track and per candidate.
+            .map(|e| {
+                (
+                    e.title.trim().to_lowercase(),
+                    e.artist.trim().to_lowercase(),
+                )
+            })
             .collect();
         Self { entries }
     }
 
     pub fn has_downloaded_same_song(&self, title: &str, artist: &str) -> bool {
-        let title = title.trim();
+        let title = title.trim().to_lowercase();
+        let artist = artist.trim().to_lowercase();
         self.entries
             .iter()
-            .any(|(t, a)| t.trim().eq_ignore_ascii_case(title) && artist_matches(a, artist))
+            .any(|(t, a)| *t == title && artist_matches_lower(a, &artist))
     }
 }
 
-fn artist_matches(a: &str, b: &str) -> bool {
-    let a = a.trim();
-    let b = b.trim();
+fn artist_matches_lower(a: &str, b: &str) -> bool {
     if a.is_empty() || b.is_empty() {
         return a.is_empty() && b.is_empty();
     }
-    a.eq_ignore_ascii_case(b)
-        || a.to_lowercase().contains(&b.to_lowercase())
-        || b.to_lowercase().contains(&a.to_lowercase())
+    a == b || a.contains(b) || b.contains(a)
 }

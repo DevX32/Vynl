@@ -182,7 +182,7 @@ fn read_playlist(output_dir: &Path, id: &str) -> Option<Playlist> {
 }
 
 fn write_playlist(output_dir: &Path, pl: &Playlist) -> Result<(), String> {
-    util::write_json(&playlist_file(output_dir, &pl.id), pl)
+    util::write_json_compact(&playlist_file(output_dir, &pl.id), pl)
 }
 
 fn touch(pl: &mut Playlist) {
@@ -491,28 +491,46 @@ pub fn add_local_replacing_stream(
     path: &str,
     video_id: &str,
 ) -> Result<Playlist, String> {
+    add_local_replacing_streams(output_dir, id, &[(path.to_string(), video_id.to_string())])
+}
+
+pub fn add_local_replacing_streams(
+    output_dir: &Path,
+    id: &str,
+    items: &[(String, String)],
+) -> Result<Playlist, String> {
     if !validate_id(id) {
         return Err("invalid playlist id".into());
     }
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
     let mut pl = read_playlist(output_dir, id).ok_or("playlist not found")?;
-    let stream_path = format!("{CATALOGUE_PREFIX}{video_id}");
-    let mut removed: Vec<String> = Vec::new();
-    if pl.paths.iter().any(|p| p == &stream_path) {
-        removed.push(stream_path.clone());
+    if items.is_empty() {
+        return Ok(pl);
     }
-    pl.paths.retain(|p| p != &stream_path);
-    pl.streams.retain(|t| t.id != video_id);
-    let path_key = crate::services::common::util::norm_path_key(path);
-    if !pl
+
+    let stream_paths: HashSet<String> = items
+        .iter()
+        .map(|(_, video_id)| format!("{CATALOGUE_PREFIX}{video_id}"))
+        .collect();
+    let removed: Vec<String> = pl
         .paths
         .iter()
-        .any(|p| crate::services::common::util::norm_path_key(p) == path_key)
-    {
-        pl.paths.push(path.to_string());
-        record_marks(&mut pl, &[path.to_string()], &[]);
+        .filter(|p| stream_paths.contains(*p))
+        .cloned()
+        .collect();
+    pl.paths.retain(|p| !stream_paths.contains(p));
+    let video_ids: HashSet<&str> = items.iter().map(|(_, vid)| vid.as_str()).collect();
+    pl.streams.retain(|t| !video_ids.contains(t.id.as_str()));
+
+    let mut existing: HashSet<String> = pl.paths.iter().map(|p| util::norm_path_key(p)).collect();
+    let mut added: Vec<String> = Vec::new();
+    for (path, _) in items {
+        if existing.insert(util::norm_path_key(path)) {
+            pl.paths.push(path.clone());
+            added.push(path.clone());
+        }
     }
-    record_marks(&mut pl, &[], &removed);
+    record_marks(&mut pl, &added, &removed);
     touch(&mut pl);
     write_playlist(output_dir, &pl)?;
     Ok(pl)

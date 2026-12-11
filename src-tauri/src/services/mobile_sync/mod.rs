@@ -453,6 +453,11 @@ pub async fn ensure_started_on_boot(user_data_dir: &Path) {
 }
 
 pub fn load_library_tracks(user_data: &Path) -> Vec<LibraryTrack> {
+    if let Some(cached) = library::load_cache(user_data)
+        && !cached.is_empty()
+    {
+        return cached;
+    }
     let settings = settings::get_settings(user_data);
     let output = PathBuf::from(&settings.output_dir);
     library::scan_cached_library(&output, user_data).0

@@ -192,9 +192,14 @@ pub fn get_done_track_ids(
                 }
             }
         }
+        let tracks_by_id: HashMap<&str, &TrackMeta> = collection
+            .tracks
+            .iter()
+            .map(|t| (t.id.as_str(), t))
+            .collect();
         done.retain(|id| {
             if history_set.contains(id.as_str())
-                && let Some(track) = collection.tracks.iter().find(|t| &t.id == id)
+                && let Some(track) = tracks_by_id.get(id.as_str())
             {
                 let path = final_output_path(track, s);
                 return path.exists();

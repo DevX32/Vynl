@@ -45,7 +45,7 @@ function writeNowPlaying(): void {
       id: _state.id,
       path: _state.path,
       time: _currentTime,
-      queue: _contextQueue,
+      queue: [],
       userQueue: _userQueue,
       contextQueue: _contextQueue,
       contextIndex: _contextIndex,

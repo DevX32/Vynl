@@ -118,11 +118,31 @@ pub fn read_json<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_str(&raw).ok()
 }
 
-pub fn write_json<T: serde::Serialize>(path: &Path, data: &T) -> Result<(), String> {
+pub fn write_json<T: serde::Serialize + ?Sized>(path: &Path, data: &T) -> Result<(), String> {
+    write_json_inner(path, data, true)
+}
+
+pub fn write_json_compact<T: serde::Serialize + ?Sized>(
+    path: &Path,
+    data: &T,
+) -> Result<(), String> {
+    write_json_inner(path, data, false)
+}
+
+fn write_json_inner<T: serde::Serialize + ?Sized>(
+    path: &Path,
+    data: &T,
+    pretty: bool,
+) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let json = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
+    let json = if pretty {
+        serde_json::to_string_pretty(data)
+    } else {
+        serde_json::to_string(data)
+    }
+    .map_err(|e| e.to_string())?;
     let unique = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())

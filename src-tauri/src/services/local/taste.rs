@@ -82,12 +82,8 @@ pub fn load_unlocked(user_data: &Path) -> Vec<TasteEntry> {
 }
 
 fn save_unlocked(user_data: &Path, entries: &[TasteEntry]) -> Result<(), String> {
-    let mut trimmed: Vec<&TasteEntry> = entries.iter().collect();
-    if trimmed.len() > MAX_ENTRIES {
-        trimmed = trimmed[trimmed.len() - MAX_ENTRIES..].to_vec();
-    }
-    let owned: Vec<TasteEntry> = trimmed.into_iter().cloned().collect();
-    crate::services::common::util::write_json(&taste_path(user_data), &owned)
+    let start = entries.len().saturating_sub(MAX_ENTRIES);
+    crate::services::common::util::write_json_compact(&taste_path(user_data), &entries[start..])
 }
 
 pub fn load(user_data: &Path) -> Vec<TasteEntry> {

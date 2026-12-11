@@ -12,7 +12,7 @@ fn now_playing_file(user_data_dir: &Path) -> std::path::PathBuf {
 
 pub fn save_now_playing(user_data_dir: &Path, state: &NowPlayingState) -> Result<(), String> {
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
-    util::write_json(&now_playing_file(user_data_dir), state)
+    util::write_json_compact(&now_playing_file(user_data_dir), state)
 }
 
 pub fn load_now_playing(user_data_dir: &Path) -> Option<NowPlayingState> {
