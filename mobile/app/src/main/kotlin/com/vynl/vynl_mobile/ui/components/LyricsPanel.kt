@@ -95,7 +95,11 @@ fun LyricsPanel(
     ) {
         Box(Modifier.fillMaxSize().background(Color(0x660E0E10)))
         when {
+            lyrics != null && lyrics.synced && lyrics.lines.isNotEmpty() && lyrics.lines.all { isInstrumental(it.text) } ->
+                Pending(label = "Instrumental", onRetry = onRetry)
             lyrics != null && lyrics.synced -> SyncedLines(lyrics, positionMs, playing, onSeek)
+            lyrics != null && stanzasOf(lyrics.text).flatten().let { it.isNotEmpty() && it.all { line -> isInstrumental(line) } } ->
+                Pending(label = "Instrumental", onRetry = onRetry)
             lyrics != null -> PlainStanzas(lyrics)
             status == LyricsStatus.Loading -> Pending(isLoading = true, onRetry = onRetry)
             status == LyricsStatus.Missing -> Pending(label = "No lyrics found", onRetry = onRetry)

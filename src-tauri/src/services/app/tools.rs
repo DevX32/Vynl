@@ -558,6 +558,12 @@ async fn install_ytdlp(
 ) -> Result<(), String> {
     let filename = if cfg!(target_os = "windows") {
         "yt-dlp.exe"
+    } else if cfg!(target_os = "linux") {
+        match std::env::consts::ARCH {
+            "aarch64" => "yt-dlp_linux_aarch64",
+            "arm" => "yt-dlp_linux_armv7l",
+            _ => "yt-dlp_linux",
+        }
     } else {
         "yt-dlp"
     };

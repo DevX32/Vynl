@@ -135,6 +135,12 @@ html[data-platform="linux"] body {
   --surface: var(--surface-solid);
 }
 
+html[data-platform="linux"] #app {
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg-solid);
+}
+
 #app {
   height: 100%;
 }

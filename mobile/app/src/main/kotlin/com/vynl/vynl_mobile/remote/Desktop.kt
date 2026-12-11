@@ -83,7 +83,7 @@ class Desktop(context: Context) {
                 leaf.checkValidity()
             } catch (error: java.security.cert.CertificateExpiredException) {
                 throw java.security.cert.CertificateException(
-                    "the desktop certificate expired — rotate it in the desktop app",
+                    "the desktop certificate expired - rotate it in the desktop app",
                     error,
                 )
             } catch (error: java.security.cert.CertificateNotYetValidException) {
@@ -94,10 +94,10 @@ class Desktop(context: Context) {
             }
             val expected = fingerprint
             if (expected.isEmpty()) {
-                throw java.security.cert.CertificateException("the desktop certificate is not pinned — pair again with the QR code")
+                throw java.security.cert.CertificateException("the desktop certificate is not pinned - pair again with the QR code")
             }
             if (!expected.matches(Regex("^[0-9a-f]{64}$"))) {
-                throw java.security.cert.CertificateException("the desktop fingerprint is malformed — pair again with the QR code")
+                throw java.security.cert.CertificateException("the desktop fingerprint is malformed - pair again with the QR code")
             }
             val actual = java.security.MessageDigest.getInstance("SHA-256").digest(leaf.encoded)
             val expectedBytes = expected.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
