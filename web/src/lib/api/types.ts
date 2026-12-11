@@ -204,6 +204,7 @@ export interface RpcPresence {
   time: number;
   playing: boolean;
   cover: string | null;
+  sourceUrl?: string | null;
 }
 
 export type ToolName = "yt-dlp";

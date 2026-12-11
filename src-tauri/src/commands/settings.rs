@@ -188,6 +188,43 @@ pub fn mirror_taste_to_liked(
     Ok(())
 }
 
+fn yt_cover_from_source(url: &str) -> Option<String> {
+    let id = yt_video_id(url)?;
+    Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
+}
+
+fn yt_video_id(url: &str) -> Option<String> {
+    let parsed = reqwest::Url::parse(url).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    let id = if host == "youtu.be" || host.ends_with(".youtu.be") {
+        parsed.path_segments()?.next()?.to_string()
+    } else if host.contains("youtube.com") || host.contains("youtube-nocookie.com") {
+        if let Some(v) = parsed
+            .query_pairs()
+            .find(|(k, _)| k == "v")
+            .map(|(_, v)| v.to_string())
+        {
+            v
+        } else {
+            let mut segs = parsed.path_segments()?;
+            let first = segs.next()?;
+            if matches!(first, "shorts" | "embed" | "v" | "live") {
+                segs.next()?.to_string()
+            } else {
+                return None;
+            }
+        }
+    } else {
+        return None;
+    };
+    let ok = id.len() >= 6
+        && id.len() <= 16
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    ok.then_some(id)
+}
+
 #[tauri::command]
 pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<(), String> {
     let enabled = {
@@ -210,6 +247,12 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
         .is_some_and(crate::services::integrations::rpc::is_public_cover);
 
     if has_public_cover {
+        crate::services::integrations::rpc::update_presence(Some(&s));
+        return Ok(());
+    }
+
+    if let Some(cover) = s.source_url.as_deref().and_then(yt_cover_from_source) {
+        s.cover = Some(cover);
         crate::services::integrations::rpc::update_presence(Some(&s));
         return Ok(());
     }

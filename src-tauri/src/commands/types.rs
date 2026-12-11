@@ -195,6 +195,8 @@ pub struct RpcPresence {
     pub time: f64,
     pub playing: bool,
     pub cover: Option<String>,
+    #[serde(default)]
+    pub source_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

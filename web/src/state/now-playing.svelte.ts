@@ -365,6 +365,7 @@ function syncRpc(force = false): void {
       time: _currentTime,
       playing: _state.playing,
       cover: _state.cover,
+      sourceUrl: _state.sourceUrl ?? null,
     })
     .catch((error) => {
       console.warn("rpcUpdate failed:", error);
