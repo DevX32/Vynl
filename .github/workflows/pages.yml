@@ -1,4 +1,4 @@
-﻿name: Deploy site
+name: Deploy site
 
 on:
   push:
@@ -25,9 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      - uses: withastro/action@v3
+      - uses: withastro/action@v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           path: site
-      - uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v5
