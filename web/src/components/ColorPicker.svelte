@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Pipette, Check } from "lucide-svelte";
+  import { Pipette } from "lucide-svelte";
   import { isValidHexColor, normalizeHex, hexToHsv, hsvToHex } from "@lib/util/color";
   import { clamp01, pointerRatio } from "@lib/ui/pointer";
   import ModalShell from "./ModalShell.svelte";
@@ -176,13 +176,7 @@
         {disabled}
         aria-label={color}
         aria-pressed={selected}
-      >
-        {#if selected}
-          <span class="swatch-check">
-            <Check size={11} stroke-width={2.5} />
-          </span>
-        {/if}
-      </button>
+      ></button>
     {/each}
     <button
       type="button"
@@ -321,29 +315,7 @@
     color: var(--accent);
   }
 
-  .swatch-check {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    border-radius: var(--radius-sm);
-    background: rgba(14, 14, 16, 0.78);
-    color: #fff;
-    animation: check-in 0.28s cubic-bezier(0.25, 0.8, 0.25, 1);
-    will-change: transform, opacity;
-  }
 
-  @keyframes check-in {
-    from {
-      opacity: 0;
-      transform: scale(0.55);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
 
   :global(.picker-modal) {
     width: min(320px, calc(100vw - 40px));

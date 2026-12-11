@@ -329,27 +329,32 @@
   .section-count {
     position: relative;
     z-index: 0;
-    width: 22px;
-    height: 22px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 3px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 9.5px;
+    font-size: 8px;
     color: var(--dim);
     line-height: 1;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.01em;
+    font-variant-numeric: tabular-nums;
     flex-shrink: 0;
-    margin: 3px;
+    margin: 5px;
   }
   .section-count::before {
     content: "";
     position: absolute;
-    inset: 0;
+    width: max(100%, 16px);
+    aspect-ratio: 1;
+    left: 50%;
+    top: 50%;
     z-index: -1;
-    transform: rotate(45deg);
+    transform: translate(-50%, -50%) rotate(45deg);
     background: var(--bg-raise);
     border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
   }
 
   .row {

@@ -31,7 +31,7 @@ const THEME_BG_IMAGE_KEY = "vynl.themeBgImage";
 const THEME_BG_BLUR_KEY = "vynl.themeBgBlur";
 const THEME_BG_DIM_KEY = "vynl.themeBgDim";
 const THEME_BG_DYNAMIC_KEY = "vynl.themeBgDynamic";
-const DEFAULT_CUSTOM_BG = "https://i.ibb.co/yFjq4PcJ/hello-world.jpg";
+const DEFAULT_CUSTOM_BG = "https://i.postimg.cc/0j6xTkP3/helloworld.jpg";
 export const DEFAULT_THEME: ThemeId = "vynl";
 
 export function getThemeBgImage(): string {
