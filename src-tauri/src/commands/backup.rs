@@ -6,6 +6,7 @@ use tauri::AppHandle;
 
 use super::{load_settings, user_data_dir};
 use crate::commands::types::*;
+use crate::catalogue::types::{CatalogueAlbumRef, CatalogueArtistRef, CatalogueTrack};
 use crate::services::{
     acquisition,
     common::util,
@@ -16,6 +17,7 @@ use crate::services::{
 #[serde(rename_all = "camelCase")]
 pub struct ImportSummary {
     pub queued: usize,
+    pub playlists: usize,
 }
 
 fn backup_track_meta(index: usize, track: &export::ExportedTrack) -> TrackMeta {
@@ -30,6 +32,38 @@ fn backup_track_meta(index: usize, track: &export::ExportedTrack) -> TrackMeta {
         track_number: track.track_number,
         url: track.source_url.clone().unwrap_or_default(),
     }
+}
+
+fn youtube_video_id(url: &str) -> Option<String> {
+    let u = url.trim();
+    let v = u.split("v=").nth(1)?;
+    let id: String = v.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    if id.is_empty() { None } else { Some(id) }
+}
+
+fn youtube_id_from_file(file: &str) -> Option<String> {
+    let f = file.trim();
+    let id = f.strip_prefix("catalogue://").or_else(|| f.strip_prefix("ytm:"))?.trim();
+    if id.is_empty() { None } else { Some(id.to_string()) }
+}
+
+fn norm_key(p: &str) -> String {
+    p.trim().trim_start_matches("\\\\?\\").replace('/', "\\").to_lowercase()
+}
+
+fn stream_track(track: &export::ExportedTrack) -> Option<CatalogueTrack> {
+    let url = track.source_url.as_deref().unwrap_or("");
+    let id = youtube_id_from_file(&track.file).or_else(|| youtube_video_id(url))?;
+    Some(CatalogueTrack {
+        id,
+        title: track.title.clone(),
+        artist: track.artist.clone(),
+        artists: vec![CatalogueArtistRef { name: track.artist.clone(), id: None }],
+        album: Some(CatalogueAlbumRef { name: track.album.clone(), id: None }),
+        duration: Some(track.duration),
+        cover: None,
+        explicit: false,
+    })
 }
 
 #[tauri::command]
@@ -127,47 +161,136 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
     let settings = load_settings(&app)?;
     let output = PathBuf::from(&settings.output_dir);
 
-    let scan_output = output.clone();
     let scan_data = user_data.clone();
-    let existing = tokio::task::spawn_blocking(move || {
-        acquisition::existing_song_paths(&scan_output, &scan_data)
-    })
-    .await
-    .map_err(|e| format!("Import task failed: {e}"))?;
+    let mut by_url: HashMap<String, String> = HashMap::new();
+    let history = tokio::task::spawn_blocking(move || history::ok_entries(&scan_data))
+        .await
+        .map_err(|e| format!("Import task failed: {e}"))?;
+    for entry in history {
+        let url = entry.url.trim().to_string();
+        if !url.is_empty() && !entry.file.is_empty() {
+            by_url.entry(url).or_insert(entry.file);
+        }
+    }
 
     let mut path_for_file: HashMap<String, String> = HashMap::with_capacity(backup.tracks.len());
+    let mut stream_for_file: HashMap<String, CatalogueTrack> = HashMap::new();
+    let mut by_video_id: HashMap<String, &export::ExportedTrack> = HashMap::new();
     let mut queued: Vec<TrackMeta> = Vec::new();
+    let mut need_scan = false;
     for (index, exported) in backup.tracks.iter().enumerate() {
         let meta = backup_track_meta(index, exported);
-        match acquisition::find_song_in_paths(&existing, &meta) {
-            Some(found) => {
-                path_for_file.insert(exported.file.clone(), found.to_string_lossy().to_string());
+        let url = exported.source_url.as_deref().unwrap_or("").trim();
+        if let Some(id) = youtube_video_id(url).or_else(|| youtube_id_from_file(&exported.file)) {
+            by_video_id.entry(id).or_insert(exported);
+        }
+        let is_stream = exported.file.starts_with("catalogue://") || exported.file.starts_with("ytm:") || exported.format == "stream";
+        if is_stream {
+            if let Some(st) = stream_track(exported) {
+                stream_for_file.insert(exported.file.clone(), st);
             }
-            None => {
-                let target = acquisition::final_output_path_in(&meta, &settings, &output);
-                path_for_file.insert(exported.file.clone(), target.to_string_lossy().to_string());
-                queued.push(meta);
+            continue;
+        }
+        if !url.is_empty() {
+            if let Some(found) = by_url.get(url) {
+                if std::path::Path::new(found).is_file() {
+                    path_for_file.insert(exported.file.clone(), found.clone());
+                    path_for_file.insert(norm_key(&exported.file), found.clone());
+                    continue;
+                }
+            }
+            if let Some(st) = stream_track(exported) {
+                stream_for_file.insert(exported.file.clone(), st);
+            }
+            queued.push(meta);
+            continue;
+        }
+        need_scan = true;
+    }
+
+    if need_scan {
+        let scan_output = output.clone();
+        let scan_data = user_data.clone();
+        let existing = tokio::task::spawn_blocking(move || {
+            acquisition::existing_song_paths(&scan_output, &scan_data)
+        })
+        .await
+        .map_err(|e| format!("Import task failed: {e}"))?;
+        for (index, exported) in backup.tracks.iter().enumerate() {
+            if exported.source_url.as_deref().unwrap_or("").trim().is_empty() {
+                let meta = backup_track_meta(index, exported);
+                if let Some(found) = acquisition::find_song_in_paths(&existing, &meta) {
+                    let p = found.to_string_lossy().to_string();
+                    path_for_file.insert(exported.file.clone(), p.clone());
+                    path_for_file.insert(norm_key(&exported.file), p);
+                } else {
+                    let target = acquisition::final_output_path_in(&meta, &settings, &output);
+                    let p = target.to_string_lossy().to_string();
+                    path_for_file.insert(exported.file.clone(), p.clone());
+                    path_for_file.insert(norm_key(&exported.file), p);
+                    queued.push(meta);
+                }
             }
         }
     }
 
+    let mut track_meta_by_file: HashMap<String, &export::ExportedTrack> = HashMap::new();
+    for t in &backup.tracks {
+        track_meta_by_file.insert(t.file.clone(), t);
+    }
+    for p in &backup.playlists {
+        for t in &p.tracks {
+            track_meta_by_file.entry(t.file.clone()).or_insert(t);
+        }
+    }
+
+    let mut restored_playlists = 0usize;
     for exported_playlist in &backup.playlists {
         let mut paths: Vec<String> = Vec::new();
+        let mut streams: Vec<CatalogueTrack> = Vec::new();
         for old_path in &exported_playlist.paths {
-            if let Some(path) = path_for_file.get(old_path)
-                && !paths.iter().any(|p| p == path)
-            {
-                paths.push(path.clone());
+            if let Some(st) = stream_for_file.get(old_path) {
+                streams.push(st.clone());
+            } else if let Some(path) = path_for_file.get(old_path).or_else(|| path_for_file.get(&norm_key(old_path))) {
+                if !paths.iter().any(|p| p == path) {
+                    paths.push(path.clone());
+                }
+            } else if let Some(id) = youtube_id_from_file(old_path) {
+                let meta = track_meta_by_file.get(old_path).copied()
+                    .or_else(|| by_video_id.get(&id).copied());
+                let (title, artist, album, duration) = meta
+                    .map(|m| (m.title.clone(), m.artist.clone(), m.album.clone(), m.duration))
+                    .unwrap_or_else(|| (id.clone(), String::new(), String::new(), 0.0));
+                streams.push(CatalogueTrack {
+                    id,
+                    title,
+                    artist: artist.clone(),
+                    artists: vec![CatalogueArtistRef { name: artist, id: None }],
+                    album: Some(CatalogueAlbumRef { name: album, id: None }),
+                    duration: Some(duration),
+                    cover: None,
+                    explicit: false,
+                });
+            } else if let Some(meta) = track_meta_by_file.get(old_path).copied() {
+                if let Some(st) = stream_track(meta) {
+                    streams.push(st);
+                }
             }
         }
-        if paths.is_empty() {
+        if paths.is_empty() && streams.is_empty() {
             continue;
         }
         let target = match playlists::find_playlist_by_name(&user_data, &exported_playlist.name) {
             Some(found) => found,
             None => playlists::create_playlist(&user_data, &exported_playlist.name)?,
         };
-        playlists::add_to_playlist(&user_data, &target.id, &paths)?;
+        if !paths.is_empty() {
+            playlists::add_to_playlist(&user_data, &target.id, &paths)?;
+        }
+        if !streams.is_empty() {
+            playlists::add_streams_to_playlist(&user_data, &target.id, &streams)?;
+        }
+        restored_playlists += 1;
     }
 
     let queued_count = queued.len();
@@ -234,5 +357,6 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
 
     Ok(Some(ImportSummary {
         queued: queued_count,
+        playlists: restored_playlists,
     }))
 }

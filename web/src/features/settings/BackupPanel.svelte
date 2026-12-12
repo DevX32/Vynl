@@ -97,7 +97,7 @@
       toasts.success(
         result.queued > 0
           ? t("backup.restored", { tracks: result.queued })
-          : t("backup.restoredCurrent"),
+          : t("backup.restoredPlaylists", { count: result.playlists ?? 0 }),
         6000,
       );
     } catch (e) {

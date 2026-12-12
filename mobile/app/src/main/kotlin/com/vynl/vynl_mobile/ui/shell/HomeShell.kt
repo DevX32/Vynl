@@ -184,7 +184,7 @@ fun HomeShell(
                     val displayName = viewModel.greetingName
                     Box {
                         IconButton(onClick = { accountMenuOpen = true }) {
-                            AccountAvatar(seed = displayName.ifBlank { "vynl" }, size = 28.dp)
+                            AccountAvatar(seed = displayName.ifBlank { "vynl" }, size = 32.dp)
                         }
                         AccountMenu(
                             expanded = accountMenuOpen,

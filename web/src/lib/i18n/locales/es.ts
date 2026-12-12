@@ -366,6 +366,7 @@ export const es = {
     restoring: "Importando",
     restored: "Importando {tracks} pistas de la copia en segundo plano.",
     restoredCurrent: "Todo lo de esa copia de seguridad ya está en tu biblioteca.",
+    restoredPlaylists: "Se importaron {count} playlists desde el backup.",
     restoreFailed: "No se pudo importar esa copia de seguridad: {error}",
   },
   downloads: {
@@ -446,6 +447,7 @@ export const es = {
       "“{name}” y todas sus canciones se eliminarán de forma permanente. Esta acción no se puede deshacer.",
     deleteFailed: "No se pudo eliminar la lista",
     createFailed: "No se pudo crear la lista",
+    nameExists: "Ya existe una playlist con ese nombre",
     renameTitle: "Renombrar lista",
     newDesc: "Ponle nombre y, si quieres, una portada.",
     expandSidebar: "Expandir barra lateral",

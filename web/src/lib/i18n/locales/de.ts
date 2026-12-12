@@ -366,6 +366,7 @@ export const de = {
     restoring: "Import läuft",
     restored: "{tracks} Titel aus Backup werden im Hintergrund importiert.",
     restoredCurrent: "Alles aus diesem Backup ist bereits in deiner Bibliothek.",
+    restoredPlaylists: "{count} Playlists aus dem Backup importiert.",
     restoreFailed: "Dieses Backup konnte nicht importiert werden: {error}",
   },
   downloads: {
@@ -446,6 +447,7 @@ export const de = {
       '"{name}" und alle Songs darin werden dauerhaft gelöscht. Diese Aktion kann nicht rückgängig gemacht werden.',
     deleteFailed: "Playlist konnte nicht gelöscht werden",
     createFailed: "Playlist konnte nicht erstellt werden",
+    nameExists: "Eine Playlist mit diesem Namen existiert bereits",
     renameTitle: "Playlist umbenennen",
     newDesc: "Gib ihr einen Namen und füge bei Bedarf ein Cover hinzu.",
     expandSidebar: "Seitenleiste ausklappen",

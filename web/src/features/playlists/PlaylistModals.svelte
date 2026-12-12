@@ -83,11 +83,11 @@
           toasts.error(t("playlist.coverFailed"));
         }
       }
-      await selectPlaylist(pl.id);
       onnavigate("playlist");
     } catch (err) {
       console.warn("create playlist failed:", err);
-      toasts.error(t("playlists.createFailed"));
+      const msg = err instanceof Error ? err.message : String(err);
+      toasts.error(msg.includes("already exists") ? t("playlists.nameExists") : t("playlists.createFailed"));
     } finally {
       createBusy = false;
       createCoverFile = null;
@@ -131,7 +131,8 @@
       editTarget = null;
     } catch (err) {
       console.warn("rename playlist failed:", err);
-      toasts.error(t("playlist.renameFailed"));
+      const msg = err instanceof Error ? err.message : String(err);
+      toasts.error(msg.includes("already exists") ? t("playlists.nameExists") : t("playlist.renameFailed"));
     } finally {
       editBusy = false;
     }

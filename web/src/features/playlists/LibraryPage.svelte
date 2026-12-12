@@ -257,7 +257,8 @@
       toasts.success(tp("library.addedToPlaylist", added, { n: added, name: pl.name }));
     } catch (e) {
       console.warn("createAndAddPlaylist error:", e);
-      toasts.error(t("library.playlistSaveFailed"));
+      const msg = e instanceof Error ? e.message : String(e);
+      toasts.error(msg.includes("already exists") ? t("playlists.nameExists") : t("library.playlistSaveFailed"));
     }
     closePicker();
   }

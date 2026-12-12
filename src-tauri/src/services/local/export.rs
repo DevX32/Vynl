@@ -87,6 +87,22 @@ fn exported_track(track: &LibraryTrack, source_url: Option<String>) -> ExportedT
     }
 }
 
+fn exported_stream_track(track: &crate::catalogue::types::CatalogueTrack) -> ExportedTrack {
+    let id = track.id.trim();
+    ExportedTrack {
+        title: track.title.clone(),
+        artist: track.artist.clone(),
+        album: track.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+        year: None,
+        track_number: None,
+        duration: round_secs(track.duration.unwrap_or(0.0)),
+        format: "stream".to_string(),
+        file: format!("catalogue://{id}"),
+        source_url: Some(format!("https://music.youtube.com/watch?v={id}")),
+        added_at: None,
+    }
+}
+
 fn round_secs(value: f64) -> f64 {
     if !value.is_finite() || value < 0.0 {
         return 0.0;
@@ -120,15 +136,28 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
         .into_iter()
         .filter(|meta| meta.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
         .collect();
+    let mut extra_tracks: Vec<ExportedTrack> = Vec::new();
     let playlists = metas
         .iter()
         .map(|meta: &PlaylistMeta| {
             let full = playlists::get_playlist(user_data_dir, &meta.id);
             let paths = full.as_ref().map(|p| p.paths.clone()).unwrap_or_default();
+            let streams = full.as_ref().map(|p| p.streams.clone()).unwrap_or_default();
+            let by_stream: std::collections::HashMap<String, ExportedTrack> = streams
+                .iter()
+                .map(|s| (format!("catalogue://{}", s.id.trim()), exported_stream_track(s)))
+                .collect();
             let playlist_tracks = paths
                 .iter()
-                .filter_map(|p| by_path.get(p).map(|t| (*t).clone()))
+                .filter_map(|p| {
+                    by_path.get(p).map(|t| (*t).clone()).or_else(|| by_stream.get(p).cloned())
+                })
                 .collect::<Vec<_>>();
+            for st in by_stream.values() {
+                if !by_path.contains_key(&st.file) && !tracks.iter().any(|t: &ExportedTrack| t.file == st.file) && !extra_tracks.iter().any(|t| t.file == st.file) {
+                    extra_tracks.push(st.clone());
+                }
+            }
             ExportedPlaylist {
                 id: meta.id.clone(),
                 name: meta.name.clone(),
@@ -140,10 +169,14 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
         })
         .collect::<Vec<_>>();
 
+    let mut all_tracks = tracks;
+    all_tracks.extend(extra_tracks);
+
     let mut missing = std::collections::BTreeSet::new();
+    let all_by_file: std::collections::HashSet<String> = all_tracks.iter().map(|t| t.file.clone()).collect();
     for playlist in &playlists {
         for path in &playlist.paths {
-            if !by_path.contains_key(path) {
+            if !all_by_file.contains(path) {
                 missing.insert(path.clone());
             }
         }
@@ -156,10 +189,10 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
         backup_version: BACKUP_VERSION,
         exported_at: util::now_ms(),
         output_dir: settings.output_dir.clone(),
-        track_count: tracks.len(),
+        track_count: all_tracks.len(),
         playlist_count: playlists.len(),
         settings: settings.clone(),
-        tracks,
+        tracks: all_tracks,
         playlists,
         missing,
     }

@@ -494,6 +494,10 @@ class Store(context: Context) {
 
     @Synchronized
     fun createPlaylist(name: String): String = dbCall {
+        val trimmed = name.trim().ifEmpty { "New playlist" }
+        readableDb().rawQuery("SELECT 1 FROM playlists WHERE LOWER(TRIM(name)) = LOWER(?) LIMIT 1", arrayOf(trimmed)).use { c ->
+            if (c.moveToFirst()) throw IllegalStateException("Playlist name already exists")
+        }
         val id = "pl-${System.currentTimeMillis().toString(36)}-${(0..0xffff).random().toString(16).padStart(4, '0')}"
         val now = System.currentTimeMillis()
         writableDb().insert(
@@ -501,7 +505,7 @@ class Store(context: Context) {
             null,
             ContentValues().apply {
                 put("id", id)
-                put("name", name.trim().ifEmpty { "New playlist" })
+                put("name", trimmed)
                 put("created_at", now)
                 put("updated_at", now)
             },

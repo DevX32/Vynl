@@ -462,6 +462,7 @@ export interface ExportSummary {
 
 export interface ImportSummary {
   queued: number;
+  playlists: number;
 }
 
 export interface MediaUpdate {

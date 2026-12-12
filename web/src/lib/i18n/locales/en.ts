@@ -359,6 +359,7 @@ export const en = {
     restoring: "Importing",
     restored: "Importing {tracks} tracks from backup in the background.",
     restoredCurrent: "Everything from that backup is already in your library.",
+    restoredPlaylists: "Imported {count} playlists from backup.",
     restoreFailed: "Couldn't import that backup: {error}",
   },
   downloads: {
@@ -439,6 +440,7 @@ export const en = {
       '"{name}" and every song in it will be permanently deleted. This action cannot be undone.',
     deleteFailed: "Failed to delete playlist",
     createFailed: "Couldn't create the playlist",
+    nameExists: "A playlist with that name already exists",
     renameTitle: "Rename playlist",
     newDesc: "Name it, add a cover if you want.",
     expandSidebar: "Expand Sidebar",

@@ -327,7 +327,20 @@
 >
   {#if phase === "importing"}
     <div class="importing">
-      <LoaderCircle size={26} stroke-width={1.75} class="spin" />
+      {#if collection?.cover && !briefCoverFailed}
+        <img
+          class="brief-cover importing-cover"
+          src={collection.cover}
+          alt=""
+          referrerpolicy="no-referrer"
+          loading="lazy"
+          onerror={() => (briefCoverFailed = true)}
+        />
+      {:else}
+        <div class="brief-cover importing-cover placeholder">
+          <Disc3 size={22} stroke-width={1.2} />
+        </div>
+      {/if}
       <p class="importing-label">{importLabel}</p>
       {@render stageList()}
       <Button variant="ghost" onclick={() => void cancelImport()} disabled={cancelRequested}>
@@ -913,6 +926,13 @@
     padding: 28px 24px 30px;
     color: var(--accent);
     text-align: center;
+  }
+
+  .importing-cover {
+    width: 72px;
+    height: 72px;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
   }
 
   .importing-label {
