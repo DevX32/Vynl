@@ -1,6 +1,10 @@
 package com.vynl.vynl_mobile.data
 
-fun highResCover(url: String?): String? {
+fun highResCover(url: String?): String? = sizedCover(url, 512)
+
+fun thumbCover(url: String?): String? = sizedCover(url, 256)
+
+private fun sizedCover(url: String?, minSize: Long): String? {
     val trimmed = url?.trim() ?: return null
     if (trimmed.isEmpty()) return null
 
@@ -24,8 +28,8 @@ fun highResCover(url: String?): String? {
     val params = tail.split('-').filter { it.isNotEmpty() }.distinct()
     val dashCount = tail.count { it == '-' }
 
-    val newWidth = maxOf(width, 512)
-    val newHeight = maxOf(height, 512)
+    val newWidth = maxOf(width, minSize)
+    val newHeight = maxOf(height, minSize)
     if (newWidth == width && newHeight == height && params.size == dashCount) {
         return trimmed
     }

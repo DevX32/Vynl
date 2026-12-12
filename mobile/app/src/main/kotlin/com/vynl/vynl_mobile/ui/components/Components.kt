@@ -18,13 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import kotlin.math.sqrt
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.asImageBitmap
@@ -49,80 +52,98 @@ import com.vynl.vynl_mobile.ui.theme.VynlRadius
 @Composable
 fun ArtTile(
     coverUrl: String?,
-    size: Dp = 56.dp,
-    radius: Dp = VynlRadius.thumb,
-    icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.MusicNote,
+    size: androidx.compose.ui.unit.Dp,
+    radius: androidx.compose.ui.unit.Dp = VynlRadius.thumb,
     accent: Color = VynlColors.accent,
+    icon: ImageVector = Icons.Rounded.MusicNote,
     coverPath: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val model: Any? = remember(coverPath, coverUrl) {
+        val local = coverPath?.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }?.takeIf { it.exists() }?.absolutePath
+        local ?: com.vynl.vynl_mobile.data.thumbCover(coverUrl)
+    }
     Box(
         modifier = modifier
             .size(size)
-            .clip(RoundedCornerShape(radius)),
+            .clip(RoundedCornerShape(radius))
+            .background(
+                Brush.linearGradient(
+                    listOf(accent.copy(alpha = 0.20f), VynlColors.surfaceRaised),
+                ),
+            ),
+        contentAlignment = Alignment.Center,
     ) {
-        val local = coverPath?.takeIf { it.isNotEmpty() }
-        if (local != null) {
-            val bitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(initialValue = null, local) {
-                value = withContext(Dispatchers.IO) {
-                    runCatching {
-                        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        android.graphics.BitmapFactory.decodeFile(local, bounds)
-                        var inSampleSize = 1
-                        var halfWidth = (bounds.outWidth / 2).coerceAtLeast(1)
-                        var halfHeight = (bounds.outHeight / 2).coerceAtLeast(1)
-                        while (halfWidth >= 128 && halfHeight >= 128) {
-                            inSampleSize *= 2
-                            halfWidth /= 2
-                            halfHeight /= 2
-                        }
-                        val options = android.graphics.BitmapFactory.Options().apply { this.inSampleSize = inSampleSize }
-                        android.graphics.BitmapFactory.decodeFile(local, options)?.asImageBitmap()
-                    }.getOrNull()
-                }
-            }
-            val currentBitmap = bitmap
-            if (currentBitmap != null) {
-                androidx.compose.foundation.Image(
-                    bitmap = currentBitmap,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.linearGradient(
-                                listOf(accent.copy(alpha = 0.20f), VynlColors.surfaceRaised),
-                            ),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(icon, contentDescription = null, tint = VynlColors.faint, modifier = Modifier.size(24.dp))
-                }
-            }
-        } else if (!coverUrl.isNullOrEmpty()) {
+        if (model != null) {
             AsyncImage(
-                model = highResCover(coverUrl),
+                model = model,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.linearGradient(
-                            listOf(accent.copy(alpha = 0.20f), VynlColors.surfaceRaised),
-                        ),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = VynlColors.faint, modifier = Modifier.size(size * 0.42f))
+            Icon(icon, contentDescription = null, tint = VynlColors.faint, modifier = Modifier.size(size * 0.42f))
+        }
+    }
+}
+@Composable
+fun PlaylistCover(
+    covers: List<Pair<String?, String?>>,
+    size: androidx.compose.ui.unit.Dp,
+    radius: androidx.compose.ui.unit.Dp = VynlRadius.control,
+    accent: Color = VynlColors.accent,
+    icon: ImageVector = Icons.Rounded.QueueMusic,
+    modifier: Modifier = Modifier,
+) {
+    val items = covers.take(4)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(radius))
+            .background(
+                Brush.linearGradient(
+                    listOf(accent.copy(alpha = 0.20f), VynlColors.surfaceRaised),
+                ),
+            ),
+    ) {
+        when (items.size) {
+            0 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, tint = VynlColors.accent, modifier = Modifier.size(size * 0.38f))
             }
+            1 -> ArtTile(coverUrl = items[0].second, coverPath = items[0].first, size = size, radius = radius, accent = accent, icon = icon)
+            else -> {
+                val cells = when (items.size) {
+                    2 -> listOf(items[0], items[1], items[1], items[0])
+                    3 -> listOf(items[0], items[1], items[2], items[0])
+                    else -> items.take(4)
+                }
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        CoverCell(cells.getOrNull(0), Modifier.weight(1f).fillMaxSize())
+                        Spacer(Modifier.width(1.dp))
+                        CoverCell(cells.getOrNull(1), Modifier.weight(1f).fillMaxSize())
+                    }
+                    Spacer(Modifier.height(1.dp))
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        CoverCell(cells.getOrNull(2), Modifier.weight(1f).fillMaxSize())
+                        Spacer(Modifier.width(1.dp))
+                        CoverCell(cells.getOrNull(3), Modifier.weight(1f).fillMaxSize())
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverCell(item: Pair<String?, String?>?, modifier: Modifier = Modifier) {
+    val model: Any? = remember(item?.first, item?.second) {
+        val local = item?.first?.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }?.takeIf { it.exists() }?.absolutePath
+        local ?: com.vynl.vynl_mobile.data.thumbCover(item?.second)
+    }
+    Box(modifier = modifier.background(VynlColors.surfaceRaised), contentAlignment = Alignment.Center) {
+        if (model != null) {
+            AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
     }
 }

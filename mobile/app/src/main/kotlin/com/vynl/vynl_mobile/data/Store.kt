@@ -8,7 +8,7 @@ import com.vynl.vynl_mobile.remote.DesktopPlaylist
 import org.json.JSONArray
 import java.io.File
 
-private const val SCHEMA_VERSION = 6
+private const val SCHEMA_VERSION = 7
 
 class Store(context: Context) {
     private val files = File(context.filesDir, "music")
@@ -22,6 +22,18 @@ class Store(context: Context) {
         val folder = File(files, "audio").apply { mkdirs() }
         val safeExt = ext.lowercase().ifBlank { "m4a" }.replace(Regex("[^a-z0-9]"), "")
         return File(folder, "${safeName(trackId)}.$safeExt")
+    }
+
+    private fun resolveCoverPath(raw: String?): String? {
+        val v = raw?.takeIf { it.isNotBlank() } ?: return null
+        val f = File(v)
+        return if (f.isAbsolute) v else File(File(files, "covers"), v).absolutePath
+    }
+
+    private fun resolveAudioPath(raw: String?): String? {
+        val v = raw?.takeIf { it.isNotBlank() } ?: return null
+        val f = File(v)
+        return if (f.isAbsolute) v else File(File(files, "audio"), v).absolutePath
     }
 
     private fun safeName(value: String): String {
@@ -60,7 +72,8 @@ class Store(context: Context) {
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL,
                     created_at INTEGER NOT NULL,
-                    updated_at INTEGER NOT NULL DEFAULT 0
+                    updated_at INTEGER NOT NULL DEFAULT 0,
+                    cover TEXT
                 )
                 """.trimIndent(),
             )
@@ -143,6 +156,9 @@ class Store(context: Context) {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS index_playlist_marks_track_id ON playlist_marks (track_id)",
                 )
+            }
+            if (oldVersion < 7) {
+                db.execSQL("ALTER TABLE playlists ADD COLUMN cover TEXT")
             }
         }
     }
@@ -291,7 +307,8 @@ class Store(context: Context) {
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                result[cursor.getString(0)] = cursor.getString(1)
+                val path = resolveAudioPath(cursor.getString(1)) ?: continue
+                result[cursor.getString(0)] = path
             }
         }
         result
@@ -308,26 +325,28 @@ class Store(context: Context) {
         }
     }
 
-    fun firstTrackCovers(): Map<String, Pair<String?, String?>> = dbCall { firstTrackCoversInternal() }
+    fun playlistCovers(limitPerPlaylist: Int = 4): Map<String, List<Pair<String?, String?>>> = dbCall { playlistCoversInternal(limitPerPlaylist) }
 
-    private fun firstTrackCoversInternal(): Map<String, Pair<String?, String?>> {
-        val result = mutableMapOf<String, Pair<String?, String?>>()
+    private fun playlistCoversInternal(limitPerPlaylist: Int = 4): Map<String, List<Pair<String?, String?>>> {
+        val result = mutableMapOf<String, MutableList<Pair<String?, String?>>>()
         readableDb().rawQuery(
             """
             SELECT pt.playlist_id, t.cover_path, t.cover
             FROM playlist_tracks pt
             JOIN tracks t ON t.id = pt.track_id
-            WHERE pt.playlist_id != 'liked'
-            AND pt.position = (
-                SELECT MIN(position) FROM playlist_tracks WHERE playlist_id = pt.playlist_id
-            )
+            WHERE (t.cover_path IS NOT NULL AND t.cover_path != '') OR (t.cover IS NOT NULL AND t.cover != '')
+            ORDER BY pt.playlist_id ASC, pt.position ASC
             """.trimIndent(),
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
-                val local = cursor.getString(1)?.takeIf { it.isNotBlank() }
+                val id = cursor.getString(0)
+                val list = result.getOrPut(id) { mutableListOf() }
+                if (list.size >= limitPerPlaylist) continue
+                val local = resolveCoverPath(cursor.getString(1))
                 val remote = cursor.getString(2)?.takeIf { it.isNotBlank() }
-                result[cursor.getString(0)] = Pair(local, remote)
+                val pair = Pair(local, remote)
+                if (list.lastOrNull() != pair) list += pair
             }
         }
         return result
@@ -347,8 +366,8 @@ class Store(context: Context) {
                     album = cursor.getString(3),
                     duration = cursor.getDouble(4),
                     cover = cursor.getString(5),
-                    audioPath = cursor.getString(6),
-                    coverPath = cursor.getString(7),
+                    audioPath = resolveAudioPath(cursor.getString(6)),
+                    coverPath = resolveCoverPath(cursor.getString(7)),
                     ext = cursor.getString(8),
                     mtime = cursor.takeIf { !cursor.isNull(9) }?.let { cursor.getLong(9) },
                     lyrics = null,
@@ -362,10 +381,10 @@ class Store(context: Context) {
         val result = mutableListOf<LocalPlaylist>()
         readableDb().rawQuery(
             """
-            SELECT p.id, p.name, p.created_at, p.updated_at, COUNT(t.track_id)
+            SELECT p.id, p.name, p.created_at, p.updated_at, COUNT(t.track_id), p.cover
             FROM playlists p
             LEFT JOIN playlist_tracks t ON t.playlist_id = p.id
-            GROUP BY p.id, p.name, p.created_at, p.updated_at
+            GROUP BY p.id, p.name, p.created_at, p.updated_at, p.cover
             ORDER BY p.created_at ASC
             """.trimIndent(),
             null,
@@ -377,6 +396,7 @@ class Store(context: Context) {
                     createdAt = cursor.getLong(2),
                     updatedAt = cursor.getLong(3),
                     trackCount = cursor.getInt(4),
+                    cover = cursor.getString(5)?.takeIf { it.isNotBlank() },
                 )
             }
         }
@@ -500,6 +520,17 @@ class Store(context: Context) {
             "id = ?",
             arrayOf(id),
         )
+        }
+    }
+
+    fun setPlaylistCover(id: String, cover: String?) {
+        dbCall {
+            writableDb().update(
+                "playlists",
+                ContentValues().apply { put("cover", cover) },
+                "id = ?",
+                arrayOf(id),
+            )
         }
     }
 
@@ -629,6 +660,9 @@ class Store(context: Context) {
 
                 val created = list.createdAt.takeIf { it > 0 } ?: now
                 val updated = list.updatedAt.takeIf { it > 0 } ?: now
+                val existingCover = db.rawQuery("SELECT cover FROM playlists WHERE id = ?", arrayOf(id)).use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
                 db.insertWithOnConflict(
                     "playlists",
                     null,
@@ -637,6 +671,7 @@ class Store(context: Context) {
                         put("name", list.name)
                         put("created_at", created)
                         put("updated_at", updated)
+                        put("cover", list.cover ?: existingCover)
                     },
                     SQLiteDatabase.CONFLICT_REPLACE,
                 )
@@ -832,8 +867,8 @@ class Store(context: Context) {
                     album = cursor.getString(3),
                     duration = cursor.getDouble(4),
                     cover = cursor.getString(5),
-                    audioPath = cursor.getString(6),
-                    coverPath = cursor.getString(7),
+                    audioPath = resolveAudioPath(cursor.getString(6)),
+                    coverPath = resolveCoverPath(cursor.getString(7)),
                     ext = cursor.getString(8),
                     mtime = cursor.takeIf { !cursor.isNull(9) }?.let { cursor.getLong(9) },
                     lyrics = null,
@@ -856,8 +891,8 @@ class Store(context: Context) {
                     album = cursor.getString(3),
                     duration = cursor.getDouble(4),
                     cover = cursor.getString(5),
-                    audioPath = cursor.getString(6),
-                    coverPath = cursor.getString(7),
+                    audioPath = resolveAudioPath(cursor.getString(6)),
+                    coverPath = resolveCoverPath(cursor.getString(7)),
                     ext = cursor.getString(8),
                     mtime = cursor.takeIf { !cursor.isNull(9) }?.let { cursor.getLong(9) },
                     lyrics = cursor.getString(10),
@@ -901,6 +936,7 @@ data class LocalPlaylist(
     val createdAt: Long,
     val updatedAt: Long,
     val trackCount: Int,
+    val cover: String? = null,
 )
 
 data class PlaylistSnapshot(

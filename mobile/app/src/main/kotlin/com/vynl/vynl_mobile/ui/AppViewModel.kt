@@ -104,7 +104,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     val playlists: StateFlow<List<LocalPlaylist>> = _playlists.asStateFlow()
 
-    val playlistCovers: MutableStateFlow<Map<String, Pair<String?, String?>>> =
+    val playlistCovers: MutableStateFlow<Map<String, List<Pair<String?, String?>>>> =
         MutableStateFlow(emptyMap())
 
     private val _playlistTracks = MutableStateFlow<List<LocalTrack>>(emptyList())
@@ -548,6 +548,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val protected = if (likedFailed) setOf("liked") else emptySet()
                 withContext(Dispatchers.IO) {
                     store.replaceDesktopPlaylists(syncLists, protected)
+                    for (pl in playlists) {
+                        if (!pl.hasCover) continue
+                        val dest = store.coverFile("playlist-${pl.id}", "jpg")
+                        if (runCatching { desktop.downloadPlaylistCover(pl.id, dest) }.getOrDefault(false)) {
+                            store.setPlaylistCover(pl.id, dest.absolutePath)
+                        }
+                    }
                 }
                 refreshStore()
                 val likedNote = if (liked.isNotEmpty()) " and liked songs" else ""
@@ -931,14 +938,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             data class Snap(
                 val library: List<LocalTrack>,
                 val playlists: List<LocalPlaylist>,
-                val covers: Map<String, Pair<String?, String?>>,
+                val covers: Map<String, List<Pair<String?, String?>>>,
                 val openTracks: List<LocalTrack>?,
             )
             val snap = withContext(Dispatchers.IO) {
                 Snap(
                     library = store.tracks(),
                     playlists = store.playlists(),
-                    covers = store.firstTrackCovers(),
+                    covers = store.playlistCovers(),
                     openTracks = if (openId != null) store.playlistTracks(openId) else null,
                 )
             }

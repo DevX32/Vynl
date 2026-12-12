@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -63,7 +64,7 @@ fun PlaylistDetailScreen(viewModel: AppViewModel, onClose: () -> Unit) {
     val playlistTracks by viewModel.playlistTracks.collectAsStateWithLifecycle()
     val playback by viewModel.player.state.collectAsStateWithLifecycle()
     val playlist = playlists.firstOrNull { it.id == viewModel.openPlaylistId }
-    val (localCover, remoteCover) = covers[viewModel.openPlaylistId.orEmpty()] ?: Pair(null, null)
+    val coverItems = covers[viewModel.openPlaylistId.orEmpty()].orEmpty()
     var actionsFor by remember { mutableStateOf<LocalTrack?>(null) }
     var query by remember { mutableStateOf("") }
 
@@ -175,12 +176,23 @@ fun PlaylistDetailScreen(viewModel: AppViewModel, onClose: () -> Unit) {
                         .padding(horizontal = 22.dp, vertical = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArtTile(
-                        coverUrl = remoteCover,
-                        coverPath = localCover,
-                        size = 208.dp,
-                        radius = VynlRadius.tile,
-                    )
+                    val custom = playlist?.cover
+                    if (custom.isNullOrBlank()) {
+                        com.vynl.vynl_mobile.ui.components.PlaylistCover(
+                            covers = coverItems,
+                            size = 208.dp,
+                            radius = VynlRadius.tile,
+                            icon = if (playlist?.id == "liked") Icons.Rounded.Favorite else androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic,
+                        )
+                    } else {
+                        com.vynl.vynl_mobile.ui.components.ArtTile(
+                            coverUrl = custom,
+                            coverPath = custom.takeIf { it.startsWith("/") || it.contains(":\\") },
+                            size = 208.dp,
+                            radius = VynlRadius.tile,
+                            icon = if (playlist?.id == "liked") Icons.Rounded.Favorite else androidx.compose.material.icons.Icons.AutoMirrored.Rounded.QueueMusic,
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = playlist?.name ?: "Playlist",

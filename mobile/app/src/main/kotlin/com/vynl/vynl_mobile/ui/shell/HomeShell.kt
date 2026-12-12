@@ -61,6 +61,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vynl.vynl_mobile.BackHandler
 import com.vynl.vynl_mobile.ui.AppViewModel
@@ -126,8 +128,15 @@ fun HomeShell(
         }
     }
     val snackbar = remember { SnackbarHostState() }
-    val playback by viewModel.player.state.collectAsStateWithLifecycle()
+    val playback by remember(viewModel.player.state) {
+        viewModel.player.state
+            .map { it.copy(positionMs = 0L, bufferedMs = 0L) }
+            .distinctUntilChanged()
+    }.collectAsStateWithLifecycle(com.vynl.vynl_mobile.playback.PlaybackState())
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
+    val positionMs = remember { { viewModel.player.state.value.positionMs } }
+    val durationMs = remember { { viewModel.player.state.value.durationMs } }
+    val bufferedMs = remember { { viewModel.player.state.value.bufferedMs } }
 
     LaunchedEffect(playback.track?.id) {
         playback.track?.let { viewModel.ensureLyrics(it) }
@@ -196,6 +205,8 @@ fun HomeShell(
             Column {
                 MiniPlayer(
                     playback = playback,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
                     onOpen = { playerOpen = true },
                     onToggle = { viewModel.player.toggle() },
                     onNext = { viewModel.player.next() },
@@ -223,9 +234,6 @@ fun HomeShell(
     }
 
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
-    val positionMs = remember { { viewModel.player.state.value.positionMs } }
-    val durationMs = remember { { viewModel.player.state.value.durationMs } }
-    val bufferedMs = remember { { viewModel.player.state.value.bufferedMs } }
 
     AnimatedVisibility(
         visible = playerOpen,
@@ -419,17 +427,14 @@ private fun VynlNavigationBar(
 @Composable
 private fun MiniPlayer(
     playback: com.vynl.vynl_mobile.playback.PlaybackState,
+    positionMs: () -> Long,
+    durationMs: () -> Long,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
 ) {
     val track = playback.track ?: return
-    val progress = if (playback.durationMs > 0) {
-        (playback.positionMs.toFloat() / playback.durationMs.toFloat()).coerceIn(0f, 1f)
-    } else {
-        0f
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -439,6 +444,13 @@ private fun MiniPlayer(
             .clickable { onOpen() },
     ) {
         Column {
+            val progress by androidx.compose.runtime.produceState(0f, track.id) {
+                while (true) {
+                    val d = durationMs().coerceAtLeast(1L)
+                    value = (positionMs().toFloat() / d.toFloat()).coerceIn(0f, 1f)
+                    kotlinx.coroutines.delay(500)
+                }
+            }
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier

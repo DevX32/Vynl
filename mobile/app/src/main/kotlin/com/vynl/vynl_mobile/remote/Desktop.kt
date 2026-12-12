@@ -49,6 +49,8 @@ data class DesktopPlaylist(
     val streamed: List<DesktopStreamed>,
     val createdAt: Long,
     val updatedAt: Long,
+    val cover: String? = null,
+    val hasCover: Boolean = false,
 )
 
 data class DesktopTasteTrack(
@@ -246,6 +248,8 @@ class Desktop(context: Context) {
                 } ?: emptyList(),
                 createdAt = entry.optLong("createdAt", 0L),
                 updatedAt = entry.optLong("updatedAt", 0L),
+                cover = entry.optString("cover", "").ifBlank { null },
+                hasCover = entry.optBoolean("hasCover", false),
             )
         }
     }
@@ -298,6 +302,11 @@ class Desktop(context: Context) {
 
     suspend fun downloadCover(trackId: String, dest: File): Boolean? = withContext(Dispatchers.IO) {
         val written = downloadInto("/v1/tracks/${encPath(trackId)}/cover", dest) { }
+        written != null && dest.isFile && dest.length() > 0
+    }
+
+    suspend fun downloadPlaylistCover(playlistId: String, dest: File): Boolean = withContext(Dispatchers.IO) {
+        val written = downloadInto("/v1/playlists/${encPath(playlistId)}/cover", dest) { }
         written != null && dest.isFile && dest.length() > 0
     }
 

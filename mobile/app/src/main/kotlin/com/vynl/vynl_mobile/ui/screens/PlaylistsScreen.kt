@@ -98,40 +98,23 @@ fun PlaylistsScreen(viewModel: AppViewModel) {
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val (localCover, remoteCover) = covers[playlist.id] ?: Pair(null, null)
-                if (localCover != null || remoteCover != null) {
-                    ArtTile(
-                        coverUrl = remoteCover,
-                        coverPath = localCover,
+                val coverItems = covers[playlist.id].orEmpty()
+                val custom = playlist.cover
+                if (custom.isNullOrBlank()) {
+                    com.vynl.vynl_mobile.ui.components.PlaylistCover(
+                        covers = coverItems,
                         size = 60.dp,
                         radius = VynlRadius.control,
+                        icon = if (playlist.id == "liked") Icons.Rounded.Favorite else Icons.Rounded.QueueMusic,
                     )
                 } else {
-                    Box(
-                        modifier = Modifier
-                            .size(60.dp)
-                            .clip(RoundedCornerShape(VynlRadius.control))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        VynlColors.accent.copy(alpha = 0.26f),
-                                        VynlColors.accent.copy(alpha = 0.08f),
-                                    ),
-                                ),
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (playlist.id == "liked") {
-                                Icons.Rounded.Favorite
-                            } else {
-                                Icons.Rounded.QueueMusic
-                            },
-                            contentDescription = null,
-                            tint = VynlColors.accent,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
+                    com.vynl.vynl_mobile.ui.components.ArtTile(
+                        coverUrl = custom,
+                        coverPath = custom.takeIf { it.startsWith("/") || it.contains(":\\") },
+                        size = 60.dp,
+                        radius = VynlRadius.control,
+                        icon = if (playlist.id == "liked") Icons.Rounded.Favorite else Icons.Rounded.QueueMusic,
+                    )
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
