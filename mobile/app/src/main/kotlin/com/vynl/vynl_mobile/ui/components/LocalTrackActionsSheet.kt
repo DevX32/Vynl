@@ -39,6 +39,7 @@ fun LocalTrackActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = VynlColors.surface,
+        shape = androidx.compose.ui.graphics.RectangleShape,
     ) {
         Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 30.dp)) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {

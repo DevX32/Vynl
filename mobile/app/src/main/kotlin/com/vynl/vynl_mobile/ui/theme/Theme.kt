@@ -7,7 +7,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -21,11 +20,11 @@ object VynlColors {
     val bgTop = Color(0xFF151519)
     val surface = Color(0xFF131317)
     val surfaceRaised = Color(0xFF151519)
-    val line = Color(0x17F0F0EC)
-    val lineStrong = Color(0x33F0F0EC)
-    val text = Color(0xFFF0F0EC)
-    val dim = Color(0xFFA3A39B)
-    val faint = Color(0xFF7A7A74)
+    val line = Color(0x08CAD3F5)
+    val lineStrong = Color(0x12CAD3F5)
+    val text = Color(0xFFCAD3F5)
+    val dim = Color(0xFFA5ADCB)
+    val faint = Color(0xFF8087A2)
     val warm = Color(0xFFD9A15C)
     val danger = Color(0xFFFF6B61)
     val warning = Color(0xFFD9A15C)
@@ -33,6 +32,7 @@ object VynlColors {
 
     val accentDefault = Color(0xFF8685EF)
     val accentOn = Color(0xFF161128)
+    val accentOnLight = Color(0xFFF5F3FF)
     val accentSoft = Color(0x1C8685EF)
 
     val accent: Color get() = Accent.color
@@ -58,16 +58,17 @@ object Accent {
 
     fun on(): Color {
         val luminance = 0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
-        return if (luminance > 0.55f) VynlColors.accentOn else VynlColors.text
+        return if (luminance > 0.55f) VynlColors.accentOn else VynlColors.accentOnLight
     }
 }
 
 object VynlRadius {
-    val control = 4.dp
-    val card = 4.dp
-    val tile = 4.dp
-    val thumb = 4.dp
-    val art = 4.dp
+    val diamond = 6.dp
+    val control = 3.dp
+    val card = 3.dp
+    val tile = 3.dp
+    val thumb = 3.dp
+    val art = 3.dp
     val hero = 10.dp
 }
 

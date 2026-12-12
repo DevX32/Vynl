@@ -12,7 +12,15 @@ import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -44,7 +53,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.style.TextAlign
@@ -99,6 +115,7 @@ fun isLanHost(value: String): Boolean {
     if (v6 == "::1") return true
     if (v6.startsWith("fe8") || v6.startsWith("fe9") || v6.startsWith("fea") || v6.startsWith("feb")) return true
     if (v6.startsWith("fc") || v6.startsWith("fd")) return true
+    if (host.matches(Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"))) return true
 
     val parts = host.split('.')
     if (parts.size != 4) return false
@@ -351,6 +368,7 @@ fun PairScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            ScannerOverlay()
             if (!viewfinderReady && error == null && !busy) {
                 CircularProgressIndicator(
                     color = VynlColors.accent,
@@ -408,6 +426,7 @@ fun PairScreen(
                         }
                     },
                     shape = RoundedCornerShape(VynlRadius.control),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, VynlColors.lineStrong),
                 ) {
                     Text(
                         text = if (cameraPermanentlyDenied) "Open app settings" else "Try again",
@@ -421,6 +440,11 @@ fun PairScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black.copy(alpha = 0.45f), Color.Transparent),
+                    ),
+                )
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -428,13 +452,13 @@ fun PairScreen(
             IconButton(onClick = onClose) {
                 Icon(
                     Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = "Back to settings",
-                    tint = VynlColors.dim,
+                    contentDescription = "Back to sync",
+                    tint = VynlColors.text,
                     modifier = Modifier.size(30.dp),
                 )
             }
             Text(
-                text = "Scan QR",
+                text = "Pair desktop",
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
                 color = VynlColors.text,
@@ -445,49 +469,139 @@ fun PairScreen(
             Spacer(Modifier.width(48.dp))
         }
 
+        val statusTitle = when {
+            busy -> "Pairing with your desktop"
+            error != null -> "Couldn't pair"
+            else -> "Scan the pairing code"
+        }
+        val statusTone = when {
+            busy -> VynlColors.accent
+            error != null -> VynlColors.danger
+            else -> VynlColors.text
+        }
+        val statusBody = when {
+            busy -> "Checking the certificate, then your library starts syncing."
+            error != null -> error as String
+            else -> "In Vynl desktop, open Settings → Mobile Sync and point the camera at the QR code."
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .navigationBarsPadding()
-                .padding(horizontal = 30.dp, vertical = 22.dp),
+                .padding(horizontal = 20.dp, vertical = 20.dp),
             contentAlignment = Alignment.BottomCenter,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                when {
-                    busy -> Text(
-                        text = "Pairing",
-                        color = VynlColors.accent,
-                        fontSize = 12.sp,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(VynlRadius.hero))
+                    .background(VynlColors.surface.copy(alpha = 0.96f))
+                    .border(1.dp, VynlColors.lineStrong, RoundedCornerShape(VynlRadius.hero))
+                    .padding(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(statusTone),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = statusTitle,
+                        modifier = Modifier.weight(1f),
+                        color = statusTone,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.W700,
                         letterSpacing = 0.2.sp,
                         fontFamily = VynlFonts.display,
                     )
-                    error != null -> Text(
-                        text = error as String,
-                        color = VynlColors.danger,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.2.sp,
-                        textAlign = TextAlign.Center,
-                        fontFamily = VynlFonts.display,
-                    )
-                    else -> Text(
-                        text = "Scanning for a code",
-                        color = VynlColors.faint,
-                        fontSize = 12.sp,
-                        letterSpacing = 0.2.sp,
-                        fontFamily = VynlFonts.display,
-                    )
+                    if (busy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(15.dp),
+                            color = VynlColors.accent,
+                            strokeWidth = 2.dp,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Point at the QR shown in Vynl desktop Settings → Mobile Sync.",
+                    text = statusBody,
                     color = VynlColors.dim,
                     fontSize = 12.5.sp,
                     lineHeight = 19.sp,
-                    textAlign = TextAlign.Center,
                     fontFamily = VynlFonts.display,
                 )
+                if (error != null && !busy) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Keep scanning — a valid code will pair automatically.",
+                        color = VynlColors.faint,
+                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
+                        fontFamily = VynlFonts.display,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ScannerOverlay() {
+    val transition = rememberInfiniteTransition(label = "scanner")
+    val line by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2400, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "scanner-line",
+    )
+    Canvas(Modifier.fillMaxSize()) {
+        val hole = size.minDimension * 0.7f
+        val left = (size.width - hole) / 2f
+        val top = size.height * 0.44f - hole / 2f
+        val corner = 14.dp.toPx()
+
+        val scrim = Path().apply {
+            fillType = PathFillType.EvenOdd
+            addRect(Rect(0f, 0f, size.width, size.height))
+            addRoundRect(RoundRect(left, top, left + hole, top + hole, corner, corner))
+        }
+        drawPath(scrim, Color.Black.copy(alpha = 0.56f))
+
+        val arm = 26.dp.toPx()
+        val stroke = 2.5.dp.toPx()
+        fun bracket(from: Offset, end: Offset) {
+            drawLine(
+                color = VynlColors.accent,
+                start = from,
+                end = end,
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        val right = left + hole
+        val bottom = top + hole
+        bracket(Offset(left, top), Offset(left + arm, top))
+        bracket(Offset(left, top), Offset(left, top + arm))
+        bracket(Offset(right, top), Offset(right - arm, top))
+        bracket(Offset(right, top), Offset(right, top + arm))
+        bracket(Offset(left, bottom), Offset(left + arm, bottom))
+        bracket(Offset(left, bottom), Offset(left, bottom - arm))
+        bracket(Offset(right, bottom), Offset(right - arm, bottom))
+        bracket(Offset(right, bottom), Offset(right, bottom - arm))
+
+        val scanY = top + 12.dp.toPx() + (hole - 24.dp.toPx()) * line
+        drawLine(
+            color = VynlColors.accent.copy(alpha = 0.8f),
+            start = Offset(left + 16.dp.toPx(), scanY),
+            end = Offset(left + hole - 16.dp.toPx(), scanY),
+            strokeWidth = 1.5.dp.toPx(),
+            cap = StrokeCap.Round,
+        )
     }
 }

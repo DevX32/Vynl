@@ -80,7 +80,7 @@ import kotlinx.coroutines.delay
 fun LyricsPanel(
     lyrics: Lyrics?,
     status: LyricsStatus,
-    positionMs: Long,
+    positionMs: () -> Long,
     accent: Color,
     onSeek: (Long) -> Unit,
     onRetry: () -> Unit,
@@ -146,17 +146,25 @@ private val lineShadow = Shadow(color = Color(0x8A000000), offset = Offset.Zero,
 @Composable
 private fun SyncedLines(
     lyrics: Lyrics,
-    positionMs: Long,
+    positionMs: () -> Long,
     playing: Boolean,
     onSeek: (Long) -> Unit,
 ) {
     val lines = lyrics.lines
     val listState = remember(lyrics) { LazyListState() }
-    val active = lyrics.activeIndex(positionMs)
     val instrumentals = remember(lyrics) { lines.map { isInstrumental(it.text) } }
+    var active by remember(lyrics) { mutableStateOf(lyrics.activeIndex(positionMs())) }
     var userScrolling by remember(lyrics) { mutableStateOf(false) }
     var programmaticScroll by remember { mutableStateOf(false) }
     val scrolling = listState.isScrollInProgress
+
+    LaunchedEffect(lyrics, playing) {
+        while (true) {
+            val next = lyrics.activeIndex(positionMs())
+            if (next != active) active = next
+            delay(100)
+        }
+    }
 
     LaunchedEffect(scrolling) {
         if (scrolling) {
@@ -171,7 +179,8 @@ private fun SyncedLines(
     LaunchedEffect(active, userScrolling) {
         if (!userScrolling && active >= 0 && active < lines.size) {
             programmaticScroll = true
-            listState.animateScrollToItem(active)
+            val offset = -(listState.layoutInfo.viewportSize.height / 3).coerceAtLeast(0)
+            listState.animateScrollToItem(active, scrollOffset = offset)
             programmaticScroll = false
         }
     }
@@ -187,7 +196,7 @@ private fun SyncedLines(
                 line = line,
                 isInstrumental = instrumentals[index],
                 isActive = isActive,
-                positionMs = if (isActive) positionMs else null,
+                positionMs = if (isActive) positionMs else { { 0L } },
                 playing = playing,
                 onSeek = onSeek,
             )
@@ -200,26 +209,26 @@ private fun SyncedLineRow(
     line: LyricLine,
     isInstrumental: Boolean,
     isActive: Boolean,
-    positionMs: Long?,
+    positionMs: () -> Long,
     playing: Boolean,
     onSeek: (Long) -> Unit,
 ) {
     val instrumental = isInstrumental
-    val scale by animateFloatAsState(
-        targetValue = if (isActive) 1f else 0.98f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessLow),
-        label = "lineScale",
+    val bg by animateColorAsState(
+        targetValue = if (isActive) VynlColors.text.copy(alpha = 0.10f) else Color.Transparent,
+        animationSpec = tween(180),
+        label = "lineBg",
     )
     val color by animateColorAsState(
         targetValue = if (isActive) VynlColors.text else VynlColors.dim,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessLow),
+        animationSpec = tween(180),
         label = "lineColor",
     )
     val baseStyle = TextStyle(
         fontFamily = VynlFonts.lyrics,
         fontSize = 16.sp,
         lineHeight = 24.sp,
-        letterSpacing = if (isActive) (-0.4).sp else (-0.15).sp,
+        letterSpacing = (-0.15).sp,
         fontWeight = FontWeight(700),
         color = color,
         shadow = lineShadow,
@@ -228,22 +237,15 @@ private fun SyncedLineRow(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (line.timeMs >= 0) Modifier.clickable { onSeek(line.timeMs) } else Modifier)
-            .padding(vertical = 10.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            },
+            .padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             when {
                 instrumental -> InstrumentalDots(active = isActive)
-                isActive && line.words.isNotEmpty() -> KaraokeLine(
-                    line = line,
-                    positionMs = positionMs ?: 0L,
-                    playing = playing,
-                    style = baseStyle,
-                )
                 else -> Text(text = line.text, textAlign = TextAlign.Center, style = baseStyle)
             }
             if (isActive && line.roman != null) {
@@ -266,12 +268,14 @@ private fun SyncedLineRow(
 private const val KEY_SWEEP = "sweep"
 
 @Composable
-private fun KaraokeLine(line: LyricLine, positionMs: Long, playing: Boolean, style: TextStyle) {
+private fun KaraokeLine(line: LyricLine, positionMs: () -> Long, playing: Boolean, style: TextStyle) {
     val words = line.words
-    var current = -1
-    for (i in words.indices) {
-        if (words[i].timeMs <= positionMs) current = i else break
+    fun currentWord(pos: Long): Int {
+        var c = -1
+        for (i in words.indices) { if (words[i].timeMs <= pos) c = i else break }
+        return c
     }
+    var current by remember(words) { mutableStateOf(currentWord(positionMs())) }
     val lit = VynlColors.text
     val unlit = VynlColors.dim
     val measurer = rememberTextMeasurer()
@@ -287,26 +291,21 @@ private fun KaraokeLine(line: LyricLine, positionMs: Long, playing: Boolean, sty
     }
     val fillState = remember(words, current) {
         mutableFloatStateOf(
-            if (current >= 0) wordFill(words, current, positionMs) else 0f,
+            if (current >= 0) wordFill(words, current, positionMs()) else 0f,
         )
     }
-    LaunchedEffect(words, current, playing, positionMs) {
-        if (!playing) return@LaunchedEffect
-        var startNanos = -1L
-        val startPos = positionMs
+    LaunchedEffect(words, playing) {
         while (true) {
-            val nanos = withFrameNanos { it }
-            if (startNanos < 0L) startNanos = nanos
-            fillState.floatValue = if (current >= 0) {
-                wordFill(words, current, startPos + (nanos - startNanos) / 1_000_000)
+            val p = positionMs()
+            val c = currentWord(p)
+            if (c != current) current = c
+            fillState.floatValue = if (c >= 0) wordFill(words, c, p) else 0f
+            if (!playing) {
+                delay(100)
             } else {
-                0f
+                withFrameNanos { }
             }
         }
-    }
-    LaunchedEffect(positionMs, current, playing) {
-        if (playing) return@LaunchedEffect
-        fillState.floatValue = if (current >= 0) wordFill(words, current, positionMs) else 0f
     }
 
     val text = remember(words, current) {

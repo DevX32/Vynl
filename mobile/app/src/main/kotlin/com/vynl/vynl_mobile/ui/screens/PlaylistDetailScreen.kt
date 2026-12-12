@@ -3,6 +3,7 @@ package com.vynl.vynl_mobile.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -97,16 +98,27 @@ fun PlaylistDetailScreen(viewModel: AppViewModel, onClose: () -> Unit) {
                     modifier = Modifier.size(28.dp),
                 )
             }
-            Text(
-                text = "PLAYLIST",
+            Row(
                 modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                color = VynlColors.faint,
-                fontSize = 11.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
-                letterSpacing = 1.3.sp,
-                fontFamily = VynlFonts.display,
-            )
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(VynlColors.accent),
+                )
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    text = "PLAYLIST",
+                    color = VynlColors.faint,
+                    fontSize = 11.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.W800,
+                    letterSpacing = 1.4.sp,
+                    fontFamily = VynlFonts.display,
+                )
+            }
             Spacer(Modifier.width(48.dp))
         }
 
@@ -188,6 +200,7 @@ fun PlaylistDetailScreen(viewModel: AppViewModel, onClose: () -> Unit) {
                     )
                     Spacer(Modifier.height(18.dp))
                     if (playlistTracks.isNotEmpty()) {
+                        val missing = playlistTracks.any { it.audioPath.isNullOrEmpty() || !java.io.File(it.audioPath).exists() }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(18.dp),
@@ -200,13 +213,15 @@ fun PlaylistDetailScreen(viewModel: AppViewModel, onClose: () -> Unit) {
                                 size = 52.dp,
                                 iconSize = 30.dp,
                             )
-                            VynlControl(
-                                onTap = { viewModel.downloadOpenPlaylist() },
-                                icon = Icons.Rounded.Download,
-                                style = VynlControlStyle.raised,
-                                size = 44.dp,
-                                iconSize = 22.dp,
-                            )
+                            if (missing) {
+                                VynlControl(
+                                    onTap = { viewModel.downloadOpenPlaylist() },
+                                    icon = Icons.Rounded.Download,
+                                    style = VynlControlStyle.raised,
+                                    size = 44.dp,
+                                    iconSize = 22.dp,
+                                )
+                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))

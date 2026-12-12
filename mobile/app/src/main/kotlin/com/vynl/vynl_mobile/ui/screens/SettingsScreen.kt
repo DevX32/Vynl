@@ -30,7 +30,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -68,15 +67,16 @@ import com.vynl.vynl_mobile.ui.theme.VynlRadius
 
 @Composable
 fun SettingsScreen(viewModel: AppViewModel, onClose: () -> Unit) {
-    val syncProgress by viewModel.syncProgress.collectAsStateWithLifecycle()
-
+    var syncOpen by remember { mutableStateOf(false) }
+    if (syncOpen) {
+        SyncScreen(viewModel = viewModel, onClose = { syncOpen = false })
+        return
+    }
     val update by viewModel.update.collectAsStateWithLifecycle()
     val version by viewModel.installedVersion.collectAsStateWithLifecycle()
     val downloadedSize by viewModel.downloadedSize.collectAsStateWithLifecycle()
     var accentOpen by remember { mutableStateOf(false) }
-    var pairOpen by remember { mutableStateOf(false) }
     var clearConfirm by remember { mutableStateOf(false) }
-    var unpairConfirm by remember { mutableStateOf(false) }
     val paired = viewModel.desktop.paired
     val context = LocalContext.current
 
@@ -89,7 +89,7 @@ fun SettingsScreen(viewModel: AppViewModel, onClose: () -> Unit) {
         }
     }
 
-    BackHandler(enabled = !pairOpen && !accentOpen && !clearConfirm && !unpairConfirm) { onClose() }
+    BackHandler(enabled = !accentOpen && !clearConfirm) { onClose() }
 
     Column(
         modifier = Modifier
@@ -160,57 +160,25 @@ fun SettingsScreen(viewModel: AppViewModel, onClose: () -> Unit) {
 
             SettingsGroup("DESKTOP")
             SettingsRow(
-                label = "Connection",
-                hint = if (paired) "Synced over your local network" else "Not paired yet",
-                trailing = { StatusChip(text = if (paired) "PAIRED" else "OFF", on = paired) },
-            )
-            if (paired) {
-                SettingsRow(
-                    label = "Sync library",
-                    hint = if (viewModel.syncing) {
-                        viewModel.syncStage
+                label = "Sync",
+                hint = when {
+                    !paired -> "Pair to bring your library over from the desktop"
+                    viewModel.syncing -> viewModel.syncStage
+                    else -> "Paired with your desktop"
+                },
+                onClick = { syncOpen = true },
+                trailing = {
+                    if (viewModel.syncing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(17.dp),
+                            color = VynlColors.accent,
+                            strokeWidth = 2.dp,
+                        )
                     } else {
-                        "Sync songs, covers, lyrics and playlists"
-                    },
-                    onClick = { viewModel.syncLibrary() },
-                    trailing = {
-                        if (viewModel.syncing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(17.dp),
-                                color = VynlColors.accent,
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Chip("Sync")
-                        }
-                    },
-                )
-                if (viewModel.syncing) {
-                    LinearProgressIndicator(
-                        progress = { syncProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp)),
-                        color = VynlColors.accent,
-                        trackColor = VynlColors.surfaceRaised,
-                    )
-                }
-                SettingsRow(
-                    label = "Unpair",
-                    hint = "Forget this desktop and its library",
-                    labelColor = VynlColors.danger,
-                    onClick = { unpairConfirm = true },
-                    trailing = { Chip("Unpair", danger = true) },
-                )
-            } else {
-                SettingsRow(
-                    label = "Pair with desktop",
-                    hint = "Scan the QR code shown in Vynl settings",
-                    onClick = { pairOpen = true },
-                    trailing = { Chip("Scan", accent = true) },
-                )
-            }
+                        StatusChip(text = if (paired) "PAIRED" else "OFF", on = paired)
+                    }
+                },
+            )
 
             SettingsGroup("STORAGE")
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -421,69 +389,6 @@ fun SettingsScreen(viewModel: AppViewModel, onClose: () -> Unit) {
             containerColor = VynlColors.surface,
         )
     }
-    if (unpairConfirm) {
-        AlertDialog(
-            onDismissRequest = { unpairConfirm = false },
-            shape = RoundedCornerShape(VynlRadius.control),
-            title = {
-                Text(
-                    text = "Forget this desktop?",
-                    color = VynlColors.text,
-                    fontFamily = VynlFonts.display,
-                    fontWeight = FontWeight.W800,
-                )
-            },
-            text = {
-                Text(
-                    text = "The desktop will be forgotten — no more sync. The library you synced stays on the phone.",
-                    color = VynlColors.dim,
-                    fontFamily = VynlFonts.display,
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        unpairConfirm = false
-                        viewModel.unpairDesktop()
-                    },
-                    shape = RoundedCornerShape(VynlRadius.control),
-                    colors = ButtonDefaults.buttonColors(containerColor = VynlColors.danger),
-                ) {
-                    Text(
-                        text = "Forget",
-                        color = Color.White,
-                        fontWeight = FontWeight.W700,
-                        fontFamily = VynlFonts.display,
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { unpairConfirm = false },
-                    shape = RoundedCornerShape(VynlRadius.control),
-                ) {
-                    Text(
-                        text = "Cancel",
-                        color = VynlColors.dim,
-                        fontFamily = VynlFonts.display,
-                    )
-                }
-            },
-            containerColor = VynlColors.surface,
-        )
-    }
-
-    if (pairOpen) {
-        PairScreen(
-            viewModel = viewModel,
-            onClose = { pairOpen = false },
-            onPaired = {
-                pairOpen = false
-                viewModel.selectTab(1)
-                onClose()
-            },
-        )
-    }
 }
 
 @Composable
@@ -562,7 +467,6 @@ private fun SettingsRow(
     label: String,
     hint: String,
     onClick: (() -> Unit)? = null,
-    labelColor: Color = VynlColors.text,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Row(
@@ -575,7 +479,7 @@ private fun SettingsRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = label,
-                color = labelColor,
+                color = VynlColors.text,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.W600,
                 fontFamily = VynlFonts.display,
@@ -602,28 +506,13 @@ private fun SettingsRow(
 private fun Chip(
     label: String,
     accent: Boolean = false,
-    danger: Boolean = false,
 ) {
-    val foreground = when {
-        danger -> VynlColors.danger
-        accent -> VynlColors.accent
-        else -> VynlColors.dim
-    }
-    val border = when {
-        danger -> VynlColors.danger.copy(alpha = 0.5f)
-        accent -> VynlColors.accent.copy(alpha = 0.5f)
-        else -> VynlColors.line
-    }
+    val foreground = if (accent) VynlColors.accent else VynlColors.dim
+    val border = if (accent) VynlColors.accent.copy(alpha = 0.5f) else VynlColors.line
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(VynlRadius.control))
-            .background(
-                when {
-                    danger -> VynlColors.danger.copy(alpha = 0.08f)
-                    accent -> VynlColors.accent.copy(alpha = 0.10f)
-                    else -> Color.Transparent
-                },
-            )
+            .background(if (accent) VynlColors.accent.copy(alpha = 0.10f) else Color.Transparent)
             .border(1.dp, border, RoundedCornerShape(VynlRadius.control))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,

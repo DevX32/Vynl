@@ -153,7 +153,9 @@ fun HomeShell(
                     snackbarData = data,
                     containerColor = VynlColors.surfaceRaised,
                     contentColor = VynlColors.text,
-                    shape = RoundedCornerShape(VynlRadius.tile),
+                    actionColor = VynlColors.accent,
+                    dismissActionContentColor = VynlColors.dim,
+                    shape = RoundedCornerShape(VynlRadius.control),
                 )
             }
         },
@@ -221,6 +223,9 @@ fun HomeShell(
     }
 
     val lyrics by viewModel.lyrics.collectAsStateWithLifecycle()
+    val positionMs = remember { { viewModel.player.state.value.positionMs } }
+    val durationMs = remember { { viewModel.player.state.value.durationMs } }
+    val bufferedMs = remember { { viewModel.player.state.value.bufferedMs } }
 
     AnimatedVisibility(
         visible = playerOpen,
@@ -228,7 +233,15 @@ fun HomeShell(
         exit = fadeOut() + scaleOut(targetScale = 0.94f),
     ) {
         PlayerScreen(
-            playback = playback,
+            track = playback.track,
+            playing = playback.playing,
+            shuffle = playback.shuffle,
+            repeatMode = playback.repeatMode,
+            queueIndex = playback.queueIndex,
+            queueSize = playback.queueSize,
+            positionMs = positionMs,
+            durationMs = durationMs,
+            bufferedMs = bufferedMs,
             accent = VynlColors.accent,
             queueTracks = remember(playback.queueVersion) { viewModel.player.queueTracks() },
             onClose = { playerOpen = false },
@@ -287,6 +300,7 @@ fun HomeShell(
                     viewModel.closeActions()
                     viewModel.downloadTrackForOffline(actionsTrack)
                 },
+                downloaded = viewModel.isDownloaded(actionsTrack.id),
             ),
             onDismiss = { viewModel.closeActions() },
         )
@@ -375,7 +389,7 @@ private fun VynlNavigationBar(
                                         scaleX = 0.6f + 0.4f * diamond
                                         scaleY = 0.6f + 0.4f * diamond
                                     }
-                                    .clip(RoundedCornerShape(3.dp))
+                                    .clip(RoundedCornerShape(VynlRadius.diamond))
                                     .background(VynlColors.accent),
                             )
                         }

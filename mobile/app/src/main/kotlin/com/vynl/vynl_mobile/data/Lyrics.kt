@@ -61,6 +61,7 @@ data class Lyrics(
 
         private fun parseLrc(text: String): List<LyricLine> {
             val lines = mutableListOf<LyricLine>()
+            val meta = lrcMeta(text)
             for (raw in text.lines()) {
                 val trimmed = raw.trim()
                 if (trimmed.isEmpty()) continue
@@ -79,11 +80,14 @@ data class Lyrics(
                     times += parseStamp(group.value.substring(1, group.value.length - 1))
                 }
                 if (times.isEmpty()) continue
+                val clean = stripTags(body)
+                if (isCreditLine(clean)) continue
                 for (time in times) {
-                    lines += LyricLine(time, stripTags(body), wordsOf(body))
+                    lines += LyricLine(time, clean, wordsOf(body))
                 }
             }
-            return lines.sortedBy { it.timeMs }
+            val sorted = lines.sortedBy { it.timeMs }
+            return sorted.filterIndexed { i, line -> !(i < 3 && line.timeMs in 0 until 10_000 && isHeaderLine(line.text, meta)) }
         }
 
         private val P_REGEX = Regex("<p\\b([^>]*)>(.*?)</p>", RegexOption.DOT_MATCHES_ALL)
@@ -141,6 +145,7 @@ data class Lyrics(
                 }
                 val roman = romanParts.joinToString(" ").trim().ifBlank { null }
                 if (clean.isBlank() && words.isEmpty()) continue
+                if (isCreditLine(clean)) continue
                 lines += LyricLine(time, clean, words, roman)
             }
             return lines.sortedBy { it.timeMs }
@@ -227,6 +232,43 @@ fun wordFill(words: List<LyricWord>, index: Int, positionMs: Long): Float {
 }
 
 private val SYMBOLS_ONLY = Regex("^[\\s\\p{P}\\p{S}]+$")
+private val CREDIT_LINE = Regex(
+    "^(?:composed|written|lyrics?|produced|arranged|music|performed|sung|vocals?|rap|mixed|mastered|engineered|recorded|programmed|published|translated|romanized|transcribed|courtesy|source)\\b\\s*(?:by|:)|^(?:作词|作詞|作曲|编曲|編曲|制作人|製作人|演唱|翻译|翻譯|词|詞|曲)\\s*[:：]",
+    RegexOption.IGNORE_CASE,
+)
+
+private fun isCreditLine(text: String): Boolean {
+    val t = text.trim()
+    if (t.isEmpty()) return false
+    if (CREDIT_LINE.containsMatchIn(t)) return true
+    return (t.startsWith("℗") || t.startsWith("©") || t.startsWith("(")) &&
+        Regex("\\b(?:by|records|music|copyright|rights)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t)
+}
+
+private fun lrcMeta(text: String): Pair<String, String> {
+    var title = ""
+    var artist = ""
+    for (raw in text.lineSequence()) {
+        val line = raw.trim()
+        if (title.isEmpty()) Regex("^\\[ti:\\s*(.*?)\\s*]", RegexOption.IGNORE_CASE).find(line)?.let { title = it.groupValues[1].trim() }
+        if (artist.isEmpty()) Regex("^\\[ar:\\s*(.*?)\\s*]", RegexOption.IGNORE_CASE).find(line)?.let { artist = it.groupValues[1].trim() }
+        if (title.isNotEmpty() && artist.isNotEmpty()) break
+    }
+    return title to artist
+}
+
+private fun isHeaderLine(text: String, meta: Pair<String, String>): Boolean {
+    val t = text.trim().lowercase()
+    if (t.isEmpty()) return false
+    val title = meta.first.trim().lowercase()
+    val artist = meta.second.trim().lowercase()
+    if (title.isNotEmpty() && artist.isNotEmpty()) {
+        if (t == "$title - $artist" || t == "$artist - $title") return true
+        if (t == "$title — $artist" || t == "$artist — $title") return true
+    }
+    if (title.isNotEmpty() && t == title) return true
+    return false
+}
 private val WRAP_OPEN = Regex("^[\\[({<\u3010\uff08\\s\u266a\u266b\u2669\u266c*]+")
 private val WRAP_CLOSE = Regex("[\\s:;,.·\u2026~\uff5e\\-\u2013\u2014_)\\]}>\uff09\u3011\u266a\u266b\u2669\u266c*]+$")
 private val STAMP_RE = Regex("\\[[ \\t]*(\\d{1,3}):(\\d{1,2})(?::(\\d{1,4}))?(?:[.,](\\d{1,4}))?[ \\t]*]")
@@ -275,6 +317,7 @@ fun stanzasOf(text: String): List<List<String>> {
             }
             continue
         }
+        if (isCreditLine(line)) continue
         current += line
     }
     if (current.isNotEmpty()) stanzas += current

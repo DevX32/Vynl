@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,6 +41,7 @@ data class TrackActions(
     val onGoToArtist: () -> Unit,
     val onAddToPlaylist: () -> Unit,
     val onDownload: () -> Unit,
+    val downloaded: Boolean = false,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -52,6 +54,7 @@ fun TrackActionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = VynlColors.surface,
+        shape = androidx.compose.ui.graphics.RectangleShape,
     ) {
         Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 30.dp)) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -88,11 +91,13 @@ fun TrackActionsSheet(
                 title = "Add to playlist",
                 onClick = actions.onAddToPlaylist,
             )
-            ActionRow(
-                icon = Icons.Rounded.Download,
-                title = "Download for offline",
-                onClick = actions.onDownload,
-            )
+            if (!actions.downloaded) {
+                ActionRow(
+                    icon = Icons.Rounded.Download,
+                    title = "Download for offline",
+                    onClick = actions.onDownload,
+                )
+            }
         }
     }
 }

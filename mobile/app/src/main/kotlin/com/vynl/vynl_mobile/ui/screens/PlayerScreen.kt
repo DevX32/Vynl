@@ -1,4 +1,4 @@
-﻿package com.vynl.vynl_mobile.ui.screens
+package com.vynl.vynl_mobile.ui.screens
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,6 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import androidx.compose.ui.platform.LocalContext
 import com.vynl.vynl_mobile.playback.PlaybackState
 import com.vynl.vynl_mobile.playback.RepeatMode
 import com.vynl.vynl_mobile.ui.components.TrackTile
@@ -89,7 +93,15 @@ import com.vynl.vynl_mobile.data.highResCover
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun PlayerScreen(
-    playback: PlaybackState,
+    track: com.vynl.vynl_mobile.data.CatalogueTrack?,
+    playing: Boolean,
+    shuffle: Boolean,
+    repeatMode: RepeatMode,
+    queueIndex: Int,
+    queueSize: Int,
+    positionMs: () -> Long,
+    durationMs: () -> Long,
+    bufferedMs: () -> Long,
     accent: Color,
     queueTracks: List<com.vynl.vynl_mobile.data.CatalogueTrack>,
     onClose: () -> Unit,
@@ -108,7 +120,6 @@ fun PlayerScreen(
     lyricsOpen: Boolean,
     onToggleLyrics: () -> Unit,
 ) {
-    val track = playback.track
     var showQueue by remember { mutableStateOf(false) }
 
     BackHandler { onClose() }
@@ -134,10 +145,7 @@ fun PlayerScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 26.dp)
-                    .pointerInput(Unit) {
-                        detectTapGestures(onDoubleTap = { onToggleLyrics() })
-                    },
+                    .padding(horizontal = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
@@ -155,7 +163,7 @@ fun PlayerScreen(
                         )
                     }
                     Text(
-                        text = if (playback.queueSize > 0) "${playback.queueIndex + 1} / ${playback.queueSize}" else "— / —",
+                        text = if (queueSize > 0) "${queueIndex + 1} / ${queueSize}" else "� / �",
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
                         color = VynlColors.dim,
@@ -177,7 +185,13 @@ fun PlayerScreen(
                 Spacer(Modifier.weight(1f))
 
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (!lyricsOpen) Modifier.pointerInput(Unit) {
+                                detectTapGestures(onDoubleTap = { onToggleLyrics() })
+                            } else Modifier
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
@@ -197,17 +211,20 @@ fun PlayerScreen(
                             LyricsPanel(
                                 lyrics = lyrics,
                                 status = lyricsStatus,
-                                positionMs = playback.positionMs,
+                                positionMs = positionMs,
                                 accent = accent,
                                 onSeek = onSeek,
                                 onRetry = onRetryLyrics,
                                 modifier = Modifier.size(artSize),
                                 hasArt = track?.cover != null,
-                                playing = playback.playing,
+                                playing = playing,
                             )
                         } else {
                             AsyncImage(
-                                model = highResCover(track?.cover),
+                                model = ImageRequest.Builder(LocalContext.current)
+                                    .data(highResCover(track?.cover))
+                                    .crossfade(220)
+                                    .build(),
                                 contentDescription = null,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
@@ -219,40 +236,51 @@ fun PlayerScreen(
                     }
                 }
 
-                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.weight(1f))
 
-                Text(
-                    text = track?.title ?: "Nothing playing",
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    color = VynlColors.text,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.W800,
-                    lineHeight = 27.sp,
-                    letterSpacing = (-0.5).sp,
-                    fontFamily = VynlFonts.display,
-                )
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    text = listOfNotNull(track?.artist, track?.album?.takeIf { it.isNotBlank() })
-                        .joinToString("  ·  "),
-                    modifier = Modifier.fillMaxWidth(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    color = VynlColors.dim,
-                    fontSize = 13.5.sp,
-                    fontFamily = VynlFonts.display,
-                )
+                AnimatedContent(
+                    targetState = track?.id,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                    label = "trackText",
+                ) { _ ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = track?.title ?: "Nothing playing",
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            color = VynlColors.text,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.W800,
+                            lineHeight = 27.sp,
+                            letterSpacing = (-0.5).sp,
+                            fontFamily = VynlFonts.display,
+                        )
+                        Spacer(Modifier.height(7.dp))
+                        Text(
+                            text = listOfNotNull(track?.artist, track?.album?.takeIf { it.isNotBlank() })
+                                .joinToString("  \u00b7  "),
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            color = VynlColors.dim,
+                            fontSize = 13.5.sp,
+                            fontFamily = VynlFonts.display,
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(26.dp))
 
                 VynlSeekBar(
-                    positionMs = playback.positionMs,
-                    durationMs = playback.durationMs,
-                    bufferedMs = playback.bufferedMs,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    bufferedMs = bufferedMs,
                     accent = accent,
                     onSeek = onSeek,
                 )
@@ -277,7 +305,7 @@ fun PlayerScreen(
                         )
                         VynlControl(
                             onTap = onToggle,
-                            icon = if (playback.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            icon = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             style = VynlControlStyle.accent,
                             color = accent,
                             size = 52.dp,
@@ -305,18 +333,18 @@ fun PlayerScreen(
                         Icon(
                             Icons.Rounded.Shuffle,
                             contentDescription = "Shuffle",
-                            tint = if (playback.shuffle) accent else VynlColors.dim,
+                            tint = if (shuffle) accent else VynlColors.dim,
                             modifier = Modifier.size(24.dp),
                         )
                     }
                     IconButton(onClick = onToggleRepeat) {
                         Icon(
-                            when (playback.repeatMode) {
+                            when (repeatMode) {
                                 RepeatMode.One -> Icons.Rounded.RepeatOne
                                 else -> Icons.Rounded.Repeat
                             },
                             contentDescription = "Repeat",
-                            tint = if (playback.repeatMode != RepeatMode.Off) accent else VynlColors.dim,
+                            tint = if (repeatMode != RepeatMode.Off) accent else VynlColors.dim,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -343,7 +371,7 @@ fun PlayerScreen(
         ModalBottomSheet(
             onDismissRequest = { showQueue = false },
             containerColor = VynlColors.surface,
-            shape = RoundedCornerShape(topStart = VynlRadius.control, topEnd = VynlRadius.control),
+            shape = androidx.compose.ui.graphics.RectangleShape,
         ) {
             val itemHeight = 68.dp
             val size = queueTracks.size
@@ -418,7 +446,7 @@ fun PlayerScreen(
                             Box(modifier = Modifier.weight(1f)) {
                                 TrackTile(
                                     track = track,
-                                    active = index == playback.queueIndex,
+                                    active = index == queueIndex,
                                     coverPath = null,
                                     showStatus = false,
                                     coverSize = 44.dp,

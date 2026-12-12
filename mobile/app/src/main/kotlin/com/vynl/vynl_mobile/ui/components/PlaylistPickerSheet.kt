@@ -50,6 +50,7 @@ fun PlaylistPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = VynlColors.surface,
+        shape = androidx.compose.ui.graphics.RectangleShape,
     ) {
         Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 30.dp)) {
             SectionHeader("ADD TO PLAYLIST")

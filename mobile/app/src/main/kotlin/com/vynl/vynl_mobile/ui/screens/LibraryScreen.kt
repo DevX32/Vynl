@@ -1,6 +1,8 @@
 package com.vynl.vynl_mobile.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,12 +70,42 @@ fun LibraryScreen(viewModel: AppViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(1.dp))
+                    .background(VynlColors.accent),
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = "YOUR LIBRARY",
+                color = VynlColors.faint,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.W800,
+                letterSpacing = 1.8.sp,
+                fontFamily = VynlFonts.display,
+            )
+            if (library.isNotEmpty()) {
+                Text(
+                    text = "  ·  ${library.size}",
+                    color = VynlColors.faint.copy(alpha = 0.7f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.W700,
+                    letterSpacing = 1.sp,
+                    fontFamily = VynlFonts.display,
+                )
+            }
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { query = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 6.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontSize = 14.sp,
@@ -97,9 +130,9 @@ fun LibraryScreen(viewModel: AppViewModel) {
             },
             shape = RoundedCornerShape(VynlRadius.control),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = VynlColors.surface,
-                unfocusedContainerColor = VynlColors.surface,
-                focusedBorderColor = VynlColors.line,
+                focusedContainerColor = VynlColors.surfaceRaised,
+                unfocusedContainerColor = VynlColors.surfaceRaised,
+                focusedBorderColor = VynlColors.lineStrong,
                 unfocusedBorderColor = VynlColors.line,
                 cursorColor = VynlColors.accent,
                 focusedTextColor = VynlColors.text,

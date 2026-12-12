@@ -291,7 +291,7 @@ fun VynlControl(
             modifier = Modifier
                 .size(size)
                 .graphicsLayer { rotationZ = 45f }
-                .clip(RoundedCornerShape(VynlRadius.control))
+                .clip(RoundedCornerShape(VynlRadius.diamond))
                 .background(background)
                 .clickable { onTap() },
             contentAlignment = Alignment.Center,

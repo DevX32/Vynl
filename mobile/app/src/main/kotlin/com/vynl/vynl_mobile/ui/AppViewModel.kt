@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -158,6 +159,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var syncing by mutableStateOf(false)
         private set
 
+    var desktopOnline by mutableStateOf<Boolean?>(null)
+        private set
+
     var syncStage by mutableStateOf("Syncing library")
         private set
 
@@ -186,6 +190,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _downloadedSize = MutableStateFlow("0 MB")
     val downloadedSize: StateFlow<String> = _downloadedSize.asStateFlow()
 
+    private val cachingTracks = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     init {
         if (settings.accentSet) {
             Accent.set(androidx.compose.ui.graphics.Color(settings.accent))
@@ -207,6 +213,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         safeLaunch {
             runCatching { refreshStore() }
+        }
+        safeLaunch {
+            player.state
+                .distinctUntilChanged { old, new -> old.track?.id == new.track?.id }
+                .collect { state -> state.track?.let(::cacheTrackForOffline) }
         }
     }
 
@@ -256,6 +267,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 desktop.fingerprint = fingerprint
                 val pairError = desktop.pair(pin)
                 if (pairError == null) {
+                    desktopOnline = true
                     notice = "Paired with the desktop"
                     if (autoSync) syncLibrary()
                     return null
@@ -302,10 +314,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             desktop.token = ""
             desktop.fingerprint = ""
         }.onSuccess {
+            desktopOnline = null
             notice = "The desktop is forgotten"
         }.onFailure { error ->
             Log.e("Vynl", "unpair failed", error)
             notice = "The desktop could not be forgotten"
+        }
+    }
+
+    fun checkDesktop() {
+        if (!desktop.paired) {
+            desktopOnline = null
+            return
+        }
+        safeLaunch {
+            desktopOnline = null
+            desktopOnline = desktop.health()
         }
     }
 
@@ -322,8 +346,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             _syncProgress.value = 0f
             try {
                 val catalog = desktop.catalog()
+                desktopOnline = true
                 val manifest = desktop.syncManifest().associateBy { it.id }
-                val playlists = desktop.playlists()
+                val playlists = runCatching { desktop.playlists() }.getOrDefault(emptyList())
                 val existing = withContext(Dispatchers.IO) {
                     store.tracks().associateBy { it.id }
                 }
@@ -385,10 +410,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                     updated += 1
-                    _syncProgress.value = if (catalog.isNotEmpty()) updated / catalog.size.toFloat() else 0f
+                    _syncProgress.value = if (catalog.isNotEmpty()) {
+                        0.1f * updated / catalog.size.toFloat()
+                    } else {
+                        0f
+                    }
                 }
 
                 syncStage = if (toFetch.isEmpty()) "Finishing up" else "Downloading 0 of ${toFetch.size}"
+                _syncProgress.value = 0.1f
                 var done = 0
                 var failed = 0
                 toFetch.forEach { track ->
@@ -404,7 +434,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             val ratio = if (toFetch.isNotEmpty()) {
                                 (done + progress) / toFetch.size.toFloat()
                             } else 0f
-                            _syncProgress.value = ratio
+                            _syncProgress.value = 0.1f + 0.8f * ratio
                         })
                         if (audio != null && audio > 0L) {
                             withContext(Dispatchers.IO) {
@@ -418,7 +448,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             failed += 1
                         }
                         val ratio = done / toFetch.size.toFloat().coerceAtLeast(1f)
-                        _syncProgress.value = ratio
+                        _syncProgress.value = 0.1f + 0.8f * ratio
                         syncStage = "Downloading $done of ${toFetch.size}"
                         val coverDest = store.coverFile(track.id, "jpg")
                         if (coverDest.exists() && !isImageFile(coverDest)) {
@@ -440,6 +470,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 syncStage = "Updating playlists"
+                _syncProgress.value = 0.92f
                 for (playlist in playlists) {
                     for (streamed in playlist.streamed) {
                         withContext(Dispatchers.IO) {
@@ -459,6 +490,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 syncStage = "Updating liked songs"
+                _syncProgress.value = 0.96f
                 val tasteResult = runCatching { desktop.taste() }
                 var likedFailed = tasteResult.isFailure
                 val liked = tasteResult.getOrNull().orEmpty()
@@ -518,22 +550,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     store.replaceDesktopPlaylists(syncLists, protected)
                 }
                 refreshStore()
-                val likedNote = if (liked.isNotEmpty()) " and liked songs"
-                    else if (likedFailed) " (liked songs couldn't sync — keeping your local copy)"
-                    else ""
+                val likedNote = if (liked.isNotEmpty()) " and liked songs" else ""
+                val playlistNote = if (syncLists.isNotEmpty()) ", ${syncLists.size} playlists" else ""
                 notice = when {
-                    catalog.isEmpty() -> "The desktop has nothing to share"
-                    toFetch.isEmpty() -> "Already up to date — ${catalog.size} songs, synced lyrics and playlists$likedNote"
-                    failed > 0 -> "$done of ${toFetch.size} songs came over, $failed failed — tap Sync to retry"
-                    else -> "$done new songs came over, with lyrics and playlists$likedNote"
+                    catalog.isEmpty() && syncLists.isEmpty() -> "The desktop has nothing to share"
+                    toFetch.isEmpty() -> "Already up to date — ${catalog.size} songs$playlistNote$likedNote"
+                    failed > 0 -> "$done of ${toFetch.size} songs came over, $failed failed — tap Sync to retry$playlistNote$likedNote"
+                    else -> "$done new songs came over$playlistNote$likedNote"
                 }
             } catch (error: Exception) {
                 if (desktopAuthFailure(error)) {
                     desktop.address = ""
                     desktop.token = ""
                     desktop.fingerprint = ""
+                    desktopOnline = null
                     notice = "The desktop forgot this phone — pair it again with the QR code."
                 } else {
+                    desktopOnline = false
                     notice = friendly(error)
                 }
             } finally {
@@ -894,12 +927,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshStore() {
         safeLaunch {
-            val library = withContext(Dispatchers.IO) { store.tracks() }
-            val playlists = withContext(Dispatchers.IO) { store.playlists() }
-            val covers = withContext(Dispatchers.IO) { store.firstTrackCovers() }
-            _library.value = library
-            _playlists.value = playlists
-            playlistCovers.value = covers
+            val openId = openPlaylistId
+            data class Snap(
+                val library: List<LocalTrack>,
+                val playlists: List<LocalPlaylist>,
+                val covers: Map<String, Pair<String?, String?>>,
+                val openTracks: List<LocalTrack>?,
+            )
+            val snap = withContext(Dispatchers.IO) {
+                Snap(
+                    library = store.tracks(),
+                    playlists = store.playlists(),
+                    covers = store.firstTrackCovers(),
+                    openTracks = if (openId != null) store.playlistTracks(openId) else null,
+                )
+            }
+            _library.value = snap.library
+            _playlists.value = snap.playlists
+            playlistCovers.value = snap.covers
+            if (snap.openTracks != null) _playlistTracks.value = snap.openTracks
         }
     }
 
@@ -930,17 +976,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val cachingTracks = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-
-    private fun cacheTrackForOffline(track: CatalogueTrack) {
-        if (!cachingTracks.add(track.id)) return
+    private fun cacheTrackForOffline(track: CatalogueTrack, notify: Boolean = false) {
+        if (!cachingTracks.add(track.id)) {
+            if (notify) notice = "Already downloading ${track.title}"
+            return
+        }
         safeLaunch {
             try {
                 val existing = withContext(Dispatchers.IO) { store.findPrivateTrack(track.id) }
                 val cached = existing?.audioPath?.takeIf { it.isNotEmpty() }
                 val hasFile = cached != null &&
                     withContext(Dispatchers.IO) { java.io.File(cached).exists() }
-                if (hasFile) return@safeLaunch
+                if (hasFile) {
+                    if (notify) notice = "Already downloaded"
+                    return@safeLaunch
+                }
                 val audio = downloader.audio(track) { }
                 val cover = downloader.cover(track)
                 withContext(Dispatchers.IO) {
@@ -949,18 +999,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     if (cover != null) store.setCoverPath(track.id, cover)
                 }
                 refreshStore()
+                measureDownloads()
+                if (notify) notice = "Downloaded ${track.title}"
             } catch (error: Exception) {
-                notice = "Could not cache ${track.title} for offline"
+                notice = "Could not download ${track.title}"
             } finally {
                 cachingTracks.remove(track.id)
             }
         }
     }
 
+    fun isDownloaded(id: String): Boolean =
+        _library.value.any { it.id == id && !it.audioPath.isNullOrEmpty() && java.io.File(it.audioPath).exists() }
+
     fun downloadTrackForOffline(track: CatalogueTrack) {
         if (track.id.isBlank()) return
-        cacheTrackForOffline(track)
-        notice = "Caching ${track.title} for offline"
+        if (isDownloaded(track.id)) {
+            notice = "Already downloaded"
+            return
+        }
+        notice = "Downloading ${track.title}"
+        cacheTrackForOffline(track, notify = true)
     }
 
     fun downloadOpenPlaylist() {

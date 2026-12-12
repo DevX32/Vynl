@@ -119,7 +119,7 @@ fun AccentSheet(
         contentColor = VynlColors.text,
         tonalElevation = 0.dp,
         dragHandle = null,
-        shape = RoundedCornerShape(topStart = VynlRadius.hero, topEnd = VynlRadius.hero),
+        shape = androidx.compose.ui.graphics.RectangleShape,
     ) {
         Column(
             modifier = Modifier

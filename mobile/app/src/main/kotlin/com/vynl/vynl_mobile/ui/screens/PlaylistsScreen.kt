@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material3.Icon
@@ -40,6 +41,7 @@ import androidx.compose.ui.graphics.Brush
 
 @Composable
 fun PlaylistsScreen(viewModel: AppViewModel) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { viewModel.refreshStore() }
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val covers by viewModel.playlistCovers.collectAsStateWithLifecycle()
 
@@ -57,7 +59,36 @@ fun PlaylistsScreen(viewModel: AppViewModel) {
         modifier = Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 30.dp),
     ) {
-        item { SectionHeader("YOUR PLAYLISTS") }
+        item {
+            Row(
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(VynlColors.accent),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "YOUR PLAYLISTS",
+                    color = VynlColors.faint,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.W800,
+                    letterSpacing = 1.8.sp,
+                    fontFamily = VynlFonts.display,
+                )
+                Text(
+                    text = "  ·  ${playlists.size}",
+                    color = VynlColors.faint.copy(alpha = 0.7f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.W700,
+                    letterSpacing = 1.sp,
+                    fontFamily = VynlFonts.display,
+                )
+            }
+        }
         items(playlists, key = { it.id }) { playlist ->
             Row(
                 modifier = Modifier
@@ -120,6 +151,12 @@ fun PlaylistsScreen(viewModel: AppViewModel) {
                         fontFamily = VynlFonts.display,
                     )
                 }
+                Icon(
+                    Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = VynlColors.faint.copy(alpha = 0.7f),
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
     }

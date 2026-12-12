@@ -166,6 +166,15 @@ class Desktop(context: Context) {
         return builder
     }
 
+    suspend fun health(): Boolean = withContext(Dispatchers.IO) {
+        if (address.isEmpty()) return@withContext false
+        runCatching {
+            http.newCall(Request.Builder().url(url("/health")).get().build()).execute().use {
+                it.isSuccessful
+            }
+        }.getOrDefault(false)
+    }
+
     suspend fun pair(pin: String): String? = withContext(Dispatchers.IO) {
         val body = JSONObject().put("pin", pin.trim()).toString()
             .toRequestBody("application/json".toMediaType())

@@ -308,7 +308,9 @@ class Store(context: Context) {
         }
     }
 
-    fun firstTrackCovers(): Map<String, Pair<String?, String?>> = dbCall {
+    fun firstTrackCovers(): Map<String, Pair<String?, String?>> = dbCall { firstTrackCoversInternal() }
+
+    private fun firstTrackCoversInternal(): Map<String, Pair<String?, String?>> {
         val result = mutableMapOf<String, Pair<String?, String?>>()
         readableDb().rawQuery(
             """
@@ -328,13 +330,13 @@ class Store(context: Context) {
                 result[cursor.getString(0)] = Pair(local, remote)
             }
         }
-        result
+        return result
     }
 
     fun tracks(): List<LocalTrack> = dbCall {
         val result = mutableListOf<LocalTrack>()
         readableDb().rawQuery(
-            "SELECT id, title, artist, album, duration, cover, audio_path, cover_path, ext, mtime, lyrics FROM tracks ORDER BY added_at DESC",
+            "SELECT id, title, artist, album, duration, cover, audio_path, cover_path, ext, mtime FROM tracks ORDER BY added_at DESC",
             null,
         ).use { cursor ->
             while (cursor.moveToNext()) {
@@ -349,7 +351,7 @@ class Store(context: Context) {
                     coverPath = cursor.getString(7),
                     ext = cursor.getString(8),
                     mtime = cursor.takeIf { !cursor.isNull(9) }?.let { cursor.getLong(9) },
-                    lyrics = cursor.getString(10),
+                    lyrics = null,
                 )
             }
         }
@@ -360,9 +362,11 @@ class Store(context: Context) {
         val result = mutableListOf<LocalPlaylist>()
         readableDb().rawQuery(
             """
-            SELECT p.id, p.name, p.created_at, p.updated_at,
-                   (SELECT COUNT(*) FROM playlist_tracks t WHERE t.playlist_id = p.id)
-            FROM playlists p ORDER BY p.created_at ASC
+            SELECT p.id, p.name, p.created_at, p.updated_at, COUNT(t.track_id)
+            FROM playlists p
+            LEFT JOIN playlist_tracks t ON t.playlist_id = p.id
+            GROUP BY p.id, p.name, p.created_at, p.updated_at
+            ORDER BY p.created_at ASC
             """.trimIndent(),
             null,
         ).use { cursor ->
@@ -812,7 +816,7 @@ class Store(context: Context) {
         val result = mutableListOf<LocalTrack>()
         readableDb().rawQuery(
             """
-            SELECT t.id, t.title, t.artist, t.album, t.duration, t.cover, t.audio_path, t.cover_path, t.ext, t.mtime, t.lyrics
+            SELECT t.id, t.title, t.artist, t.album, t.duration, t.cover, t.audio_path, t.cover_path, t.ext, t.mtime
             FROM playlist_tracks p
             JOIN tracks t ON t.id = p.track_id
             WHERE p.playlist_id = ?
@@ -832,7 +836,7 @@ class Store(context: Context) {
                     coverPath = cursor.getString(7),
                     ext = cursor.getString(8),
                     mtime = cursor.takeIf { !cursor.isNull(9) }?.let { cursor.getLong(9) },
-                    lyrics = cursor.getString(10),
+                    lyrics = null,
                 )
             }
         }

@@ -57,12 +57,32 @@ fun BrowseScreen(viewModel: AppViewModel) {
     val query = viewModel.browseQuery
 
     Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(VynlColors.accent),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "CATALOGUE",
+                color = VynlColors.faint,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.W800,
+                letterSpacing = 1.8.sp,
+                fontFamily = VynlFonts.display,
+            )
+        }
         OutlinedTextField(
             value = query,
             onValueChange = { viewModel.browseQuery = it },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontSize = 14.sp,
@@ -71,7 +91,7 @@ fun BrowseScreen(viewModel: AppViewModel) {
             ),
             placeholder = {
                 Text(
-                    "Search the catalogue",
+                    "Search songs, albums, artists",
                     color = VynlColors.faint,
                     fontSize = 14.sp,
                     fontFamily = VynlFonts.display,
@@ -96,9 +116,9 @@ fun BrowseScreen(viewModel: AppViewModel) {
             },
             shape = RoundedCornerShape(VynlRadius.control),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = VynlColors.surface,
-                unfocusedContainerColor = VynlColors.surface,
-                focusedBorderColor = VynlColors.line,
+                focusedContainerColor = VynlColors.surfaceRaised,
+                unfocusedContainerColor = VynlColors.surfaceRaised,
+                focusedBorderColor = VynlColors.lineStrong,
                 unfocusedBorderColor = VynlColors.line,
                 cursorColor = VynlColors.accent,
                 focusedTextColor = VynlColors.text,
@@ -296,6 +316,7 @@ fun BrowseScreen(viewModel: AppViewModel) {
         ModalBottomSheet(
             onDismissRequest = { viewModel.closeDetail() },
             containerColor = VynlColors.surface,
+            shape = androidx.compose.ui.graphics.RectangleShape,
         ) {
             Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 30.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

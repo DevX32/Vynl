@@ -1,8 +1,8 @@
 package com.vynl.vynl_mobile.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,9 +15,11 @@ import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,23 +37,37 @@ import androidx.compose.ui.unit.sp
 import com.vynl.vynl_mobile.ui.theme.VynlColors
 import com.vynl.vynl_mobile.ui.theme.VynlFonts
 import com.vynl.vynl_mobile.ui.theme.VynlRadius
+import kotlinx.coroutines.delay
 
 @Composable
 fun VynlSeekBar(
-    positionMs: Long,
-    durationMs: Long,
-    bufferedMs: Long,
+    positionMs: () -> Long,
+    durationMs: () -> Long,
+    bufferedMs: () -> Long,
     accent: Color,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var preview by remember { mutableFloatStateOf(-1f) }
     var dragging by remember { mutableStateOf(false) }
-    val total = durationMs.coerceAtLeast(1L)
-    val live = (positionMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    var position by remember { mutableLongStateOf(positionMs()) }
+    var duration by remember { mutableLongStateOf(durationMs()) }
+    var bufferedValue by remember { mutableLongStateOf(bufferedMs()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (!dragging) {
+                position = positionMs()
+                duration = durationMs()
+                bufferedValue = bufferedMs()
+            }
+            delay(200)
+        }
+    }
+    val total = duration.coerceAtLeast(1L)
+    val live = (position.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     val progress = if (preview >= 0f) preview else live
-    val shown = if (preview >= 0f) (preview * total).toLong() else positionMs
-    val buffered = (bufferedMs.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+    val shown = if (preview >= 0f) (preview * total).toLong() else position
+    val buffered = (bufferedValue.toFloat() / total.toFloat()).coerceIn(0f, 1f)
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -70,40 +86,41 @@ fun VynlSeekBar(
                 .weight(1f)
                 .height(30.dp)
                 .pointerInput(total) {
-                    detectTapGestures { offset ->
-                        val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        onSeek((fraction * total).toLong())
-                    }
-                }
-                .pointerInput(total) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            dragging = true
-                            preview = (offset.x / size.width).coerceIn(0f, 1f)
-                        },
-                        onDragEnd = {
-                            if (dragging) {
-                                val target = (preview.takeIf { it >= 0f } ?: -1f)
-                                if (target >= 0f) {
-                                    onSeek((target * total).toLong())
-                                }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        dragging = true
+                        preview = (down.position.x / size.width).coerceIn(0f, 1f)
+                        var last = down.position.x
+                        var moved = false
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (!change.pressed) {
+                                val fraction = (last / size.width).coerceIn(0f, 1f)
+                                val target = (fraction * total).toLong()
+                                position = target
+                                onSeek(target)
+                                dragging = false
+                                preview = -1f
+                                change.consume()
+                                break
                             }
-                            dragging = false
-                            preview = -1f
-                        },
-                        onDragCancel = {
-                            dragging = false
-                            preview = -1f
-                        },
-                    ) { change, _ ->
-                        preview = (change.position.x / size.width).coerceIn(0f, 1f)
+                            val dx = kotlin.math.abs(change.position.x - down.position.x)
+                            val dy = kotlin.math.abs(change.position.y - down.position.y)
+                            if (moved || dx > dy) {
+                                moved = true
+                                last = change.position.x
+                                preview = (last / size.width).coerceIn(0f, 1f)
+                                change.consume()
+                            }
+                        }
                     }
                 },
         ) {
             drawSlider(progress, dragging, accent, buffered = buffered)
         }
         Text(
-            text = formatClock(durationMs),
+            text = formatClock(duration),
             modifier = Modifier
                 .width(42.dp)
                 .padding(start = 11.dp),
@@ -142,33 +159,26 @@ fun VynlVolumeBar(
                 .weight(1f)
                 .height(30.dp)
                 .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        onVolumeChange((fraction * 100).toInt().coerceIn(0, 100))
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            dragging = true
-                            preview = (offset.x / size.width).coerceIn(0f, 1f)
-                        },
-                        onDragEnd = {
-                            if (dragging) {
-                                val target = (preview.takeIf { it >= 0f } ?: -1f)
-                                if (target >= 0f) {
-                                    onVolumeChange((target * 100).toInt().coerceIn(0, 100))
-                                }
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        dragging = true
+                        preview = (down.position.x / size.width).coerceIn(0f, 1f)
+                        var last = down.position.x
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (!change.pressed) {
+                                val fraction = (last / size.width).coerceIn(0f, 1f)
+                                onVolumeChange((fraction * 100).toInt().coerceIn(0, 100))
+                                dragging = false
+                                preview = -1f
+                                change.consume()
+                                break
                             }
-                            dragging = false
-                            preview = -1f
-                        },
-                        onDragCancel = {
-                            dragging = false
-                            preview = -1f
-                        },
-                    ) { change, _ ->
-                        preview = (change.position.x / size.width).coerceIn(0f, 1f)
+                            last = change.position.x
+                            preview = (last / size.width).coerceIn(0f, 1f)
+                            change.consume()
+                        }
                     }
                 },
         ) {
