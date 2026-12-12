@@ -29,6 +29,17 @@ const WORD_TAG_STRIP_RE = /<[ \t]*\d{1,3}:\d{1,2}(?::\d{1,4})?(?:[.,]\d{1,4})?[ 
 const METADATA_TAG_RE =
   /^\[(ar|ti|al|au|by|offset|re|ve|length|created|tool|version|application):/i;
 const OFFSET_TAG_RE = /^\[offset:\s*([+-]?\d+)\s*\]/i;
+const TITLE_TAG_RE = /^\[ti:\s*(.*?)\s*\]/i;
+const ARTIST_TAG_RE = /^\[ar:\s*(.*?)\s*\]/i;
+const CREDIT_LINE_RE =
+  /^(?:composed|written|lyrics?|produced|arranged|music|performed|sung|vocals?|rap|mixed|mastered|engineered|recorded|programmed|published|translated|romanized|transcribed|courtesy|source)\b\s*(?:by|:)|^(?:作词|作詞|作曲|编曲|編曲|制作人|製作人|演唱|翻译|翻譯|词|詞|曲)\s*[:：]/i;
+const CREDIT_SYMBOL_RE = /^[℗©(]/;
+
+function isCreditLine(text: string): boolean {
+  const t = text.trim();
+  if (!t) return false;
+  return CREDIT_LINE_RE.test(t) || CREDIT_SYMBOL_RE.test(t) && /\b(?:by|records|music|copyright|rights)\b/i.test(t);
+}
 
 function clockSeconds(m: RegExpExecArray): number {
   const a = Number(m[1]);
@@ -48,6 +59,31 @@ function readOffsetSecs(text: string): number {
     }
   }
   return 0;
+}
+
+function readLrcMeta(text: string): { title: string; artist: string } {
+  let title = "";
+  let artist = "";
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!title) { const m = TITLE_TAG_RE.exec(line); if (m) title = m[1].trim(); }
+    if (!artist) { const m = ARTIST_TAG_RE.exec(line); if (m) artist = m[1].trim(); }
+    if (title && artist) break;
+  }
+  return { title, artist };
+}
+
+function isHeaderLine(text: string, meta: { title: string; artist: string }): boolean {
+  const t = text.trim().toLowerCase();
+  if (!t) return false;
+  const title = meta.title.trim().toLowerCase();
+  const artist = meta.artist.trim().toLowerCase();
+  if (title && artist) {
+    if (t === `${title} - ${artist}` || t === `${artist} - ${title}`) return true;
+    if (t === `${title} — ${artist}` || t === `${artist} — ${title}`) return true;
+  }
+  if (title && t === title) return true;
+  return false;
 }
 
 function cleanLineText(text: string): string {
@@ -125,6 +161,7 @@ function finalizeLrcLines(lyricLines: LyricLine[]): LyricLine[] {
 function parseLrc(text: string): LyricLine[] {
   const out: LyricLine[] = [];
   const offset = readOffsetSecs(text);
+  const meta = readLrcMeta(text);
 
   for (const raw of text.split(/\r?\n/)) {
     if (METADATA_TAG_RE.test(raw.trim())) continue;
@@ -137,16 +174,18 @@ function parseLrc(text: string): LyricLine[] {
 
     if (stamps.length === 0) {
       const plain = cleanLineText(body);
-      if (plain) out.push({ time: -1, text: plain });
+      if (plain && !isCreditLine(plain)) out.push({ time: -1, text: plain });
       continue;
     }
 
     const words = parseEnhancedWords(body, offset, stamps[0]) ?? undefined;
     const cleanBody = cleanLineText(body);
+    if (isCreditLine(cleanBody)) continue;
     for (const time of stamps) out.push({ time, text: cleanBody, words });
   }
 
-  return finalizeLrcLines(out);
+  const filtered = out.filter((line, i) => !(i < 3 && line.time >= 0 && line.time < 10 && isHeaderLine(line.text, meta)));
+  return finalizeLrcLines(filtered);
 }
 
 function parseClock(value: string): number {
@@ -375,6 +414,7 @@ function parseTtml(text: string): LyricLine[] {
       .replace(/\s+/g, " ")
       .trim();
     if (!lineText && !inlineTrans) return;
+    if (isCreditLine(lineText || inlineTrans)) return;
 
     if (isTranslationRole) {
       translines.push({ time: start, text: inlineTrans || lineText });
@@ -451,7 +491,7 @@ function parsePlainText(text: string): LyricLine[] {
   const out: LyricLine[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = plainLine(raw);
-    if (line) out.push({ time: -1, text: line });
+    if (line && !isCreditLine(line)) out.push({ time: -1, text: line });
   }
   return out;
 }

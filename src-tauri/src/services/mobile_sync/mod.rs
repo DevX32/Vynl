@@ -464,11 +464,9 @@ pub fn load_library_tracks(user_data: &Path) -> Vec<LibraryTrack> {
 }
 
 pub fn load_playlists(user_data: &Path) -> Vec<Playlist> {
-    let settings = settings::get_settings(user_data);
-    let output = PathBuf::from(&settings.output_dir);
-    playlists::list_playlists(&output)
+    playlists::list_playlists(user_data)
         .into_iter()
-        .filter_map(|meta| playlists::get_playlist(&output, &meta.id))
+        .filter_map(|meta| playlists::get_playlist(user_data, &meta.id))
         .filter(|playlist| playlist.id != crate::services::local::playlists::LIKED_PLAYLIST_ID)
         .collect()
 }

@@ -446,7 +446,7 @@ async fn fetch_all_providers(lookup: &LyricsLookup) -> Option<LyricsResult> {
             results[idx] = hit;
         }
     }
-    for idx in [0, 2, 3, 4, 1] {
+    for idx in [0, 4, 1, 2, 3] {
         if let Some(hit) = results[idx].take() {
             return Some(hit);
         }

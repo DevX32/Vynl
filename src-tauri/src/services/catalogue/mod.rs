@@ -428,11 +428,11 @@ fn local_file_for(
     (path, meta)
 }
 
-fn playlist_by_name(output_dir: &Path, name: &str) -> Result<Playlist, String> {
-    if let Some(existing) = playlists::find_playlist_by_name(output_dir, name) {
+fn playlist_by_name(user_data_dir: &Path, name: &str) -> Result<Playlist, String> {
+    if let Some(existing) = playlists::find_playlist_by_name(user_data_dir, name) {
         return Ok(existing);
     }
-    playlists::create_playlist(output_dir, name)
+    playlists::create_playlist(user_data_dir, name)
 }
 
 pub fn init(user_data: &Path) -> Result<Arc<CatalogueService>, String> {
@@ -782,12 +782,12 @@ pub async fn catalogue_save_to_playlist(
                 .map(|name| name.trim().to_string())
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| "choose a playlist".to_string())?;
-            playlist_by_name(&output, &name)?.id
+            playlist_by_name(&user_data, &name)?.id
         }
     };
     let (local, _) = local_file_for(&track, &settings, &output);
     let local_string = local.to_string_lossy().to_string();
-    let playlist = playlists::add_stream_to_playlist(&output, &id, &track, Some(&local_string))?;
+    let playlist = playlists::add_stream_to_playlist(&user_data, &id, &track, Some(&local_string))?;
     Ok(playlist)
 }
 
