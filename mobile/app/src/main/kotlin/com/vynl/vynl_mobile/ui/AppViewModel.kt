@@ -1064,8 +1064,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deletePlaylist(id: String) {
         safeLaunch {
-            withContext(Dispatchers.IO) { store.deletePlaylist(id) }
+            val tracks = withContext(Dispatchers.IO) { store.playlistTracks(id) }
+            withContext(Dispatchers.IO) {
+                store.deletePlaylist(id)
+                tracks.forEach { store.deleteTrack(it.id) }
+            }
+            withContext(Dispatchers.IO) {
+                tracks.forEach { t ->
+                    listOfNotNull(t.audioPath, t.coverPath).forEach { path ->
+                        runCatching { java.io.File(path).takeIf { it.isFile }?.delete() }
+                    }
+                }
+            }
+            if (openPlaylistId == id) {
+                openPlaylistId = null
+                _playlistTracks.value = emptyList()
+            }
+            measureDownloads()
             refreshStore()
+            notice = "Playlist deleted"
         }
     }
 

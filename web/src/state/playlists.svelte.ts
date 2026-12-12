@@ -217,6 +217,7 @@ export async function deletePlaylist(id: string): Promise<DeleteTracksResult> {
   _metaGeneration += 1;
   _meta = _meta.filter((p) => p.id !== id);
   await refreshMeta();
+  await refreshLibrary();
   const next = { ..._all };
   delete next[id];
   _all = next;
