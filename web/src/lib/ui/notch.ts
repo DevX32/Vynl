@@ -34,12 +34,6 @@ const items = writable<ToastItem[]>([]);
 let audioCtx: AudioContext | null = null;
 let audioCtxTimer: ReturnType<typeof setTimeout> | null = null;
 
-const NOTIFY_PARTIALS = [
-  { ratio: 1, level: 0.72, decay: 1 },
-  { ratio: 2.003, level: 0.18, decay: 0.48 },
-  { ratio: 3.01, level: 0.06, decay: 0.25 },
-] as const;
-
 function getAudioCtx(): AudioContext {
   if (!audioCtx) {
     audioCtx = new AudioContext();
@@ -61,62 +55,45 @@ function playNotifySound(): void {
     const ctx = getAudioCtx();
     const now = ctx.currentTime;
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2800, now);
-    filter.frequency.exponentialRampToValueAtTime(1600, now + 0.36);
-    filter.Q.setValueAtTime(0.45, now);
-    filter.connect(ctx.destination);
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.26, now + 0.006);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    master.connect(ctx.destination);
 
-    const panners: StereoPannerNode[] = [];
+    const tone = ctx.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.setValueAtTime(4500, now);
+    tone.frequency.exponentialRampToValueAtTime(2000, now + 0.5);
+    tone.Q.setValueAtTime(0.3, now);
+    tone.connect(master);
 
-    const playNote = (frequency: number, start: number, pan: number, duration: number): void => {
-      let output: AudioNode = filter;
-      if (typeof ctx.createStereoPanner === "function") {
-        const panner = ctx.createStereoPanner();
-        panner.pan.setValueAtTime(pan, start);
-        panner.connect(filter);
-        panners.push(panner);
-        output = panner;
-      }
-
-      for (const partial of NOTIFY_PARTIALS) {
-        const oscillator = ctx.createOscillator();
-        const gain = ctx.createGain();
-        const partialFrequency = frequency * partial.ratio;
-        const decay = duration * partial.decay;
-        oscillator.type = "sine";
-        oscillator.frequency.setValueAtTime(partialFrequency * 1.002, start);
-        oscillator.frequency.exponentialRampToValueAtTime(
-          partialFrequency,
-          start + Math.min(0.04, decay),
-        );
-        gain.gain.setValueAtTime(0.0001, start);
-        gain.gain.exponentialRampToValueAtTime(0.065 * partial.level, start + 0.014);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + decay);
-        oscillator.connect(gain);
-        gain.connect(output);
-        oscillator.onended = () => {
-          oscillator.disconnect();
-          gain.disconnect();
-        };
-        oscillator.start(start);
-        oscillator.stop(start + decay + 0.02);
-      }
+    const pop = (from: number, to: number, start: number, gain: number, dur: number): void => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(from, start);
+      osc.frequency.exponentialRampToValueAtTime(to, start + 0.07);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(gain, start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(tone);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+      };
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
     };
 
-    playNote(523.25, now, -0.18, 0.3);
-    playNote(392, now + 0.085, 0, 0.27);
-    playNote(523.25, now + 0.17, 0.18, 0.3);
+    pop(494, 659, now, 1, 0.22);
+    pop(659, 988, now + 0.09, 0.8, 0.3);
 
     setTimeout(() => {
-      for (const panner of panners) {
-        try {
-          panner.disconnect();
-        } catch {}
-      }
       try {
-        filter.disconnect();
+        tone.disconnect();
+        master.disconnect();
       } catch {}
     }, 700);
   } catch {}
