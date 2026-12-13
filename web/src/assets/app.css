@@ -36,7 +36,7 @@
   --surface-solid: #131317;
   --text: #cad3f5;
   --dim: #a5adcb;
-  --faint: #8087a2;
+  --faint: #9399b2;
   --line: rgba(202, 211, 245, 0.03);
   --line-strong: rgba(202, 211, 245, 0.07);
   --accent: #8685ef;
@@ -423,7 +423,7 @@ select {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--faint);
+  color: var(--text);
 }
 
 html[data-theme="espresso"] .tbl-head,

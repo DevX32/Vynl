@@ -277,7 +277,7 @@
             {/if}
           </span>
           <div class="c-cover">
-            <TrackCover src={track.cover} shadow="var(--shadow-sm)" />
+            <TrackCover src={track.cover} />
           </div>
           <div class="c-meta">
             <span class="c-title" class:accent={current}>
@@ -386,7 +386,7 @@
   .h-num {
     text-align: right;
     font-size: 11px;
-    color: var(--faint);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
   }
 

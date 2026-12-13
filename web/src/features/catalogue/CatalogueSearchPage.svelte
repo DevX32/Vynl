@@ -398,7 +398,6 @@
     gap: 10px;
     margin-bottom: 18px;
     padding: 11px 14px;
-    border: 1px solid var(--line);
     border-radius: var(--radius-sm);
     background: var(--surface);
     color: var(--faint);
@@ -429,7 +428,6 @@
     aspect-ratio: 1;
     border-radius: var(--radius-sm);
     background: var(--bg-raise);
-    box-shadow: var(--shadow-sm);
     animation: sk-pulse 1.4s ease-in-out infinite;
   }
 

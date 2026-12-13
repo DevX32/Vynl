@@ -215,9 +215,6 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
     background: var(--bg-raise);
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.07),
-      var(--shadow-md);
   }
 
   .hero-cover img {

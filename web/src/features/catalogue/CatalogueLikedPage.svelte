@@ -446,7 +446,7 @@
           {/if}
         </span>
         <div class="c-cover">
-          <TrackCover src={track.cover} shadow="var(--shadow-sm)" />
+          <TrackCover src={track.cover} />
         </div>
         <div class="c-title-col">
           <span class="c-title">{track.title}</span>
@@ -603,9 +603,6 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
     background: var(--bg-raise);
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.07),
-      var(--shadow-md);
   }
 
   .hero-cover {
@@ -701,7 +698,7 @@
   .h-num {
     text-align: right;
     font-size: 11px;
-    color: var(--faint);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
   }
 

@@ -79,7 +79,6 @@
     border-radius: var(--radius-sm);
     overflow: hidden;
     background: var(--bg-raise);
-    border: 1px solid var(--line);
   }
 
   .art-img {
@@ -97,7 +96,6 @@
     justify-content: center;
     color: var(--faint);
     background: var(--placeholder-gradient);
-    border: 1px solid var(--line);
   }
 
   .meta {

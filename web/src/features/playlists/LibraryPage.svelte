@@ -549,7 +549,7 @@
   .h-num {
     text-align: right;
     font-size: 11px;
-    color: var(--faint);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
   }
 
