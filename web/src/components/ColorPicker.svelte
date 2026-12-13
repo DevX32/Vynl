@@ -315,8 +315,6 @@
     color: var(--accent);
   }
 
-
-
   :global(.picker-modal) {
     width: min(320px, calc(100vw - 40px));
   }

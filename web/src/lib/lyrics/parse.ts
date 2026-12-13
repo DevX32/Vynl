@@ -38,7 +38,10 @@ const CREDIT_SYMBOL_RE = /^[℗©(]/;
 function isCreditLine(text: string): boolean {
   const t = text.trim();
   if (!t) return false;
-  return CREDIT_LINE_RE.test(t) || CREDIT_SYMBOL_RE.test(t) && /\b(?:by|records|music|copyright|rights)\b/i.test(t);
+  return (
+    CREDIT_LINE_RE.test(t) ||
+    (CREDIT_SYMBOL_RE.test(t) && /\b(?:by|records|music|copyright|rights)\b/i.test(t))
+  );
 }
 
 function clockSeconds(m: RegExpExecArray): number {
@@ -66,8 +69,14 @@ function readLrcMeta(text: string): { title: string; artist: string } {
   let artist = "";
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!title) { const m = TITLE_TAG_RE.exec(line); if (m) title = m[1].trim(); }
-    if (!artist) { const m = ARTIST_TAG_RE.exec(line); if (m) artist = m[1].trim(); }
+    if (!title) {
+      const m = TITLE_TAG_RE.exec(line);
+      if (m) title = m[1].trim();
+    }
+    if (!artist) {
+      const m = ARTIST_TAG_RE.exec(line);
+      if (m) artist = m[1].trim();
+    }
     if (title && artist) break;
   }
   return { title, artist };
@@ -184,7 +193,9 @@ function parseLrc(text: string): LyricLine[] {
     for (const time of stamps) out.push({ time, text: cleanBody, words });
   }
 
-  const filtered = out.filter((line, i) => !(i < 3 && line.time >= 0 && line.time < 10 && isHeaderLine(line.text, meta)));
+  const filtered = out.filter(
+    (line, i) => !(i < 3 && line.time >= 0 && line.time < 10 && isHeaderLine(line.text, meta)),
+  );
   return finalizeLrcLines(filtered);
 }
 

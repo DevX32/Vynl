@@ -930,7 +930,7 @@
     opacity: 0.4;
     cursor: default;
   }
-.tracks {
+  .tracks {
     flex: 1;
     min-height: 0;
     overflow-y: auto;

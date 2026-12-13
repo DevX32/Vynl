@@ -379,7 +379,8 @@
 
   .featured:active .featured-play {
     transform: rotate(45deg) scale(0.92);
-  }.section {
+  }
+  .section {
     margin-bottom: 28px;
   }
 

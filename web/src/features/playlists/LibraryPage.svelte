@@ -258,7 +258,11 @@
     } catch (e) {
       console.warn("createAndAddPlaylist error:", e);
       const msg = e instanceof Error ? e.message : String(e);
-      toasts.error(msg.includes("already exists") ? t("playlists.nameExists") : t("library.playlistSaveFailed"));
+      toasts.error(
+        msg.includes("already exists")
+          ? t("playlists.nameExists")
+          : t("library.playlistSaveFailed"),
+      );
     }
     closePicker();
   }
@@ -533,7 +537,7 @@
     gap: 18px;
     margin-right: 16px;
   }
-.tracks {
+  .tracks {
     flex: 1;
     min-height: 0;
     overflow-y: auto;

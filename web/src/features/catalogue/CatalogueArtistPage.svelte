@@ -398,7 +398,7 @@
     gap: 18px;
     flex-shrink: 0;
   }
-.bio {
+  .bio {
     display: flex;
     flex-direction: column;
     gap: 6px;

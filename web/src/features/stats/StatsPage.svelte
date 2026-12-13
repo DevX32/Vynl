@@ -3,7 +3,6 @@
   import { t, tp, getLocale } from "@lib/i18n";
   import { fmtTotalDuration } from "@lib/util/format";
   import { getStatsSummary, getStatsYears } from "@state/stats.svelte";
-  import Button from "@components/Button.svelte";
   import TrackCover from "@components/TrackCover.svelte";
   import RecapModal from "./RecapModal.svelte";
 
@@ -32,20 +31,22 @@
       <div class="kicker mono">VYNL</div>
       <div class="title display">{t("nav.statistics")}</div>
     </div>
-    {#if years.length > 1}
-      <div class="years">
-        {#each years as y (y)}
-          <button
-            class="year-chip mono"
-            class:active={y === year}
-            aria-pressed={y === year}
-            onclick={() => (picked = y)}
-          >
-            {y}
-          </button>
-        {/each}
-      </div>
-    {/if}
+    <div class="head-right">
+      {#if years.length > 1}
+        <div class="years">
+          {#each years as y (y)}
+            <button
+              class="year-chip mono"
+              class:active={y === year}
+              aria-pressed={y === year}
+              onclick={() => (picked = y)}
+            >
+              {y}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 
   <div class="body">
@@ -64,9 +65,7 @@
             </div>
           </div>
         </div>
-        <Button variant="primary" onclick={() => (recapOpen = true)}>
-          {t("stats.recap")}
-        </Button>
+        <button class="recap-link" onclick={() => (recapOpen = true)}>{t("stats.recap")}</button>
       </div>
 
       <div class="grid">
@@ -146,7 +145,9 @@
               <div class="fact">
                 <span class="fact-label mono">{t("stats.recapHour")}</span>
                 <span class="fact-value display">
-                  {String(summary.peakHour).padStart(2, "0")}:00
+                  {summary.peakHour >= 0
+                    ? String(summary.peakHour).padStart(2, "0") + ":00"
+                    : "--:--"}
                 </span>
               </div>
               {#if summary.busiestDay}
@@ -189,11 +190,18 @@
     padding: 20px 0 6px;
   }
 
+  .head-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+
   .years {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    padding-bottom: 3px;
   }
 
   .year-chip {
@@ -297,6 +305,31 @@
     color: var(--faint);
   }
 
+  .recap-link {
+    padding: 9px 16px;
+    flex-shrink: 0;
+    align-self: flex-end;
+    background: transparent;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    color: var(--dim);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      color 0.15s ease,
+      border-color 0.15s ease,
+      background 0.15s ease;
+  }
+
+  .recap-link:hover {
+    color: var(--text);
+    border-color: var(--dim);
+    background: var(--bg-hover);
+  }
+
   .grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -378,7 +411,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-
 
   .rhythm-panel {
     display: flex;

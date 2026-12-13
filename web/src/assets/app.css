@@ -54,8 +54,11 @@
   --scrollbar: rgba(202, 211, 245, 0.12);
   --scrollbar-hover: rgba(202, 211, 245, 0.22);
   --placeholder-glow: rgba(134, 133, 239, 0.08);
-  --placeholder-gradient:
-    repeating-radial-gradient(circle at 50% 50%, var(--bg-raise) 0 2px, var(--bg) 2px 4px);
+  --placeholder-gradient: repeating-radial-gradient(
+    circle at 50% 50%,
+    var(--bg-raise) 0 2px,
+    var(--bg) 2px 4px
+  );
 
   --radius-xs: 2px;
   --radius-sm: 3px;
@@ -119,7 +122,9 @@ body.has-custom-bg::before {
   content: "";
   position: fixed;
   inset: -60px;
-  background-image: linear-gradient(rgba(0, 0, 0, var(--app-bg-dim, 0.5)), rgba(0, 0, 0, var(--app-bg-dim, 0.5))), var(--app-bg-image);
+  background-image:
+    linear-gradient(rgba(0, 0, 0, var(--app-bg-dim, 0.5)), rgba(0, 0, 0, var(--app-bg-dim, 0.5))),
+    var(--app-bg-image);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

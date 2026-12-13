@@ -269,7 +269,7 @@
     flex-shrink: 0;
     margin-bottom: 2px;
   }
-.more {
+  .more {
     display: flex;
     flex-direction: column;
     align-items: center;

@@ -41,7 +41,7 @@
   type Overlay = "help" | "search" | "paste" | null;
 
   let container = $state<HTMLDivElement>();
-  let lineEls: HTMLElement[] = [];
+  let lineEls = $state<HTMLElement[]>([]);
   let settingsEl = $state<HTMLDivElement>();
   let settingsOpen = $state(false);
   let overlay = $state<Overlay>(null);
@@ -607,7 +607,6 @@
           </button>
         </div>
       {/if}
-
     </div>
 
     {#if overlay === "help"}{@render modal(

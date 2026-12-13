@@ -159,13 +159,16 @@
         ]}
         onchange={(v) => (mode = v as "add" | "download")}
       />
-      <button class="icon-btn close-btn diamond small" onclick={onClose} aria-label={t("common.close")}>
+      <button
+        class="icon-btn close-btn diamond small"
+        onclick={onClose}
+        aria-label={t("common.close")}
+      >
         <X size={12} stroke-width={1.6} />
       </button>
     </div>
 
     <div class="dl-content">
-
       <div class="dl-search">
         <SearchInput
           bind:this={searchInput}
@@ -285,7 +288,6 @@
     display: flex;
     flex-direction: column;
   }
-
 
   .dl-search {
     flex-shrink: 0;

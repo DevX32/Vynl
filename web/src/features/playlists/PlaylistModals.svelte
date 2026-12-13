@@ -9,7 +9,6 @@
     createPlaylist,
     deletePlaylist,
     renamePlaylist,
-    selectPlaylist,
     setPlaylistCover,
   } from "@state/playlists.svelte";
   import Dialog from "@components/Dialog.svelte";
@@ -87,7 +86,9 @@
     } catch (err) {
       console.warn("create playlist failed:", err);
       const msg = err instanceof Error ? err.message : String(err);
-      toasts.error(msg.includes("already exists") ? t("playlists.nameExists") : t("playlists.createFailed"));
+      toasts.error(
+        msg.includes("already exists") ? t("playlists.nameExists") : t("playlists.createFailed"),
+      );
     } finally {
       createBusy = false;
       createCoverFile = null;
@@ -132,7 +133,9 @@
     } catch (err) {
       console.warn("rename playlist failed:", err);
       const msg = err instanceof Error ? err.message : String(err);
-      toasts.error(msg.includes("already exists") ? t("playlists.nameExists") : t("playlist.renameFailed"));
+      toasts.error(
+        msg.includes("already exists") ? t("playlists.nameExists") : t("playlist.renameFailed"),
+      );
     } finally {
       editBusy = false;
     }

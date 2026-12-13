@@ -58,7 +58,12 @@
     inset: 0;
     background:
       linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0%, transparent 28%, rgba(0, 0, 0, 0.4) 100%),
-      radial-gradient(ellipse 72% 62% at 50% 46%, transparent 0%, rgba(14, 14, 16, 0.38) 68%, rgba(14, 14, 16, 0.84) 100%);
+      radial-gradient(
+        ellipse 72% 62% at 50% 46%,
+        transparent 0%,
+        rgba(14, 14, 16, 0.38) 68%,
+        rgba(14, 14, 16, 0.84) 100%
+      );
   }
 
   .art-grain {

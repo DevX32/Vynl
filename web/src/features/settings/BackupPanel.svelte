@@ -124,11 +124,7 @@
       <p class="block-hint">{t("backup.autoHint")}</p>
     </div>
     <div class="action">
-      <Switch
-        on={autoBackup}
-        label={t("backup.autoTitle")}
-        onclick={toggleAutoBackup}
-      />
+      <Switch on={autoBackup} label={t("backup.autoTitle")} onclick={toggleAutoBackup} />
     </div>
   </section>
 

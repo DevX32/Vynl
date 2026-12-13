@@ -408,7 +408,7 @@
     margin-left: auto;
     margin-top: 0;
   }
-.card-grid {
+  .card-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
     gap: 10px;

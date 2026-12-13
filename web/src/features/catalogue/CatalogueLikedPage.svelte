@@ -681,7 +681,7 @@
     align-self: flex-end;
     margin-bottom: 2px;
   }
-.tracks {
+  .tracks {
     flex: 1;
     min-height: 0;
     overflow-y: auto;

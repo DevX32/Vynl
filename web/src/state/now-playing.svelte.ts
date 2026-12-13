@@ -391,17 +391,38 @@ export function nowPlayingFromTrack(track: LibraryTrack, time = 0): NowPlaying {
 }
 
 let _playToken = $state(0);
+let _statWatch: { id: string; at: number; seconds: number; last: number } | null = null;
+const STAT_COUNT_SEC = 30;
 
 export function getPlayToken(): number {
   return _playToken;
 }
 
+function advanceStat(time: number): void {
+  const watch = _statWatch;
+  if (!watch || !_state || _state.id !== watch.id) return;
+  const delta = time - watch.last;
+  watch.last = time;
+  if (delta > 0 && delta <= 5) watch.seconds += delta;
+  const dur = _state.duration;
+  const threshold = dur > 0 && dur < STAT_COUNT_SEC ? Math.max(1, dur * 0.8) : STAT_COUNT_SEC;
+  if (watch.seconds < threshold) return;
+  _statWatch = null;
+  recordStatPlay(_state, watch.at);
+}
+
 export function setNowPlaying(t: NowPlaying, opts: { skipTaste?: boolean } = {}): void {
+  const sameTrack = _state?.id === t.id;
   _state = t;
   _currentTime = t.time;
   _playToken += 1;
+  if (!sameTrack) {
+    _statWatch =
+      !opts.skipTaste && t.time < 1 ? { id: t.id, at: Date.now(), seconds: 0, last: t.time } : null;
+  } else if (!_statWatch && !opts.skipTaste && t.time < 1) {
+    _statWatch = { id: t.id, at: Date.now(), seconds: 0, last: t.time };
+  }
   if (!opts.skipTaste && t.time < 1) {
-    recordStatPlay(t);
     const catalogueId = catalogueIdFromPath(t.path);
     if (catalogueId) {
       recordTastePlay({
@@ -461,6 +482,7 @@ export function updateTime(time: number, forcePersist = false): void {
     syncRpc(true);
     persistNowPlaying();
   }
+  advanceStat(time);
 }
 
 export function updatePlaying(playing: boolean): void {
@@ -853,6 +875,7 @@ export function advanceContextIndex(newTrackId: string): void {
 export function clearNowPlaying(): void {
   _state = null;
   _currentTime = 0;
+  _statWatch = null;
   flushNowPlaying();
 }
 

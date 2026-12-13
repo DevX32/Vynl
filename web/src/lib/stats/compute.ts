@@ -147,7 +147,6 @@ function nonNegative(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 }
 
-// shortcut: validates shape, not provenance, safe to upgrade if stats ever leave the device
 export function normalizeBundle(value: unknown): StatsBundle {
   if (!value || typeof value !== "object") return emptyBundle();
   const years = (value as Record<string, unknown>).years;
@@ -203,7 +202,6 @@ export function statsYears(bundle: StatsBundle): number[] {
     .sort((a, b) => b - a);
 }
 
-// Recap window: December shows the current year, January catches up on the finished one.
 export function recapYear(at = new Date()): number | null {
   const month = at.getMonth();
   if (month === 11) return at.getFullYear();
@@ -249,9 +247,8 @@ export function summarizeYear(bundle: StatsBundle, year: number): StatsSummary |
     if (!busiestDay || plays > busiestDay.plays) busiestDay = { date, plays };
   }
 
-  const peakHour = stats.hours.reduce((best, count, hour) => {
-    return count > stats.hours[best] ? hour : best;
-  }, 0);
+  const peakCount = Math.max(0, ...stats.hours);
+  const peakHour = peakCount > 0 ? stats.hours.indexOf(peakCount) : -1;
 
   const round = (stat: ArtistStat): ArtistStat => ({
     ...stat,

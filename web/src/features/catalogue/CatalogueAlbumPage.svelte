@@ -274,7 +274,7 @@
     flex-shrink: 0;
     margin-bottom: 2px;
   }
-.state {
+  .state {
     display: flex;
     flex-direction: column;
     align-items: center;

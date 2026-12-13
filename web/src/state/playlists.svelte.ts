@@ -154,7 +154,7 @@ export async function reorderPlaylists(fromId: string, toId: string): Promise<vo
   _meta = next;
   try {
     await vynl.reorderPlaylists(next.map((p) => p.id));
-    } catch (e) {
+  } catch (e) {
     console.warn("reorderPlaylists failed:", e);
     try {
       await refreshMeta();

@@ -310,11 +310,21 @@
                 if (e.key === "Enter") applyBgUrl();
               }}
             />
-            <button class="cover-action" onclick={pickBgImage} aria-label={t("settings.chooseImage")} title={t("settings.chooseImage")}>
+            <button
+              class="cover-action"
+              onclick={pickBgImage}
+              aria-label={t("settings.chooseImage")}
+              title={t("settings.chooseImage")}
+            >
               <Image size={14} stroke-width={1.5} />
             </button>
             {#if _bgImage}
-              <button class="cover-action" onclick={clearBgImage} aria-label={t("settings.removeImage")} title={t("settings.removeImage")}>
+              <button
+                class="cover-action"
+                onclick={clearBgImage}
+                aria-label={t("settings.removeImage")}
+                title={t("settings.removeImage")}
+              >
                 <ImageOff size={14} stroke-width={1.5} />
               </button>
             {/if}
@@ -846,5 +856,4 @@
       0 0 0 2px var(--accent-soft),
       0 0 0 1px var(--accent);
   }
-
 </style>

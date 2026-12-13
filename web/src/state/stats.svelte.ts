@@ -35,7 +35,7 @@ function persist(): void {
   }
 }
 
-export function recordStatPlay(track: NowPlaying): void {
+export function recordStatPlay(track: NowPlaying, at = Date.now()): void {
   const seconds = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
   _bundle = addPlay(_bundle, {
     title: track.title,
@@ -43,7 +43,7 @@ export function recordStatPlay(track: NowPlaying): void {
     album: track.album,
     cover: track.cover,
     ms: seconds * 1000,
-    at: Date.now(),
+    at,
   });
   persist();
 }
@@ -65,8 +65,6 @@ function recapSeen(): number {
   }
 }
 
-// Pops the finished year's recap once, on the first launch in December or January.
-// shortcut: checked at launch only, an app left open across New Year waits for the next launch
 export function takeYearEndRecap(): StatsSummary | null {
   const year = recapYear();
   if (year === null || recapSeen() >= year) return null;
