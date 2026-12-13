@@ -5,8 +5,8 @@ use serde::Serialize;
 use tauri::AppHandle;
 
 use super::{load_settings, user_data_dir};
-use crate::commands::types::*;
 use crate::catalogue::types::{CatalogueAlbumRef, CatalogueArtistRef, CatalogueTrack};
+use crate::commands::types::*;
 use crate::services::{
     acquisition,
     common::util,
@@ -37,18 +37,31 @@ fn backup_track_meta(index: usize, track: &export::ExportedTrack) -> TrackMeta {
 fn youtube_video_id(url: &str) -> Option<String> {
     let u = url.trim();
     let v = u.split("v=").nth(1)?;
-    let id: String = v.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').collect();
+    let id: String = v
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect();
     if id.is_empty() { None } else { Some(id) }
 }
 
 fn youtube_id_from_file(file: &str) -> Option<String> {
     let f = file.trim();
-    let id = f.strip_prefix("catalogue://").or_else(|| f.strip_prefix("ytm:"))?.trim();
-    if id.is_empty() { None } else { Some(id.to_string()) }
+    let id = f
+        .strip_prefix("catalogue://")
+        .or_else(|| f.strip_prefix("ytm:"))?
+        .trim();
+    if id.is_empty() {
+        None
+    } else {
+        Some(id.to_string())
+    }
 }
 
 fn norm_key(p: &str) -> String {
-    p.trim().trim_start_matches("\\\\?\\").replace('/', "\\").to_lowercase()
+    p.trim()
+        .trim_start_matches("\\\\?\\")
+        .replace('/', "\\")
+        .to_lowercase()
 }
 
 fn stream_track(track: &export::ExportedTrack) -> Option<CatalogueTrack> {
@@ -58,8 +71,14 @@ fn stream_track(track: &export::ExportedTrack) -> Option<CatalogueTrack> {
         id,
         title: track.title.clone(),
         artist: track.artist.clone(),
-        artists: vec![CatalogueArtistRef { name: track.artist.clone(), id: None }],
-        album: Some(CatalogueAlbumRef { name: track.album.clone(), id: None }),
+        artists: vec![CatalogueArtistRef {
+            name: track.artist.clone(),
+            id: None,
+        }],
+        album: Some(CatalogueAlbumRef {
+            name: track.album.clone(),
+            id: None,
+        }),
         duration: Some(track.duration),
         cover: None,
         explicit: false,
@@ -184,7 +203,9 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
         if let Some(id) = youtube_video_id(url).or_else(|| youtube_id_from_file(&exported.file)) {
             by_video_id.entry(id).or_insert(exported);
         }
-        let is_stream = exported.file.starts_with("catalogue://") || exported.file.starts_with("ytm:") || exported.format == "stream";
+        let is_stream = exported.file.starts_with("catalogue://")
+            || exported.file.starts_with("ytm:")
+            || exported.format == "stream";
         if is_stream {
             if let Some(st) = stream_track(exported) {
                 stream_for_file.insert(exported.file.clone(), st);
@@ -192,12 +213,12 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
             continue;
         }
         if !url.is_empty() {
-            if let Some(found) = by_url.get(url) {
-                if std::path::Path::new(found).is_file() {
-                    path_for_file.insert(exported.file.clone(), found.clone());
-                    path_for_file.insert(norm_key(&exported.file), found.clone());
-                    continue;
-                }
+            if let Some(found) = by_url.get(url)
+                && std::path::Path::new(found).is_file()
+            {
+                path_for_file.insert(exported.file.clone(), found.clone());
+                path_for_file.insert(norm_key(&exported.file), found.clone());
+                continue;
             }
             if let Some(st) = stream_track(exported) {
                 stream_for_file.insert(exported.file.clone(), st);
@@ -217,7 +238,13 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
         .await
         .map_err(|e| format!("Import task failed: {e}"))?;
         for (index, exported) in backup.tracks.iter().enumerate() {
-            if exported.source_url.as_deref().unwrap_or("").trim().is_empty() {
+            if exported
+                .source_url
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+            {
                 let meta = backup_track_meta(index, exported);
                 if let Some(found) = acquisition::find_song_in_paths(&existing, &meta) {
                     let p = found.to_string_lossy().to_string();
@@ -251,30 +278,48 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
         for old_path in &exported_playlist.paths {
             if let Some(st) = stream_for_file.get(old_path) {
                 streams.push(st.clone());
-            } else if let Some(path) = path_for_file.get(old_path).or_else(|| path_for_file.get(&norm_key(old_path))) {
+            } else if let Some(path) = path_for_file
+                .get(old_path)
+                .or_else(|| path_for_file.get(&norm_key(old_path)))
+            {
                 if !paths.iter().any(|p| p == path) {
                     paths.push(path.clone());
                 }
             } else if let Some(id) = youtube_id_from_file(old_path) {
-                let meta = track_meta_by_file.get(old_path).copied()
+                let meta = track_meta_by_file
+                    .get(old_path)
+                    .copied()
                     .or_else(|| by_video_id.get(&id).copied());
                 let (title, artist, album, duration) = meta
-                    .map(|m| (m.title.clone(), m.artist.clone(), m.album.clone(), m.duration))
+                    .map(|m| {
+                        (
+                            m.title.clone(),
+                            m.artist.clone(),
+                            m.album.clone(),
+                            m.duration,
+                        )
+                    })
                     .unwrap_or_else(|| (id.clone(), String::new(), String::new(), 0.0));
                 streams.push(CatalogueTrack {
                     id,
                     title,
                     artist: artist.clone(),
-                    artists: vec![CatalogueArtistRef { name: artist, id: None }],
-                    album: Some(CatalogueAlbumRef { name: album, id: None }),
+                    artists: vec![CatalogueArtistRef {
+                        name: artist,
+                        id: None,
+                    }],
+                    album: Some(CatalogueAlbumRef {
+                        name: album,
+                        id: None,
+                    }),
                     duration: Some(duration),
                     cover: None,
                     explicit: false,
                 });
-            } else if let Some(meta) = track_meta_by_file.get(old_path).copied() {
-                if let Some(st) = stream_track(meta) {
-                    streams.push(st);
-                }
+            } else if let Some(meta) = track_meta_by_file.get(old_path).copied()
+                && let Some(st) = stream_track(meta)
+            {
+                streams.push(st);
             }
         }
         if paths.is_empty() && streams.is_empty() {

@@ -410,8 +410,16 @@ fn random_hex_8() -> String {
 pub fn create_playlist(user_data_dir: &Path, name: &str) -> Result<Playlist, String> {
     let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
     let mut store = read_store(user_data_dir);
-    let name = if name.trim().is_empty() { "Untitled".to_string() } else { name.trim().to_string() };
-    if store.items.iter().any(|p| p.id != LIKED_PLAYLIST_ID && p.name.trim().eq_ignore_ascii_case(&name)) {
+    let name = if name.trim().is_empty() {
+        "Untitled".to_string()
+    } else {
+        name.trim().to_string()
+    };
+    if store
+        .items
+        .iter()
+        .any(|p| p.id != LIKED_PLAYLIST_ID && p.name.trim().eq_ignore_ascii_case(&name))
+    {
         return Err("playlist name already exists".into());
     }
     let now = util::now_ms();
@@ -454,7 +462,9 @@ pub fn rename_playlist(user_data_dir: &Path, id: &str, name: &str) -> Result<Pla
     } else {
         name.trim().to_string()
     };
-    if store.items.iter().any(|p| p.id != id && p.id != LIKED_PLAYLIST_ID && p.name.trim().eq_ignore_ascii_case(&new_name)) {
+    if store.items.iter().any(|p| {
+        p.id != id && p.id != LIKED_PLAYLIST_ID && p.name.trim().eq_ignore_ascii_case(&new_name)
+    }) {
         return Err("playlist name already exists".into());
     }
     let pl = store

@@ -92,7 +92,11 @@ fn exported_stream_track(track: &crate::catalogue::types::CatalogueTrack) -> Exp
     ExportedTrack {
         title: track.title.clone(),
         artist: track.artist.clone(),
-        album: track.album.as_ref().map(|a| a.name.clone()).unwrap_or_default(),
+        album: track
+            .album
+            .as_ref()
+            .map(|a| a.name.clone())
+            .unwrap_or_default(),
         year: None,
         track_number: None,
         duration: round_secs(track.duration.unwrap_or(0.0)),
@@ -145,16 +149,27 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
             let streams = full.as_ref().map(|p| p.streams.clone()).unwrap_or_default();
             let by_stream: std::collections::HashMap<String, ExportedTrack> = streams
                 .iter()
-                .map(|s| (format!("catalogue://{}", s.id.trim()), exported_stream_track(s)))
+                .map(|s| {
+                    (
+                        format!("catalogue://{}", s.id.trim()),
+                        exported_stream_track(s),
+                    )
+                })
                 .collect();
             let playlist_tracks = paths
                 .iter()
                 .filter_map(|p| {
-                    by_path.get(p).map(|t| (*t).clone()).or_else(|| by_stream.get(p).cloned())
+                    by_path
+                        .get(p)
+                        .map(|t| (*t).clone())
+                        .or_else(|| by_stream.get(p).cloned())
                 })
                 .collect::<Vec<_>>();
             for st in by_stream.values() {
-                if !by_path.contains_key(&st.file) && !tracks.iter().any(|t: &ExportedTrack| t.file == st.file) && !extra_tracks.iter().any(|t| t.file == st.file) {
+                if !by_path.contains_key(&st.file)
+                    && !tracks.iter().any(|t: &ExportedTrack| t.file == st.file)
+                    && !extra_tracks.iter().any(|t| t.file == st.file)
+                {
                     extra_tracks.push(st.clone());
                 }
             }
@@ -173,7 +188,8 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
     all_tracks.extend(extra_tracks);
 
     let mut missing = std::collections::BTreeSet::new();
-    let all_by_file: std::collections::HashSet<String> = all_tracks.iter().map(|t| t.file.clone()).collect();
+    let all_by_file: std::collections::HashSet<String> =
+        all_tracks.iter().map(|t| t.file.clone()).collect();
     for playlist in &playlists {
         for path in &playlist.paths {
             if !all_by_file.contains(path) {
