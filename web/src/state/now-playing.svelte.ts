@@ -398,17 +398,17 @@ export function getPlayToken(): number {
   return _playToken;
 }
 
-function advanceStat(time: number): void {
+function advanceStat(time: number, fromSeek = false): void {
   const watch = _statWatch;
   if (!watch || !_state || _state.id !== watch.id) return;
   const delta = time - watch.last;
   watch.last = time;
-  if (delta > 0 && delta <= 5) watch.seconds += delta;
+  if (!fromSeek && _state.playing && delta > 0 && delta <= 2.5) watch.seconds += delta;
   const dur = _state.duration;
   const threshold = dur > 0 && dur < STAT_COUNT_SEC ? Math.max(1, dur * 0.8) : STAT_COUNT_SEC;
   if (watch.seconds < threshold) return;
   _statWatch = null;
-  recordStatPlay(_state, watch.at);
+  recordStatPlay(_state, watch.at, watch.seconds * 1000);
 }
 
 export function setNowPlaying(t: NowPlaying, opts: { skipTaste?: boolean } = {}): void {
@@ -419,7 +419,7 @@ export function setNowPlaying(t: NowPlaying, opts: { skipTaste?: boolean } = {})
   if (!sameTrack) {
     _statWatch =
       !opts.skipTaste && t.time < 1 ? { id: t.id, at: Date.now(), seconds: 0, last: t.time } : null;
-  } else if (!_statWatch && !opts.skipTaste && t.time < 1) {
+  } else if (!opts.skipTaste && t.time < 1) {
     _statWatch = { id: t.id, at: Date.now(), seconds: 0, last: t.time };
   }
   if (!opts.skipTaste && t.time < 1) {
@@ -482,7 +482,7 @@ export function updateTime(time: number, forcePersist = false): void {
     syncRpc(true);
     persistNowPlaying();
   }
-  advanceStat(time);
+  if (!_seekDragging) advanceStat(time, seeked);
 }
 
 export function updatePlaying(playing: boolean): void {

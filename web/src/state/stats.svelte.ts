@@ -35,14 +35,15 @@ function persist(): void {
   }
 }
 
-export function recordStatPlay(track: NowPlaying, at = Date.now()): void {
+export function recordStatPlay(track: NowPlaying, at = Date.now(), listenedMs?: number): void {
   const seconds = Number.isFinite(track.duration) && track.duration > 0 ? track.duration : 0;
+  const ms = listenedMs && listenedMs > 0 ? Math.round(listenedMs) : seconds * 1000;
   _bundle = addPlay(_bundle, {
     title: track.title,
     artist: track.artist,
     album: track.album,
     cover: track.cover,
-    ms: seconds * 1000,
+    ms,
     at,
   });
   persist();
@@ -65,15 +66,17 @@ function recapSeen(): number {
   }
 }
 
-export function takeYearEndRecap(): StatsSummary | null {
+export function getPendingRecap(): StatsSummary | null {
   const year = recapYear();
   if (year === null || recapSeen() >= year) return null;
-  const summary = summarizeYear(_bundle, year);
-  if (!summary) return null;
+  return summarizeYear(_bundle, year);
+}
+
+export function markRecapSeen(year: number): void {
+  if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(RECAP_SEEN_KEY, String(year));
   } catch (error) {
     console.warn("stats recap flag failed:", error);
   }
-  return summary;
 }

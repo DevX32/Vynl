@@ -6,7 +6,19 @@ export type LoopMode = "off" | "all" | "one";
 const LOOP_CYCLE: readonly LoopMode[] = ["off", "all", "one"];
 
 function lsGet(key: string): string | null {
-  return typeof localStorage === "undefined" ? null : localStorage.getItem(key);
+  if (typeof localStorage === "undefined") return null;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function lsSet(key: string, value: string): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    lsSet(key, value);
+  } catch {}
 }
 
 function loadLoop(): LoopMode {
@@ -64,7 +76,7 @@ export function setCrossfade(secs: number): void {
     : 0;
   if (next === _crossfade) return;
   _crossfade = next;
-  localStorage.setItem("vynl.crossfade", String(next));
+  lsSet("vynl.crossfade", String(next));
 }
 
 export function getPlaybackSpeed(): number {
@@ -84,7 +96,7 @@ export function setPlaybackSpeed(value: number): void {
   const next = normalizeSpeed(value);
   if (next === _speed) return;
   _speed = next;
-  localStorage.setItem("vynl.speed", String(next));
+  lsSet("vynl.speed", String(next));
   _onSpeedChange.forEach((fn) => fn());
 }
 
@@ -104,7 +116,7 @@ export function onReplayGainChange(fn: () => void): () => void {
 export function setReplayGain(enabled: boolean): void {
   if (enabled === _replayGain) return;
   _replayGain = enabled;
-  localStorage.setItem("vynl.replayGain", enabled ? "1" : "0");
+  lsSet("vynl.replayGain", enabled ? "1" : "0");
   _onReplayGainChange.forEach((fn) => fn());
 }
 
@@ -129,10 +141,10 @@ export function getCurrentPlayError(): string | null {
 
 export function setVolume(v: number): void {
   _volume = v;
-  localStorage.setItem("vynl.volume", String(v));
+  lsSet("vynl.volume", String(v));
   if (v > 0 && _muted) {
     _muted = false;
-    localStorage.setItem("vynl.muted", "0");
+    lsSet("vynl.muted", "0");
   }
 }
 
@@ -146,14 +158,14 @@ export function onMuteChange(fn: () => void): () => void {
 
 export function toggleMute(): void {
   _muted = !_muted;
-  localStorage.setItem("vynl.muted", _muted ? "1" : "0");
+  lsSet("vynl.muted", _muted ? "1" : "0");
   _onMuteChange.forEach((fn) => fn());
 }
 
 export function setShuffle(enabled: boolean): void {
   if (_shuffle === enabled) return;
   _shuffle = enabled;
-  localStorage.setItem("vynl.shuffle", enabled ? "1" : "0");
+  lsSet("vynl.shuffle", enabled ? "1" : "0");
   if (enabled) resetShuffleForMode();
 }
 
@@ -164,7 +176,7 @@ export function toggleShuffle(): void {
 export function toggleLoop(): void {
   const i = LOOP_CYCLE.indexOf(_loop);
   _loop = LOOP_CYCLE[(i + 1) % LOOP_CYCLE.length];
-  localStorage.setItem("vynl.loop", _loop);
+  lsSet("vynl.loop", _loop);
 }
 
 export function toggleLyrics(): void {

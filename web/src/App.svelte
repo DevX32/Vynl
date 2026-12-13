@@ -30,7 +30,7 @@
   import AppShell from "./features/shell/AppShell.svelte";
   import RecapModal from "./features/stats/RecapModal.svelte";
   import type { StatsSummary } from "@lib/stats/compute";
-  import { takeYearEndRecap } from "@state/stats.svelte";
+  import { getPendingRecap, markRecapSeen } from "@state/stats.svelte";
   import { wasOnboarded } from "@lib/app/onboarding.svelte";
 
   const isMini = typeof window !== "undefined" && window.location.hash.startsWith("#mini");
@@ -81,7 +81,7 @@
   });
 
   onMount(() => {
-    if (!isMini && wasOnboarded()) recap = takeYearEndRecap();
+    if (!isMini && wasOnboarded()) recap = getPendingRecap();
   });
 
   onMount(() =>
@@ -197,6 +197,12 @@
   />
 
   {#if recap}
-    <RecapModal summary={recap} onClose={() => (recap = null)} />
+    <RecapModal
+      summary={recap}
+      onClose={() => {
+        if (recap) markRecapSeen(recap.year);
+        recap = null;
+      }}
+    />
   {/if}
 {/if}
