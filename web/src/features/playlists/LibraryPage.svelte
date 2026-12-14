@@ -297,10 +297,10 @@
 
 <section class="library-page">
   <div class="view" in:fade={{ duration: 150 }}>
-    <div class="hdr">
-      <div class="hdr-copy">
+    <div class="hero">
+      <div class="hero-copy">
         <div class="kicker mono">{t("common.library")}</div>
-        <div class="title display">{t("common.songs")}</div>
+        <div class="hero-title display">{t("common.songs")}</div>
         <div class="sub mono">
           {#if hits.length > 0}
             {hits.length}
@@ -322,7 +322,7 @@
           </div>
         {/if}
       </div>
-      <div class="hdr-actions">
+      <div class="hero-actions">
         <SearchInput
           bind:this={searchInput}
           bind:value={query}
@@ -330,7 +330,7 @@
           oninput={(q) => (query = q)}
         />
         <button
-          class="page-play-btn"
+          class="play-big"
           onclick={() => playAll(false)}
           disabled={hits.length === 0}
           aria-label={t("common.playAll")}
@@ -338,7 +338,7 @@
           <Play size={16} fill="currentColor" stroke-width={0} />
         </button>
         <button
-          class="page-shuffle-btn"
+          class="icon-btn diamond"
           onclick={() => playAll(true)}
           disabled={hits.length === 0}
           aria-label={t("common.shuffle")}
@@ -399,7 +399,6 @@
             </div>
             <span class="c-artist">{trk.artist}</span>
             <span class="c-dur mono">{fmtTime(trk.duration, "--:--")}</span>
-            <span class="c-actions"></span>
           </button>
         {/snippet}
 
@@ -459,19 +458,25 @@
     flex-direction: column;
     min-height: 0;
     --cover-size: 40px;
-    --track-cols: 28px var(--cover-size) minmax(0, 1fr) minmax(0, 1fr) 42px 28px;
+    --track-cols: 28px var(--cover-size) minmax(0, 1fr) minmax(0, 1fr) 42px;
     --col-gap: 12px;
     --row-px: 10px;
     --row-py: 7px;
   }
 
-  .hdr {
+  .hero {
     flex-shrink: 0;
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 16px;
-    padding: 20px 0 12px;
+    flex-wrap: wrap;
+    gap: 16px 24px;
+    padding: 20px 2px 14px;
+  }
+
+  .hero-copy {
+    min-width: 0;
+    flex: 1 1 240px;
   }
 
   .kicker {
@@ -481,15 +486,16 @@
     text-transform: uppercase;
   }
 
-  .title {
+  .hero-title {
     font-size: 42px;
-    line-height: 1;
+    line-height: 1.05;
     letter-spacing: -0.02em;
-    margin: 0;
+    margin: 2px 0 0;
+    color: var(--text);
   }
 
   .sub {
-    font-size: 11px;
+    font-size: 11.5px;
     color: var(--dim);
     margin-top: 8px;
   }
@@ -531,11 +537,13 @@
     background: var(--bg-raise);
   }
 
-  .hdr-actions {
+  .hero-actions {
     display: flex;
     align-items: center;
-    gap: 18px;
-    margin-right: 16px;
+    gap: 16px;
+    flex-shrink: 0;
+    align-self: flex-end;
+    margin-bottom: 2px;
   }
   .tracks {
     flex: 1;
@@ -679,18 +687,17 @@
   }
 
   @container player (max-width: 620px) {
-    .hdr {
-      padding: 14px 0 10px;
-      gap: 10px;
+    .hero {
+      padding: 14px 2px 10px;
+      gap: 12px;
     }
 
-    .title {
+    .hero-title {
       font-size: 32px;
     }
 
-    .hdr-actions {
+    .hero-actions {
       gap: 10px;
-      margin-right: 10px;
     }
 
     .view {
@@ -698,27 +705,16 @@
       --track-cols: 24px var(--cover-size) minmax(0, 1fr) minmax(0, 1fr) 36px;
       --col-gap: 8px;
     }
-
-    .c-actions,
-    .h-actions {
-      display: none;
-    }
   }
 
   @container player (max-width: 420px) {
-    .hdr {
-      flex-wrap: wrap;
-      padding: 10px 0 8px;
+    .hero {
+      padding: 10px 2px 8px;
       gap: 8px;
     }
 
-    .title {
+    .hero-title {
       font-size: 26px;
-      width: 100%;
-    }
-
-    .hdr-actions {
-      margin-right: 0;
     }
 
     .view {
@@ -731,9 +727,7 @@
     .c-cover,
     .h-cover,
     .c-dur,
-    .h-dur,
-    .c-actions,
-    .h-actions {
+    .h-dur {
       display: none;
     }
   }
