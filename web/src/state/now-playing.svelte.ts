@@ -358,6 +358,7 @@ function syncRpc(force = false): void {
   }
   void vynl
     .rpcUpdate({
+      id: _state.id,
       title: _state.title,
       artist: _state.artist,
       album: _state.album,

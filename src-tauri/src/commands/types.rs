@@ -190,6 +190,8 @@ pub struct HistoryEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RpcPresence {
+    #[serde(default)]
+    pub id: Option<String>,
     pub title: String,
     pub artist: String,
     pub album: String,

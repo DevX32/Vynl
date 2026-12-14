@@ -198,6 +198,7 @@ export function catalogueRoute(page: Page): CataloguePageRoute | null {
 }
 
 export interface RpcPresence {
+  id?: string | null;
   title: string;
   artist: string;
   album: string;

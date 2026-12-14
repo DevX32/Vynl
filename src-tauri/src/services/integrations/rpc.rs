@@ -146,8 +146,19 @@ fn truncate(s: &str, max: usize) -> String {
     }
 }
 
-fn content_key(p: &RpcPresence) -> (String, String, String, i64, bool, Option<String>) {
+type AppliedKey = (
+    Option<String>,
+    String,
+    String,
+    String,
+    i64,
+    bool,
+    Option<String>,
+);
+
+fn content_key(p: &RpcPresence) -> AppliedKey {
     (
+        p.id.clone(),
         p.title.clone(),
         p.artist.clone(),
         p.album.clone(),
@@ -212,7 +223,7 @@ fn build_activity(p: &RpcPresence) -> Activity<'static> {
 fn rpc_worker(rx: mpsc::Receiver<Option<RpcPresence>>) {
     let mut client: Option<DiscordIpcClient> = None;
     let mut last_presence: Option<RpcPresence> = None;
-    let mut applied_key: Option<(String, String, String, i64, bool, Option<String>)> = None;
+    let mut applied_key: Option<AppliedKey> = None;
     let mut backoff = RECONNECT_MIN;
     let mut next_retry = Instant::now();
 
@@ -300,12 +311,18 @@ pub fn update_presence(presence: Option<&RpcPresence>) {
     }
 }
 
-pub fn patch_cover(artist: &str, album: &str, title: &str, cover: String) {
+pub fn patch_cover(id: Option<String>, artist: &str, album: &str, title: &str, cover: String) {
     let cached = LAST_PRESENCE.lock().unwrap_or_else(|e| e.into_inner());
     let Some(current) = cached.as_ref() else {
         return;
     };
-    if current.artist != artist || current.album != album || current.title != title {
+    let id_matches = match (id.as_deref(), current.id.as_deref()) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    };
+    if id_matches {
+        // ok
+    } else if current.artist != artist || current.album != album || current.title != title {
         return;
     }
     if current.cover.as_deref() == Some(cover.as_str()) {

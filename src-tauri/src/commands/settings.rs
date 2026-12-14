@@ -265,6 +265,7 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
         return Ok(());
     }
 
+    let id = s.id.clone();
     let artist = s.artist.clone();
     let album = s.album.clone();
     let title = s.title.clone();
@@ -276,7 +277,7 @@ pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<()
         if let Some(cover) =
             crate::services::media::artwork::lookup(&artist, &album, &title, duration).await
         {
-            crate::services::integrations::rpc::patch_cover(&artist, &album, &title, cover);
+            crate::services::integrations::rpc::patch_cover(id, &artist, &album, &title, cover);
         }
     });
 
