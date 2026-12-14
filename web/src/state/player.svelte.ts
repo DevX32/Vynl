@@ -165,6 +165,30 @@ export function onMuteChange(fn: () => void): () => void {
   };
 }
 
+let _onShuffleChange: (() => void)[] = [];
+export function onShuffleChange(fn: () => void): () => void {
+  _onShuffleChange.push(fn);
+  return () => {
+    _onShuffleChange = _onShuffleChange.filter((f) => f !== fn);
+  };
+}
+
+let _onLoopChange: (() => void)[] = [];
+export function onLoopChange(fn: () => void): () => void {
+  _onLoopChange.push(fn);
+  return () => {
+    _onLoopChange = _onLoopChange.filter((f) => f !== fn);
+  };
+}
+
+let _onLyricsChange: (() => void)[] = [];
+export function onLyricsChange(fn: () => void): () => void {
+  _onLyricsChange.push(fn);
+  return () => {
+    _onLyricsChange = _onLyricsChange.filter((f) => f !== fn);
+  };
+}
+
 export function toggleMute(): void {
   _muted = !_muted;
   lsSet("vynl.muted", _muted ? "1" : "0");
@@ -177,6 +201,7 @@ export function setShuffle(enabled: boolean): void {
   _shuffle = enabled;
   lsSet("vynl.shuffle", enabled ? "1" : "0");
   if (enabled) resetShuffleForMode();
+  _onShuffleChange.forEach((fn) => fn());
 }
 
 export function toggleShuffle(): void {
@@ -187,14 +212,19 @@ export function toggleLoop(): void {
   const i = LOOP_CYCLE.indexOf(_loop);
   _loop = LOOP_CYCLE[(i + 1) % LOOP_CYCLE.length];
   lsSet("vynl.loop", _loop);
+  _onLoopChange.forEach((fn) => fn());
 }
 
 export function toggleLyrics(): void {
   _showLyrics = !_showLyrics;
+  _onLyricsChange.forEach((fn) => fn());
 }
 
 export function closeLyrics(): void {
-  _showLyrics = false;
+  if (_showLyrics) {
+    _showLyrics = false;
+    _onLyricsChange.forEach((fn) => fn());
+  }
 }
 
 export function setPlayError(e: string | null): void {

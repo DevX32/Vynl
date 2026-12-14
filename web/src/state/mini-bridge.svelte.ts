@@ -2,6 +2,9 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { toggle, next, prev, setVolumeAt, seekToTime } from "@lib/playback/playback.svelte";
 import {
+  onLoopChange,
+  onLyricsChange,
+  onShuffleChange,
   onVolumeChange,
   toggleLoop,
   toggleLyrics,
@@ -79,6 +82,9 @@ export function initMiniBridge(): () => void {
   });
 
   const offVolume = onVolumeChange(() => sendMiniState(getCurrentMiniSnapshot()));
+  const offShuffle = onShuffleChange(() => sendMiniState(getCurrentMiniSnapshot()));
+  const offLoop = onLoopChange(() => sendMiniState(getCurrentMiniSnapshot()));
+  const offLyrics = onLyricsChange(() => sendMiniState(getCurrentMiniSnapshot()));
 
   sendMiniState(getCurrentMiniSnapshot());
 
@@ -87,5 +93,8 @@ export function initMiniBridge(): () => void {
     offCommand?.();
     offRequest?.();
     offVolume();
+    offShuffle();
+    offLoop();
+    offLyrics();
   };
 }
