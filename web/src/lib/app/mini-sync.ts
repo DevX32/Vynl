@@ -1,5 +1,13 @@
 import { emit } from "@tauri-apps/api/event";
 import type { LibraryTrack, MiniCommand, MiniSyncState } from "@lib/api/types";
+import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
+import {
+  getCurrentLoop,
+  getCurrentMuted,
+  getCurrentShuffle,
+  getCurrentVolume,
+  getLyricsOpen,
+} from "@state/player.svelte";
 
 type MiniTrackSource = Pick<
   LibraryTrack,
@@ -23,6 +31,8 @@ export function miniTrackSnapshot(
   shuffle: boolean,
   loop: "off" | "all" | "one",
   lyricsOpen: boolean,
+  volume: number,
+  muted: boolean,
 ): MiniSyncState {
   return {
     track: track
@@ -40,7 +50,21 @@ export function miniTrackSnapshot(
     shuffle,
     loop,
     lyricsOpen,
+    volume,
+    muted,
   };
+}
+
+export function getCurrentMiniSnapshot(): MiniSyncState {
+  return miniTrackSnapshot(
+    getCurrentTrack(),
+    getIsTrackPlaying(),
+    getCurrentShuffle(),
+    getCurrentLoop(),
+    getLyricsOpen(),
+    getCurrentVolume(),
+    getCurrentMuted(),
+  );
 }
 
 export function sendMiniState(state: MiniSyncState): void {

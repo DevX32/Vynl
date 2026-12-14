@@ -17,7 +17,7 @@ function lsGet(key: string): string | null {
 function lsSet(key: string, value: string): void {
   if (typeof localStorage === "undefined") return;
   try {
-    lsSet(key, value);
+    localStorage.setItem(key, value);
   } catch {}
 }
 
@@ -126,6 +126,14 @@ export function getCurrentVolume(): number {
 export function getCurrentMuted(): boolean {
   return _muted;
 }
+
+let _onVolumeChange: (() => void)[] = [];
+export function onVolumeChange(fn: () => void): () => void {
+  _onVolumeChange.push(fn);
+  return () => {
+    _onVolumeChange = _onVolumeChange.filter((f) => f !== fn);
+  };
+}
 export function getCurrentShuffle(): boolean {
   return _shuffle;
 }
@@ -146,6 +154,7 @@ export function setVolume(v: number): void {
     _muted = false;
     lsSet("vynl.muted", "0");
   }
+  _onVolumeChange.forEach((fn) => fn());
 }
 
 let _onMuteChange: (() => void)[] = [];
@@ -160,6 +169,7 @@ export function toggleMute(): void {
   _muted = !_muted;
   lsSet("vynl.muted", _muted ? "1" : "0");
   _onMuteChange.forEach((fn) => fn());
+  _onVolumeChange.forEach((fn) => fn());
 }
 
 export function setShuffle(enabled: boolean): void {

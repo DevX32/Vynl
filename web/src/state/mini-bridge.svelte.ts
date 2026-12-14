@@ -2,32 +2,19 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { toggle, next, prev, setVolumeAt, seekToTime } from "@lib/playback/playback.svelte";
 import {
-  getCurrentLoop,
-  getCurrentShuffle,
-  getLyricsOpen,
+  onVolumeChange,
   toggleLoop,
   toggleLyrics,
   toggleMute,
   toggleShuffle,
 } from "@state/player.svelte";
 import {
+  getCurrentMiniSnapshot,
   MINI_COMMAND_EVENT,
   MINI_REQUEST_STATE_EVENT,
-  miniTrackSnapshot,
   sendMiniState,
 } from "@lib/app/mini-sync";
-import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
-import type { MiniCommand, MiniSyncState } from "@lib/api/types";
-
-function currentSnapshot(): MiniSyncState {
-  return miniTrackSnapshot(
-    getCurrentTrack(),
-    getIsTrackPlaying(),
-    getCurrentShuffle(),
-    getCurrentLoop(),
-    getLyricsOpen(),
-  );
-}
+import type { MiniCommand } from "@lib/api/types";
 
 export function initMiniBridge(): () => void {
   let offCommand: (() => void) | null = null;
@@ -85,17 +72,20 @@ export function initMiniBridge(): () => void {
   });
 
   void listen<unknown>(MINI_REQUEST_STATE_EVENT, () => {
-    sendMiniState(currentSnapshot());
+    sendMiniState(getCurrentMiniSnapshot());
   }).then((fn) => {
     if (disposed) fn();
     else offRequest = fn;
   });
 
-  sendMiniState(currentSnapshot());
+  const offVolume = onVolumeChange(() => sendMiniState(getCurrentMiniSnapshot()));
+
+  sendMiniState(getCurrentMiniSnapshot());
 
   return () => {
     disposed = true;
     offCommand?.();
     offRequest?.();
+    offVolume();
   };
 }

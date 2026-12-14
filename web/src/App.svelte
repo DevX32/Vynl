@@ -3,9 +3,9 @@
   import { setupApp } from "@lib/app/app-lifecycle";
   import { nav, navigate, goBack, goForward, setSidebarOpen } from "@lib/app/app-nav.svelte";
   import { vynl } from "./lib/api/vynl";
-  import { getCurrentTrack, getIsTrackPlaying } from "@state/now-playing.svelte";
-  import { getCurrentLoop, getCurrentShuffle, getLyricsOpen } from "@state/player.svelte";
-  import { miniTrackSnapshot, sendMiniState } from "@lib/app/mini-sync";
+  import { getCurrentTrack } from "@state/now-playing.svelte";
+  import { onVolumeChange } from "@state/player.svelte";
+  import { getCurrentMiniSnapshot, sendMiniState } from "@lib/app/mini-sync";
   import MiniPlayer from "./features/player/MiniPlayer.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { t } from "@lib/i18n";
@@ -62,15 +62,12 @@
 
   $effect(() => {
     if (isMini) return;
-    sendMiniState(
-      miniTrackSnapshot(
-        getCurrentTrack(),
-        getIsTrackPlaying(),
-        getCurrentShuffle(),
-        getCurrentLoop(),
-        getLyricsOpen(),
-      ),
-    );
+    sendMiniState(getCurrentMiniSnapshot());
+  });
+
+  onMount(() => {
+    if (isMini) return;
+    return onVolumeChange(() => sendMiniState(getCurrentMiniSnapshot()));
   });
 
   const playlists = $derived(getCurrentPlaylists());

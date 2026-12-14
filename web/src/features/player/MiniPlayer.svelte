@@ -479,6 +479,12 @@
       shuffle = nextState.shuffle ?? false;
       loopMode = nextState.loop ?? "off";
       lyricsOpen = nextState.lyricsOpen ?? false;
+      if (typeof nextState.volume === "number") {
+        volume = Math.min(1, Math.max(0, nextState.volume));
+      }
+      if (typeof nextState.muted === "boolean") {
+        muted = nextState.muted;
+      }
       if (nextState.track) {
         duration = nextState.track.duration;
         if (changed) {

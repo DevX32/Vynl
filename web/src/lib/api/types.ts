@@ -403,6 +403,8 @@ export interface MiniSyncState {
   shuffle: boolean;
   loop: "off" | "all" | "one";
   lyricsOpen: boolean;
+  volume: number;
+  muted: boolean;
 }
 
 export type MiniCommand =
