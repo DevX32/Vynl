@@ -1,4 +1,4 @@
-<script lang="ts">
+﻿<script lang="ts">
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import {
@@ -198,11 +198,12 @@
           {/key}
         {:else}
           <div class="mini-cover placeholder" class:empty={!current}>
-            {current ? current.title.charAt(0).toUpperCase() : "·"}
+            {current ? current.title.charAt(0).toUpperCase() : "V"}
           </div>
         {/if}
       </div>
       <div class="mini-meta">
+        <span class="mini-kicker">{t("nav.nowPlaying")}</span>
         <span class="mini-title display">
           {current?.title ?? t("player.nothingPlaying")}
         </span>
@@ -222,17 +223,19 @@
     </button>
 
     {#if currentCatalogueId}
-      <button
-        class="now-like"
-        class:liked={currentLiked}
-        onclick={toggleCurrentLike}
-        aria-label={currentLiked ? t("catalogue.unlikeTrack") : t("catalogue.likeTrack")}
-      >
-        <Heart size={15} stroke-width={2} fill={currentLiked ? "currentColor" : "none"} />
-      </button>
-      <button class="now-like" onclick={openAddToPlaylist} aria-label={t("common.addToPlaylist")}>
-        <Plus size={15} stroke-width={1.5} />
-      </button>
+      <div class="now-actions">
+        <button
+          class="now-like"
+          class:liked={currentLiked}
+          onclick={toggleCurrentLike}
+          aria-label={currentLiked ? t("catalogue.unlikeTrack") : t("catalogue.likeTrack")}
+        >
+          <Heart size={15} stroke-width={2} fill={currentLiked ? "currentColor" : "none"} />
+        </button>
+        <button class="now-like" onclick={openAddToPlaylist} aria-label={t("common.addToPlaylist")}>
+          <Plus size={15} stroke-width={1.5} />
+        </button>
+      </div>
     {/if}
   </div>
 
@@ -326,8 +329,6 @@
 
 <style>
   .player-bar {
-    grid-column: 1 / -1;
-    grid-row: 2;
     flex-shrink: 0;
     width: 100%;
     min-width: 0;
@@ -340,7 +341,7 @@
     );
     border-top: 1px solid var(--line);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr);
     align-items: center;
     gap: clamp(8px, 2cqi, 24px);
   }
@@ -349,68 +350,52 @@
     --tc-idle-opacity: 0.6;
   }
 
-  .player-bar.empty .vol,
   .player-bar.empty .seek-group,
-  .player-bar.empty .bar-right .icon-btn {
+  .player-bar.empty .bar-right {
     opacity: 0.6;
   }
 
+  .player-bar.empty .mini-title {
+    color: var(--dim);
+  }
+
   .now-group {
-    width: auto;
+    min-width: 0;
     max-width: 100%;
     justify-self: start;
     display: flex;
     align-items: center;
-    gap: 10px;
-  }
-
-  .now-like {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
-    height: 28px;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--faint);
-    cursor: pointer;
-    transition: color 0.15s;
-  }
-
-  .now-like:hover {
-    color: var(--text);
-  }
-
-  .now-like.liked {
-    color: var(--accent);
+    gap: 2px;
   }
 
   .now-mini {
-    flex: 0 1 300px;
-    width: auto;
     min-width: 0;
-    justify-self: start;
     display: flex;
     align-items: center;
     gap: 12px;
+    padding: 0;
     background: none;
     border: none;
-    padding: 0;
     text-align: left;
     cursor: pointer;
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
+  }
+
+  .now-mini:active {
+    opacity: 0.85;
   }
 
   .mini-cover-wrap {
     position: relative;
-    width: 58px;
-    height: 58px;
-    flex-shrink: 0;
+    z-index: 1;
+    flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
     border-radius: var(--radius-sm);
     background: var(--bg-raise);
-    box-shadow: var(--shadow-sm);
+    box-shadow:
+      0 0 0 1px var(--line-strong),
+      var(--shadow-sm);
   }
 
   .mini-cover {
@@ -445,8 +430,21 @@
     gap: 2px;
   }
 
+  .mini-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 8.5px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
   .mini-title {
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
@@ -455,8 +453,12 @@
     transition: color 0.15s;
   }
 
+  .now-mini:hover .mini-title {
+    color: color-mix(in srgb, var(--text) 70%, var(--accent));
+  }
+
   .mini-artist {
-    font-size: 11.5px;
+    font-size: 11px;
     letter-spacing: 0.04em;
     color: var(--dim);
     white-space: nowrap;
@@ -484,32 +486,49 @@
     letter-spacing: inherit;
   }
 
+  .now-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: 4px;
+  }
+
+  .now-like {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--faint);
+    cursor: pointer;
+    transition:
+      color 0.15s,
+      background 0.15s;
+  }
+
+  .now-like:hover {
+    color: var(--text);
+    background: var(--hover-surface);
+  }
+
+  .now-like.liked {
+    color: var(--accent);
+  }
+
   .center-stack {
     width: 100%;
-    max-width: 480px;
+    max-width: 560px;
     justify-self: center;
     min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 4px;
-  }
-
-  .seek-group {
-    width: 100%;
-    min-width: 0;
-    margin-top: 8px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .time {
-    font-size: 10.5px;
-    color: var(--text);
-    min-width: 28px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
+    gap: 2px;
   }
 
   .transport {
@@ -517,7 +536,25 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: clamp(6px, 2.4cqi, 18px);
+    gap: clamp(6px, 2.4cqi, 16px);
+  }
+
+  .seek-group {
+    width: 100%;
+    min-width: 0;
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .time {
+    font-size: 10px;
+    color: var(--faint);
+    min-width: 30px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
   }
 
   .bar-right {
@@ -534,8 +571,8 @@
     width: 26px;
     height: 26px;
     border-radius: var(--radius-md);
+    border: 1px solid transparent;
     background: none;
-    border-color: transparent;
     transform: rotate(45deg);
     transition:
       transform 0.15s,
@@ -567,17 +604,9 @@
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: 5px;
+    gap: 6px;
     color: var(--faint);
-    --vol-width: 76px;
-  }
-
-  .bar-sep {
-    flex-shrink: 0;
-    width: 1px;
-    height: 16px;
-    background: var(--line);
-    margin: 0 3px;
+    --vol-width: clamp(48px, 5.5cqi, 84px);
   }
 
   .vol-btn {
@@ -599,45 +628,26 @@
     color: var(--text);
   }
 
-  @container player (max-width: 780px) {
-    .player-bar {
-      padding: 14px 16px;
-    }
-
-    .now-group {
-      max-width: 320px;
-    }
-
-    .now-mini {
-      flex: 0 1 240px;
-    }
-
-    .mini-cover-wrap {
-      width: 48px;
-      height: 48px;
-    }
-
-    .vol {
-      --vol-width: 48px;
-      gap: 5px;
-    }
-
-    .bar-right {
-      gap: 5px;
-    }
+  .bar-sep {
+    flex-shrink: 0;
+    width: 1px;
+    height: 16px;
+    background: var(--line-strong);
+    margin: 0 2px;
   }
 
-  @container player (max-width: 620px) {
+  @container player (max-width: 960px) {
     .player-bar {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: auto auto;
-      row-gap: 10px;
+      row-gap: 8px;
+      column-gap: 14px;
+      padding: 14px 20px;
     }
 
     .now-group {
       grid-column: 1;
       grid-row: 1;
-      max-width: 100%;
     }
 
     .bar-right {
@@ -649,21 +659,52 @@
       grid-column: 1 / -1;
       grid-row: 2;
       max-width: none;
-    }
-
-    .vol {
-      --vol-width: 44px;
+      margin-top: 2px;
     }
   }
 
-  @container player (max-width: 420px) {
-    .mini-cover-wrap {
-      width: 40px;
-      height: 40px;
+  @container player (max-width: 680px) {
+    .player-bar {
+      padding: 12px 16px;
+      column-gap: 10px;
     }
 
-    .mini-artist {
-      display: none;
+    .mini-cover-wrap {
+      width: 48px;
+      height: 48px;
+    }
+
+    .vol {
+      --vol-width: 48px;
+      gap: 4px;
+    }
+
+    .bar-right {
+      gap: 5px;
+    }
+
+    .bar-right .icon-btn {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  @container player (max-width: 480px) {
+    .player-bar {
+      padding: 10px 12px;
+    }
+
+    .now-mini {
+      gap: 10px;
+    }
+
+    .mini-cover-wrap {
+      width: 44px;
+      height: 44px;
+    }
+
+    .now-actions {
+      margin-left: 0;
     }
 
     .vol {
@@ -680,6 +721,16 @@
 
     .transport {
       gap: 10px;
+    }
+  }
+
+  @container player (max-width: 400px) {
+    .mini-artist {
+      display: none;
+    }
+
+    .mini-kicker {
+      letter-spacing: 0.16em;
     }
   }
 </style>

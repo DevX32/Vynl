@@ -40,8 +40,8 @@
   const win = getCurrentWindow();
 
   const WINDOW_SIZE = 280;
-  const RIM_R = 88;
-  const RIM_C = 2 * Math.PI * RIM_R;
+  const RIM_R = 96;
+  const RIM_MID = 120;
 
   let track = $state<MiniSyncState["track"]>(null);
   let playing = $state(false);
@@ -52,15 +52,25 @@
   let lyricsTrackPath = "";
   let time = $state(0);
   let smoothTime = $state(0);
-  let tickAt = 0;
   let previewTime = $state(0);
   let duration = $state(0);
   let raf = 0;
-  let lastTs = 0;
   let seeking = $state(false);
   let showVol = $state(false);
   let menuOpen = $state(false);
   let ringAnim = 0;
+
+  const RESYNC_SECS = 2;
+  let smoothAnchor = 0;
+  let smoothAt = 0;
+  let smoothRate = 1;
+
+  function anchorSmooth(value: number, now = performance.now()): void {
+    smoothAnchor = value;
+    smoothAt = now;
+    smoothRate = 1;
+    smoothTime = value;
+  }
 
   const VOLUME_KEY = "vynl.volume";
   const MUTED_KEY = "vynl.muted";
@@ -183,9 +193,10 @@
     if (!Number.isFinite(value)) return;
     stopRingAnim();
     const next = Math.min(duration, Math.max(0, value));
-    time = smoothTime = next;
-    tickAt = performance.now();
-    seekGuard = { target: next, until: tickAt + 1500 };
+    const now = performance.now();
+    time = next;
+    seekGuard = { target: next, until: now + 1500 };
+    anchorSmooth(next, now);
     sendMiniCommand({ type: "seek", value: next });
   }
 
@@ -235,11 +246,12 @@
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", up);
+      seeking = false;
       seekEnd = null;
+      anchorSmooth(time);
     };
     const up = (): void => {
       const value = previewTime;
-      seeking = false;
       cancelDrag();
       commitSeek(value);
     };
@@ -258,27 +270,19 @@
     seekEnd?.();
   }
 
-  function loop(ts: number): void {
-    const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.25) : 0;
-    lastTs = ts;
-    if (dt > 0 && playing && !seeking && tickAt) {
-      const elapsed = ts - tickAt;
-      if (elapsed < 2000) {
-        const live = time + elapsed / 1000;
-        smoothTime = duration > 0 ? Math.min(duration, live) : live;
-      }
+  function loop(): void {
+    if (playing && !seeking && smoothAt) {
+      const live = smoothAnchor + ((performance.now() - smoothAt) / 1000) * smoothRate;
+      smoothTime = duration > 0 ? Math.min(duration, live) : live;
     }
     raf = requestAnimationFrame(loop);
   }
 
   $effect(() => {
-    if (!playing) return;
-    lastTs = 0;
     raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       raf = 0;
-      lastTs = 0;
     };
   });
 
@@ -299,8 +303,16 @@
   });
 
   const seekRad = $derived(((seekRatio * 360 - 90) * Math.PI) / 180);
-  const headX = $derived(110 + RIM_R * Math.cos(seekRad));
-  const headY = $derived(110 + RIM_R * Math.sin(seekRad));
+  const headX = $derived(RIM_MID + RIM_R * Math.cos(seekRad));
+  const headY = $derived(RIM_MID + RIM_R * Math.sin(seekRad));
+
+  function arcPath(ratio: number): string {
+    const sweep = Math.min(0.9999, Math.max(0, ratio)) * Math.PI * 2;
+    const x = RIM_MID + RIM_R * Math.sin(sweep);
+    const y = RIM_MID - RIM_R * Math.cos(sweep);
+    const large = sweep > Math.PI ? 1 : 0;
+    return `M ${RIM_MID} ${RIM_MID - RIM_R} A ${RIM_R} ${RIM_R} 0 ${large} 1 ${x} ${y}`;
+  }
 
   const RING_R = 84;
   const RING_STEP = 360 / 8;
@@ -386,6 +398,7 @@
     void anchorInitial();
 
     const offTick = vynl.onPlaybackTick((tick) => {
+      const now = performance.now();
       let position = tick.position;
       if (seekGuard) {
         const stale =
@@ -403,7 +416,7 @@
         tick.position < 0.5;
       if (tick.finished || endedByReset) {
         playing = false;
-        tickAt = 0;
+        smoothAt = 0;
         time = duration;
         stopRingAnim();
         const from = smoothTime;
@@ -431,9 +444,26 @@
       if (tick.playing) stopRingAnim();
       if (ringAnim) return;
       time = position;
-      tickAt = performance.now();
       playing = tick.playing && !tick.finished;
-      if (!playing) smoothTime = tick.position;
+      if (!playing) {
+        anchorSmooth(position, now);
+      } else if (!seekGuard) {
+        if (!smoothAt) {
+          anchorSmooth(position, now);
+        } else {
+          const elapsed = (now - smoothAt) / 1000;
+          const shown = smoothAnchor + elapsed * smoothRate;
+          const error = position - shown;
+          if (Math.abs(error) > RESYNC_SECS) {
+            anchorSmooth(position, now);
+          } else {
+            smoothAnchor = shown;
+            smoothAt = now;
+            smoothTime = shown;
+            smoothRate = Math.min(1.06, Math.max(0.94, 1 + error / 4));
+          }
+        }
+      }
     });
 
     let disposed = false;
@@ -445,7 +475,7 @@
       const changed = nextState.track?.id !== track?.id;
       track = nextState.track;
       playing = nextState.playing;
-      if (!playing) smoothTime = time;
+      if (!playing) anchorSmooth(time);
       shuffle = nextState.shuffle ?? false;
       loopMode = nextState.loop ?? "off";
       lyricsOpen = nextState.lyricsOpen ?? false;
@@ -454,15 +484,13 @@
         if (changed) {
           stopRingAnim();
           time = 0;
-          smoothTime = 0;
-          tickAt = 0;
+          anchorSmooth(0);
         }
       } else {
         stopRingAnim();
         duration = 0;
         time = 0;
-        smoothTime = 0;
-        tickAt = 0;
+        anchorSmooth(0);
       }
     }).then((fn) => {
       if (disposed) fn();
@@ -537,7 +565,9 @@
           };
           if (hit.duration > 0) duration = hit.duration;
         }
-        time = saved.time ?? 0;
+        const savedTime = saved.time ?? 0;
+        time = savedTime;
+        anchorSmooth(savedTime);
       } catch (e) {
         console.warn("mini restore failed:", e);
       }
@@ -583,17 +613,11 @@
   <div class="sheen" aria-hidden="true"></div>
   <div class="menu-scrim" class:show={menuOpen || (lyricsOpen && !!track)} aria-hidden="true"></div>
 
-  <svg class="rim" viewBox="0 0 220 220">
-    <circle class="rim-track" cx="110" cy="110" r={RIM_R} />
-    <circle
-      class="rim-fill"
-      cx="110"
-      cy="110"
-      r={RIM_R}
-      stroke-dasharray={`${RIM_C * seekRatio} ${RIM_C}`}
-      transform="rotate(-90 110 110)"
-      opacity={seekRatio > 0 ? 1 : 0}
-    />
+  <svg class="rim" viewBox="0 0 240 240" shape-rendering="geometricPrecision">
+    <circle class="rim-track" cx={RIM_MID} cy={RIM_MID} r={RIM_R} />
+    {#if seekRatio > 0}
+      <path class="rim-fill" d={arcPath(seekRatio)} />
+    {/if}
     {#if duration > 0}
       <g class="rim-head" aria-hidden="true" transform={`translate(${headX} ${headY})`}>
         <rect class="rim-glow" x="-6" y="-6" width="12" height="12" rx="4" transform="rotate(45)" />
@@ -610,8 +634,8 @@
     {/if}
     <circle
       class="rim-hit"
-      cx="110"
-      cy="110"
+      cx={RIM_MID}
+      cy={RIM_MID}
       r={RIM_R}
       role="slider"
       aria-label={t("player.seek")}
