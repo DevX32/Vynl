@@ -316,9 +316,11 @@ impl CatalogueService {
             );
             let mut picks = HashMap::new();
             picks.insert(video_id.to_string(), 0i64);
+            let mut first = settings.clone();
+            first.overwrite = true;
             acquisition::download_collection_queued(
                 collection.clone(),
-                settings.clone(),
+                first,
                 user_data,
                 app.clone(),
                 DownloadOpts {
@@ -363,18 +365,13 @@ impl CatalogueService {
         }
 
         if !path.is_file() {
-            let found = acquisition::find_song_on_disk(output, user_data, &meta, None);
-            let Some(found) = found else {
-                return Err("The track downloaded but its file could not be found.".into());
-            };
-            path = found;
-            downloaded = false;
+            return Err("The track downloaded but its file could not be found.".into());
         }
         let path_string = path.to_string_lossy().to_string();
 
         let playlist = match playlist_id {
             Some(id) if !id.trim().is_empty() => Some(playlists::add_local_replacing_stream(
-                output,
+                user_data,
                 &id,
                 &path_string,
                 video_id,
@@ -384,9 +381,9 @@ impl CatalogueService {
                     .map(|name| name.trim().to_string())
                     .filter(|name| !name.is_empty())
                     .ok_or_else(|| "choose a playlist".to_string())?;
-                let playlist = playlist_by_name(output, &name)?;
+                let playlist = playlist_by_name(user_data, &name)?;
                 Some(playlists::add_local_replacing_stream(
-                    output,
+                    user_data,
                     &playlist.id,
                     &path_string,
                     video_id,
@@ -832,14 +829,14 @@ pub async fn catalogue_download_tracks(
     let output = Path::new(&output_dir);
 
     let resolved = match playlist_id {
-        Some(id) if !id.trim().is_empty() => playlists::get_playlist(output, id.trim())
+        Some(id) if !id.trim().is_empty() => playlists::get_playlist(&user_data, id.trim())
             .ok_or_else(|| "Playlist not found.".to_string())?,
         _ => {
             let name = playlist_name
                 .map(|name| name.trim().to_string())
                 .filter(|name| !name.is_empty())
                 .ok_or_else(|| "choose a playlist".to_string())?;
-            playlist_by_name(output, &name)?
+            playlist_by_name(&user_data, &name)?
         }
     };
 
@@ -868,13 +865,7 @@ pub async fn catalogue_download_tracks(
     let needed: Vec<&Item> = items.iter().filter(|it| !exists(&it.path)).collect();
     if !needed.is_empty() {
         let mut dl_settings = settings.clone();
-        let history = crate::services::local::history::HistoryLookup::load(&user_data);
-        if needed
-            .iter()
-            .any(|it| history.has_downloaded_same_song(&it.meta.title, &it.meta.artist))
-        {
-            dl_settings.overwrite = true;
-        }
+        dl_settings.overwrite = true;
         let mut matches: HashMap<String, Vec<SearchCandidate>> = HashMap::new();
         let mut picks: HashMap<String, i64> = HashMap::new();
         for it in &needed {
@@ -920,7 +911,6 @@ pub async fn catalogue_download_tracks(
 
     let mut done: u64 = 0;
     let mut playlist: Option<Playlist> = None;
-    let mut disk_index: Option<HashMap<String, Vec<(f64, PathBuf)>>> = None;
     let mut resolved_items: Vec<(String, String)> = Vec::new();
     for item in &items {
         let mut path = item.path.clone();
@@ -931,20 +921,13 @@ pub async fn catalogue_download_tracks(
             }
         }
         if !path.is_file() {
-            let index = disk_index
-                .get_or_insert_with(|| acquisition::existing_song_paths(output, &user_data));
-            match acquisition::find_song_on_disk(output, &user_data, &item.meta, Some(&*index)) {
-                Some(found) => path = found,
-                None => {
-                    failed += 1;
-                    continue;
-                }
-            }
+            failed += 1;
+            continue;
         }
         resolved_items.push((path.to_string_lossy().to_string(), item.video_id.clone()));
     }
     if !resolved_items.is_empty() {
-        match playlists::add_local_replacing_streams(output, &resolved.id, &resolved_items) {
+        match playlists::add_local_replacing_streams(&user_data, &resolved.id, &resolved_items) {
             Ok(updated) => {
                 done = resolved_items.len() as u64;
                 playlist = Some(updated);

@@ -85,6 +85,55 @@ fn download_http_client() -> &'static reqwest::Client {
     })
 }
 
+async fn download_range_part(
+    url: &str,
+    ua: &str,
+    dest: &Path,
+    start: u64,
+    end: u64,
+    written: &Arc<std::sync::atomic::AtomicU64>,
+) -> Result<(), String> {
+    let resp = download_http_client()
+        .get(url)
+        .header("User-Agent", ua)
+        .header("Accept", "*/*")
+        .header("Range", format!("bytes={start}-{end}"))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if resp.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+        return Err(format!("range unsupported: {}", resp.status()));
+    }
+    let mut file = tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?;
+    let mut got: u64 = 0;
+    let expected = end - start + 1;
+    let mut resp = resp;
+    let started = std::time::Instant::now();
+    loop {
+        if started.elapsed() > std::time::Duration::from_secs(900) {
+            return Err("download timed out".into());
+        }
+        let chunk = match tokio::time::timeout(std::time::Duration::from_secs(30), resp.chunk()).await {
+            Ok(Ok(chunk)) => chunk,
+            Ok(Err(e)) => return Err(e.to_string()),
+            Err(_) => return Err("stream stalled".into()),
+        };
+        let Some(chunk) = chunk else { break };
+        if CANCELLED_DOWNLOAD.load(Ordering::Relaxed) {
+            let _ = tokio::fs::remove_file(dest).await;
+            return Err("cancelled".into());
+        }
+        got += chunk.len() as u64;
+        written.fetch_add(chunk.len() as u64, Ordering::Relaxed);
+        file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+    }
+    file.flush().await.map_err(|e| e.to_string())?;
+    if got != expected {
+        return Err(format!("range truncated: {got}/{expected} bytes"));
+    }
+    Ok(())
+}
+
 async fn download_via_vynlmusic(
     url: &str,
     dest: &Path,
@@ -95,6 +144,71 @@ async fn download_via_vynlmusic(
         .best_audio(&id)
         .await
         .map_err(|e| e.to_string())?;
+    let total = format.content_length.unwrap_or(0);
+
+    if total >= 256 * 1024 {
+        const PARTS: u64 = 4;
+        let part_size = total / PARTS;
+        let written = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let mut handles = Vec::new();
+        let mut parts: Vec<PathBuf> = Vec::new();
+        for i in 0..PARTS {
+            let start = i * part_size;
+            let end = if i == PARTS - 1 { total - 1 } else { (i + 1) * part_size - 1 };
+            let part_path = dest.with_extension(format!("part{i}"));
+            let url = format.url.clone();
+            let ua = format.user_agent;
+            let written = Arc::clone(&written);
+            let p = part_path.clone();
+            parts.push(part_path);
+            handles.push(tokio::spawn(async move {
+                download_range_part(&url, &ua, &p, start, end, &written).await
+            }));
+        }
+        let mut last_pct = -1.0f64;
+        loop {
+            let done = handles.iter().all(|h| h.is_finished());
+            let bytes = written.load(Ordering::Relaxed);
+            let pct = (bytes as f64 * 100.0 / total as f64).min(100.0);
+            if pct - last_pct >= 1.0 {
+                last_pct = pct;
+                progress(pct);
+            }
+            if done { break; }
+            if CANCELLED_DOWNLOAD.load(Ordering::Relaxed) {
+                for h in &handles { h.abort(); }
+                for p in &parts { let _ = tokio::fs::remove_file(p).await; }
+                let _ = tokio::fs::remove_file(dest).await;
+                return Err("cancelled".into());
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        let mut ok = true;
+        let mut err = String::new();
+        for h in handles {
+            match h.await {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => { ok = false; err = e; }
+                Err(e) => { ok = false; err = e.to_string(); }
+            }
+        }
+        if ok {
+            let mut out = tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?;
+            for p in &parts {
+                let mut f = tokio::fs::File::open(p).await.map_err(|e| e.to_string())?;
+                tokio::io::copy(&mut f, &mut out).await.map_err(|e| e.to_string())?;
+                let _ = tokio::fs::remove_file(p).await;
+            }
+            out.flush().await.map_err(|e| e.to_string())?;
+            return Ok(());
+        }
+        for p in &parts { let _ = tokio::fs::remove_file(p).await; }
+        let _ = tokio::fs::remove_file(dest).await;
+        if err.contains("cancelled") || CANCELLED_DOWNLOAD.load(Ordering::Relaxed) {
+            return Err("cancelled".into());
+        }
+    }
+
     let mut resp = download_http_client()
         .get(&format.url)
         .header("User-Agent", format.user_agent)
@@ -105,7 +219,6 @@ async fn download_via_vynlmusic(
     if !resp.status().is_success() {
         return Err(format!("stream request failed: {}", resp.status()));
     }
-    let total = format.content_length.unwrap_or(0);
     let mut file = tokio::fs::File::create(dest)
         .await
         .map_err(|e| e.to_string())?;
@@ -457,6 +570,35 @@ pub(super) async fn process_track(
     let candidates =
         search_and_rank_candidates(ytdlp, track, opts_matches, picked, user_data_dir).await;
 
+    let lyrics_task = {
+        let track = track.clone();
+        let user_data_dir = user_data_dir.to_path_buf();
+        tokio::spawn(async move {
+            tokio::time::timeout(
+                std::time::Duration::from_secs(5),
+                process_lyrics_lookup(&track, &user_data_dir),
+            )
+            .await
+            .unwrap_or_default()
+        })
+    };
+    let cover_task = {
+        let prefetched = prefetched_covers
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&track.id)
+            .cloned();
+        let track = track.clone();
+        let collection = collection.clone();
+        let tmp = tmp.to_path_buf();
+        tokio::spawn(async move {
+            match prefetched {
+                Some(Some(cover)) => Some(cover),
+                _ => fetch_cover_now(&track, &collection, &tmp).await,
+            }
+        })
+    };
+
     let app_for_dl = app.clone();
     let result = download_track(
         track,
@@ -494,24 +636,9 @@ pub(super) async fn process_track(
     };
     let used_url = result.used_url.clone();
 
-    let cover_path = {
-        let prefetched = prefetched_covers
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .get(&track.id)
-            .cloned();
-        match prefetched {
-            Some(cover) => cover,
-            None => fetch_cover_now(track, collection, tmp).await,
-        }
-    };
+    let cover_path = cover_task.await.unwrap_or(None);
 
-    let (lyrics_text, lyrics_sidecar) = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        process_lyrics_lookup(track, user_data_dir),
-    )
-    .await
-    .unwrap_or_default();
+    let (lyrics_text, lyrics_sidecar) = lyrics_task.await.unwrap_or_default();
 
     let mut tagged_file = raw_path.clone();
     let raw_ext = raw_path

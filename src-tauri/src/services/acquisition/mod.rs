@@ -79,7 +79,7 @@ pub(super) static BUSY: AtomicBool = AtomicBool::new(false);
 pub(super) static GENERATION: AtomicU64 = AtomicU64::new(0);
 pub(super) static TEMP_KEY_GEN: AtomicU64 = AtomicU64::new(0);
 
-pub(super) const DOWNLOAD_WORKERS: usize = 4;
+pub(super) const DOWNLOAD_WORKERS: usize = 8;
 
 pub(super) const SEARCH_BUDGET: std::time::Duration = std::time::Duration::from_secs(120);
 

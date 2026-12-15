@@ -54,7 +54,11 @@ pub(super) async fn fetch_cover(url: &str, dest: &str) -> bool {
         .map(|value| value.to_ascii_lowercase())
         .unwrap_or_default();
 
-    if !content_type.starts_with("image/") {
+    if !content_type.is_empty()
+        && !content_type.starts_with("image/")
+        && !content_type.starts_with("application/octet-stream")
+        && !content_type.starts_with("binary/octet-stream")
+    {
         return false;
     }
 
