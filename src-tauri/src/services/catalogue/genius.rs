@@ -100,8 +100,8 @@ pub async fn artist_bio(name: &str) -> Option<String> {
     }
 
     let search = get_json(format!("{API}/search"), &token, &[("q", name)]).await?;
-    let artist_id = search["response"]["hits"]
-        .as_array()?
+    let hits = search["response"]["hits"].as_array()?;
+    let artist_id = hits
         .iter()
         .filter_map(|hit| hit["result"]["primary_artist"].as_object())
         .find(|artist| {
@@ -109,6 +109,11 @@ pub async fn artist_bio(name: &str) -> Option<String> {
                 .get("name")
                 .and_then(Value::as_str)
                 .is_some_and(|candidate| normalize(candidate) == key)
+        })
+        .or_else(|| {
+            hits.iter()
+                .filter_map(|hit| hit["result"]["primary_artist"].as_object())
+                .next()
         })?
         .get("id")?
         .as_u64()?;
@@ -122,7 +127,7 @@ pub async fn artist_bio(name: &str) -> Option<String> {
     let bio = detail["response"]["artist"]["description"]["plain"]
         .as_str()?
         .trim();
-    if bio.is_empty() {
+    if bio.is_empty() || bio == "?" {
         return None;
     }
 

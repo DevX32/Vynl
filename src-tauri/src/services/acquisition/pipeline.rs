@@ -104,7 +104,9 @@ async fn download_range_part(
     if resp.status() != reqwest::StatusCode::PARTIAL_CONTENT {
         return Err(format!("range unsupported: {}", resp.status()));
     }
-    let mut file = tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?;
+    let mut file = tokio::fs::File::create(dest)
+        .await
+        .map_err(|e| e.to_string())?;
     let mut got: u64 = 0;
     let expected = end - start + 1;
     let mut resp = resp;
@@ -113,11 +115,12 @@ async fn download_range_part(
         if started.elapsed() > std::time::Duration::from_secs(900) {
             return Err("download timed out".into());
         }
-        let chunk = match tokio::time::timeout(std::time::Duration::from_secs(30), resp.chunk()).await {
-            Ok(Ok(chunk)) => chunk,
-            Ok(Err(e)) => return Err(e.to_string()),
-            Err(_) => return Err("stream stalled".into()),
-        };
+        let chunk =
+            match tokio::time::timeout(std::time::Duration::from_secs(30), resp.chunk()).await {
+                Ok(Ok(chunk)) => chunk,
+                Ok(Err(e)) => return Err(e.to_string()),
+                Err(_) => return Err("stream stalled".into()),
+            };
         let Some(chunk) = chunk else { break };
         if CANCELLED_DOWNLOAD.load(Ordering::Relaxed) {
             let _ = tokio::fs::remove_file(dest).await;
@@ -154,7 +157,11 @@ async fn download_via_vynlmusic(
         let mut parts: Vec<PathBuf> = Vec::new();
         for i in 0..PARTS {
             let start = i * part_size;
-            let end = if i == PARTS - 1 { total - 1 } else { (i + 1) * part_size - 1 };
+            let end = if i == PARTS - 1 {
+                total - 1
+            } else {
+                (i + 1) * part_size - 1
+            };
             let part_path = dest.with_extension(format!("part{i}"));
             let url = format.url.clone();
             let ua = format.user_agent;
@@ -162,7 +169,7 @@ async fn download_via_vynlmusic(
             let p = part_path.clone();
             parts.push(part_path);
             handles.push(tokio::spawn(async move {
-                download_range_part(&url, &ua, &p, start, end, &written).await
+                download_range_part(&url, ua, &p, start, end, &written).await
             }));
         }
         let mut last_pct = -1.0f64;
@@ -174,10 +181,16 @@ async fn download_via_vynlmusic(
                 last_pct = pct;
                 progress(pct);
             }
-            if done { break; }
+            if done {
+                break;
+            }
             if CANCELLED_DOWNLOAD.load(Ordering::Relaxed) {
-                for h in &handles { h.abort(); }
-                for p in &parts { let _ = tokio::fs::remove_file(p).await; }
+                for h in &handles {
+                    h.abort();
+                }
+                for p in &parts {
+                    let _ = tokio::fs::remove_file(p).await;
+                }
                 let _ = tokio::fs::remove_file(dest).await;
                 return Err("cancelled".into());
             }
@@ -188,21 +201,33 @@ async fn download_via_vynlmusic(
         for h in handles {
             match h.await {
                 Ok(Ok(())) => {}
-                Ok(Err(e)) => { ok = false; err = e; }
-                Err(e) => { ok = false; err = e.to_string(); }
+                Ok(Err(e)) => {
+                    ok = false;
+                    err = e;
+                }
+                Err(e) => {
+                    ok = false;
+                    err = e.to_string();
+                }
             }
         }
         if ok {
-            let mut out = tokio::fs::File::create(dest).await.map_err(|e| e.to_string())?;
+            let mut out = tokio::fs::File::create(dest)
+                .await
+                .map_err(|e| e.to_string())?;
             for p in &parts {
                 let mut f = tokio::fs::File::open(p).await.map_err(|e| e.to_string())?;
-                tokio::io::copy(&mut f, &mut out).await.map_err(|e| e.to_string())?;
+                tokio::io::copy(&mut f, &mut out)
+                    .await
+                    .map_err(|e| e.to_string())?;
                 let _ = tokio::fs::remove_file(p).await;
             }
             out.flush().await.map_err(|e| e.to_string())?;
             return Ok(());
         }
-        for p in &parts { let _ = tokio::fs::remove_file(p).await; }
+        for p in &parts {
+            let _ = tokio::fs::remove_file(p).await;
+        }
         let _ = tokio::fs::remove_file(dest).await;
         if err.contains("cancelled") || CANCELLED_DOWNLOAD.load(Ordering::Relaxed) {
             return Err("cancelled".into());
