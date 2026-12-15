@@ -57,7 +57,7 @@
 
   async function save(): Promise<void> {
     const p = path;
-    if (!p || invalidNumbers) return;
+    if (!p || invalidNumbers || saving) return;
     saving = true;
     try {
       const tags: TrackTags = {

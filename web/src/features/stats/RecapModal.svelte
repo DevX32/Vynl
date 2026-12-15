@@ -388,7 +388,7 @@
         g.fillRect(pad, h - pad - 7, 7, 7);
         g.fillStyle = muted;
         g.font = `500 ${Math.round(u * 0.016)}px ${mono}`;
-        const vibeText = `${vibe.label.toUpperCase()} · ${t("stats.peakLabel")} ${peak}`;
+        const vibeText = `${vibe.label.toUpperCase()} ⌁ ${t("stats.peakLabel")} ${peak}`;
         g.fillText(vibeText, pad + 16, h - pad);
         const room = w - pad * 2 - g.measureText(vibeText).width - 64;
         sign(w - pad, h - pad, room, ink, Math.round(u * 0.02));
@@ -573,7 +573,7 @@
         g.fillRect(pad, h - pad - 7, 7, 7);
         g.fillStyle = muted;
         g.font = `500 ${Math.round(u * 0.016)}px ${mono}`;
-        const vibeText = `${vibe.label.toUpperCase()} · ${t("stats.peakLabel")} ${peak}`;
+        const vibeText = `${vibe.label.toUpperCase()} ⌁ ${t("stats.peakLabel")} ${peak}`;
         g.fillText(vibeText, pad + 16, h - pad);
         const room = w - pad * 2 - g.measureText(vibeText).width - 64;
         sign(w - pad, h - pad, room, ink, Math.round(u * 0.02));
@@ -665,7 +665,7 @@
         g.fillRect(pad, h - pad - 7, 7, 7);
         g.fillStyle = muted;
         g.font = `500 ${Math.round(u * 0.015)}px ${mono}`;
-        const vibeText = `${vibe.label.toUpperCase()} · ${t("stats.peakLabel")} ${peak}`;
+        const vibeText = `${vibe.label.toUpperCase()} ⌁ ${t("stats.peakLabel")} ${peak}`;
         g.fillText(vibeText, pad + 16, h - pad);
         const room = w - pad * 2 - g.measureText(vibeText).width - 64;
         sign(w - pad, h - pad, room, ink, Math.round(u * 0.019));
@@ -758,7 +758,7 @@
         g.fillStyle = muted;
         g.font = `500 ${Math.round(u * 0.015)}px ${mono}`;
         g.fillText(
-          `${vibe.label.toUpperCase()} · ${t("stats.peakLabel")} ${peak}`,
+          `${vibe.label.toUpperCase()} ⌁ ${t("stats.peakLabel")} ${peak}`,
           pad + 16,
           h - pad,
         );
@@ -802,6 +802,7 @@
   }
 
   async function openShare(): Promise<void> {
+    if (shareOpen || shareBusy) return;
     shareOpen = true;
     await refreshPreview();
   }

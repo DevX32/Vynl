@@ -370,7 +370,7 @@
             {collection.tracks.length}
             {tracksLabel}
             {#if collection.owner}
-              · {collection.owner}
+              ⌁ {collection.owner}
             {/if}
           </span>
         </div>

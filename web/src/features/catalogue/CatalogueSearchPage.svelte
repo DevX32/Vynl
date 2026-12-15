@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Search, Play, Shuffle, AlertCircle, LoaderCircle, RefreshCw } from "lucide-svelte";
+  import { Search, Play, Shuffle, AlertCircle, LoaderCircle, RotateCw } from "lucide-svelte";
   import type { CatalogueTrack, Page } from "@lib/api/types";
   import {
     cataloguePath,
@@ -179,12 +179,14 @@
       <span>{t("catalogue.madeForYou")}</span>
       <button
         class="mix-refresh"
-        class:busy={tasteLoading}
         onclick={retryTaste}
         disabled={tasteLoading}
         aria-label={t("catalogue.refreshMix")}
+        title={t("catalogue.refreshMix")}
       >
-        <RefreshCw size={15} stroke-width={1.6} />
+        <span class="refresh-icon" class:spin={tasteLoading}>
+          <RotateCw size={16} stroke-width={1.6} />
+        </span>
       </button>
     </div>
   {/if}
@@ -204,7 +206,7 @@
         <AlertCircle size={26} stroke-width={1.2} />
         <span class="state-title display">{t("catalogue.searchFailed")}</span>
         <span class="state-sub mono">{friendlyError(error)}</span>
-        <button class="retry-btn" onclick={retry}>{t("common.retry")}</button>
+        <button class="retry-btn" disabled={searching} onclick={retry}>{t("common.retry")}</button>
       </div>
     </div>
   {:else if searching}
@@ -357,13 +359,17 @@
   }
 
   .mix-refresh {
-    width: 24px;
-    height: 24px;
-    display: flex;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
     color: var(--faint);
     cursor: pointer;
+    flex-shrink: 0;
     transition: color 0.12s;
   }
 
@@ -372,10 +378,17 @@
   }
 
   .mix-refresh:disabled {
+    opacity: 0.55;
     cursor: default;
   }
 
-  .mix-refresh.busy {
+  .refresh-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .refresh-icon.spin {
     animation: spin 0.85s linear infinite;
   }
 

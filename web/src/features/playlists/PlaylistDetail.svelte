@@ -8,7 +8,6 @@
     ListMusic,
     Disc3,
     ListPlus,
-    Clock,
     LoaderCircle,
     Pencil,
   } from "lucide-svelte";
@@ -57,6 +56,7 @@
   import type { Collection } from "@lib/api/types";
   import BulkTracksOverlay from "@components/BulkTracksOverlay.svelte";
   import PlaylistEditorBody from "./PlaylistEditorBody.svelte";
+  import TrackTableHead from "@components/TrackTableHead.svelte";
 
   let q = $state("");
   let ctxMenu = $state<{ x: number; y: number; idx: number } | null>(null);
@@ -471,7 +471,7 @@
         <div class="hero-sub mono">
           {#if currentTracks.length > 0}
             {currentTracks.length}
-            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} ·
+            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} ⌁
             {t("common.about")}
             {fmtTotalDuration(totalDur)}
           {:else}
@@ -536,13 +536,7 @@
     {/if}
 
     {#if detailTab !== "failed" || failedTracks.length === 0}
-      <div class="tbl-head">
-        <span class="h-num mono">#</span>
-        <span class="h-cover"></span>
-        <span class="h-title mono">{t("common.titleLabel")}</span>
-        <span class="h-artist mono">{t("common.artistLabel")}</span>
-        <span class="h-dur"><Clock size={12} stroke-width={2} /></span>
-      </div>
+      <TrackTableHead />
 
       <div class="tracks" use:bindTrackRows>
         {#if plHits.length === 0}
@@ -940,36 +934,8 @@
     padding-bottom: 8px;
   }
 
-  .tbl-head {
+  .pl-detail :global(.tbl-head) {
     grid-template-columns: var(--track-cols);
-  }
-
-  .h-num {
-    text-align: right;
-    font-size: 11px;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .h-title,
-  .h-artist {
-    min-width: 0;
-    letter-spacing: 0.14em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .h-dur {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    color: var(--text);
-  }
-
-  .h-dur :global(svg) {
-    display: block;
-    flex-shrink: 0;
   }
 
   .c-num {

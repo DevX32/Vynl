@@ -16,6 +16,7 @@
   let name = $state(getCurrentSettings().displayName);
   let placeholder = $state(getNickname());
   let saving = $state(false);
+  let pickingFolder = $state(false);
   const settings = $derived(getCurrentSettings());
 
   function nextStep() {
@@ -27,11 +28,15 @@
   }
 
   async function pickFolder() {
+    if (pickingFolder) return;
+    pickingFolder = true;
     try {
       const picked = await vynl.pickOutputFolder();
       if (picked) await patchSettings({ outputDir: picked });
     } catch (e) {
       console.warn("pick folder failed:", e);
+    } finally {
+      pickingFolder = false;
     }
   }
 
@@ -124,7 +129,7 @@
             <div class="folder-path mono" title={settings.outputDir}>
               {settings.outputDir || t("settings.musicFolderHint")}
             </div>
-            <Button size="sm" onclick={() => void pickFolder()}>
+            <Button size="sm" disabled={pickingFolder} onclick={() => void pickFolder()}>
               {t("settings.changeFolder")}
             </Button>
           </div>

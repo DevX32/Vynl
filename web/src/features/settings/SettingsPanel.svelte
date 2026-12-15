@@ -199,12 +199,18 @@
     }
   }
 
+  let _pickingFolder = $state(false);
+
   async function pickMusicFolder(): Promise<void> {
+    if (_pickingFolder) return;
+    _pickingFolder = true;
     try {
       const picked = await vynl.pickOutputFolder();
       if (picked) await patchSettings({ outputDir: picked });
     } catch (e) {
       console.warn("pick folder failed:", e);
+    } finally {
+      _pickingFolder = false;
     }
   }
 
@@ -620,7 +626,7 @@
         hint={settings.outputDir || t("settings.musicFolderHint")}
       >
         {#snippet control()}
-          <Button size="sm" onclick={() => void pickMusicFolder()}>
+          <Button size="sm" disabled={_pickingFolder} onclick={() => void pickMusicFolder()}>
             {t("settings.changeFolder")}
           </Button>
         {/snippet}

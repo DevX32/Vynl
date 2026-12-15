@@ -167,7 +167,7 @@
                 </div>
                 <div class="result-meta mono">
                   {item.artistName || t("common.unknownArtist")}{#if item.albumName}
-                    · {item.albumName}{/if}
+                    ⌁ {item.albumName}{/if}
                 </div>
               </div>
               <div class="result-tags mono">

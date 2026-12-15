@@ -105,12 +105,15 @@
           {/each}
         </div>
         <div class="hero-sub mono">
-          {#if album.year}{album.year} ·
+          {#if album.year}{album.year} ⌁
           {/if}
           {tracks.length}
           {tracks.length === 1 ? t("common.trackLc") : t("common.tracks")}
           {#if totalDur > 0}
-            · {fmtTotalDuration(totalDur)}{:else if detail.durationText}{detail.durationText}{/if}
+            ⌁ {fmtTotalDuration(totalDur)}
+          {:else if detail.durationText}
+            ⌁ {detail.durationText}
+          {/if}
         </div>
       </div>
 
@@ -146,7 +149,7 @@
         <AlertCircle size={26} stroke-width={1.2} />
         <span class="state-title display">{t("catalogue.loadFailed")}</span>
         <span class="state-sub mono">{friendlyError(error)}</span>
-        <button class="retry-btn" onclick={() => void load(id, true)}>
+        <button class="retry-btn" disabled={loading} onclick={() => void load(id, true)}>
           {t("common.retry")}
         </button>
       </div>

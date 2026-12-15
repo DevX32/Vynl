@@ -1,5 +1,6 @@
 ﻿<script lang="ts">
-  import { onMount } from "svelte";
+  import { untrack, onMount } from "svelte";
+  import TrackTableHead from "@components/TrackTableHead.svelte";
   import { fade } from "svelte/transition";
   import {
     Play,
@@ -8,7 +9,6 @@
     ListMusic,
     ListPlus,
     Trash2,
-    Clock,
     AlertCircle,
     Tag,
   } from "lucide-svelte";
@@ -27,7 +27,12 @@
   import { setShuffle } from "@state/player.svelte";
   import { isInputField } from "@state/shortcuts.svelte";
   import { openTagEditor } from "@state/tag-editor.svelte";
-  import { fmtTotalDuration, fmtTime, totalSeconds, matchesQuery } from "../../lib/util/format";
+  import {
+    fmtTotalDuration,
+    fmtTime,
+    totalSeconds,
+    matchesQuery,
+  } from "../../lib/util/format";
   import { t, tp } from "@lib/i18n";
   import { toasts } from "@lib/ui/notch";
   import SearchInput from "../../components/SearchInput.svelte";
@@ -102,10 +107,11 @@
   });
 
   $effect(() => {
-    if (active) void refresh();
+    if (active) untrack(() => void refresh());
   });
 
   async function refresh(): Promise<void> {
+    if (scanning) return;
     scanning = true;
     try {
       await Promise.all([refreshLibrary(), refreshPlaylists()]);
@@ -298,30 +304,34 @@
 <section class="library-page">
   <div class="view" in:fade={{ duration: 150 }}>
     <div class="hero">
-      <div class="hero-copy">
+      <div class="hero-meta">
         <div class="kicker mono">{t("common.library")}</div>
         <div class="hero-title display">{t("common.songs")}</div>
         <div class="sub mono">
           {#if hits.length > 0}
             {hits.length}
-            {hits.length === 1 ? t("library.song") : t("common.songs")} ·
+            {hits.length === 1 ? t("library.song") : t("common.songs")} ⌁
             {fmtTotalDuration(totalDur)}
           {:else}
             {t("playlist.zeroSongs")}
           {/if}
-          {#if scanning}
-            · {t("player.scanning")}{/if}
         </div>
         {#if libraryError}
           <div class="lib-error" role="alert">
             <AlertCircle size={13} stroke-width={1.5} />
             <span>{libraryError}</span>
-            <button type="button" class="lib-error-retry mono" onclick={() => void refresh()}>
+            <button
+              type="button"
+              class="lib-error-retry mono"
+              disabled={scanning}
+              onclick={() => void refresh()}
+            >
               {t("common.retry")}
             </button>
           </div>
         {/if}
       </div>
+
       <div class="hero-actions">
         <SearchInput
           bind:this={searchInput}
@@ -348,14 +358,7 @@
       </div>
     </div>
 
-    <div class="tbl-head">
-      <span class="h-num mono">#</span>
-      <span class="h-cover"></span>
-      <span class="h-title mono">{t("common.titleLabel")}</span>
-      <span class="h-artist mono">{t("common.artistLabel")}</span>
-      <span class="h-dur"><Clock size={12} stroke-width={2} /></span>
-      <span class="h-actions"></span>
-    </div>
+    <TrackTableHead />
 
     <div class="tracks" bind:this={tracksEl}>
       {#if hits.length === 0}
@@ -467,16 +470,15 @@
   .hero {
     flex-shrink: 0;
     display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 16px 24px;
-    padding: 20px 2px 14px;
+    gap: 16px;
+    padding: 16px 2px 12px;
   }
 
-  .hero-copy {
+  .hero-meta {
+    flex: 1 1 220px;
     min-width: 0;
-    flex: 1 1 240px;
   }
 
   .kicker {
@@ -487,17 +489,17 @@
   }
 
   .hero-title {
-    font-size: 42px;
+    font-size: 44px;
     line-height: 1.05;
     letter-spacing: -0.02em;
-    margin: 2px 0 0;
+    margin: 0;
     color: var(--text);
   }
 
   .sub {
     font-size: 11.5px;
     color: var(--dim);
-    margin-top: 8px;
+    margin-top: 2px;
   }
 
   .lib-error {
@@ -554,36 +556,8 @@
     padding-bottom: 24px;
   }
 
-  .tbl-head {
+  .library-page :global(.tbl-head) {
     grid-template-columns: var(--track-cols);
-  }
-
-  .h-num {
-    text-align: right;
-    font-size: 11px;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .h-title,
-  .h-artist {
-    min-width: 0;
-    letter-spacing: 0.14em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .h-dur {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    color: var(--text);
-  }
-
-  .h-dur :global(svg) {
-    display: block;
-    flex-shrink: 0;
   }
 
   .row {
@@ -688,12 +662,12 @@
 
   @container player (max-width: 620px) {
     .hero {
-      padding: 14px 2px 10px;
+      padding: 12px 2px 8px;
       gap: 12px;
     }
 
     .hero-title {
-      font-size: 32px;
+      font-size: 34px;
     }
 
     .hero-actions {
@@ -714,7 +688,7 @@
     }
 
     .hero-title {
-      font-size: 26px;
+      font-size: 28px;
     }
 
     .view {
@@ -725,9 +699,9 @@
     }
 
     .c-cover,
-    .h-cover,
+    .library-page :global(.h-cover),
     .c-dur,
-    .h-dur {
+    .library-page :global(.h-dur) {
       display: none;
     }
   }

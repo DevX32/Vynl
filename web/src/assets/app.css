@@ -421,14 +421,36 @@ select {
   flex-shrink: 0;
   align-items: center;
   gap: var(--col-gap, 12px);
-  padding: 8px var(--row-px, 10px);
+  padding: 6px var(--row-px, 10px);
   border-bottom: 1px solid var(--line-strong);
   background: var(--bg);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dim);
+}
+
+.tbl-head .h-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tbl-head .h-title,
+.tbl-head .h-artist {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tbl-head .h-dur {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.tbl-head .h-dur svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 html[data-theme="espresso"] .tbl-head,

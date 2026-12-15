@@ -346,13 +346,13 @@
       <div class="hero-sub mono">
         {#if tracks.length > 0}
           {tracks.length}
-          {tracks.length === 1 ? t("library.song") : t("common.songs")} ·
+          {tracks.length === 1 ? t("library.song") : t("common.songs")} ⌁
           {t("common.about")}
           {fmtTotalDuration(totalDur)}{:else}
           {t("playlist.zeroSongs")}
         {/if}
         {#if bulkBusy}
-          · {bulkMode === "add"
+          ⌁ {bulkMode === "add"
             ? t("catalogue.adding", {
                 done: bulkDone,
                 total: bulkTracks.length,

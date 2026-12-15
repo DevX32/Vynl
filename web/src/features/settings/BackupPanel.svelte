@@ -13,6 +13,7 @@
 
   let exporting = $state(false);
   let importing = $state(false);
+  let loadingLibrary = $state(false);
   let lastExport = $state<ExportSummary | null>(null);
   let trackCount = $state<number | null>(null);
   let libraryError = $state<string | null>(null);
@@ -46,6 +47,8 @@
   }
 
   async function loadLibrary(): Promise<void> {
+    if (loadingLibrary) return;
+    loadingLibrary = true;
     libraryError = null;
     trackCount = null;
     try {
@@ -54,6 +57,8 @@
     } catch {
       trackCount = 0;
       libraryError = t("backup.libraryLoadFailed");
+    } finally {
+      loadingLibrary = false;
     }
   }
 
@@ -138,7 +143,7 @@
     </div>
     <div class="action">
       {#if libraryError}
-        <Button size="md" onclick={() => void loadLibrary()}>
+        <Button size="md" disabled={loadingLibrary} onclick={() => void loadLibrary()}>
           <RefreshCw size={14} stroke-width={1.6} />
           {t("common.retry")}
         </Button>
