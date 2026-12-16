@@ -208,6 +208,85 @@ fn show_main_window(app: &tauri::AppHandle) {
     }
 }
 
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ControlAction {
+    action: String,
+    value: Option<f64>,
+    query: Option<String>,
+}
+
+fn parse_control_url(raw: &str) -> Option<ControlAction> {
+    let rest = raw
+        .strip_prefix("vynl://control/")
+        .or_else(|| raw.strip_prefix("vynl://control?"))
+        .or_else(|| raw.strip_prefix("vynl://control"))?;
+    let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
+    let action = path.trim_matches('/').to_ascii_lowercase();
+    if action.is_empty() {
+        return None;
+    }
+    let mut value = None;
+    let mut q = None;
+    for part in query.split('&') {
+        let Some((k, v)) = part.split_once('=') else {
+            continue;
+        };
+        match k {
+            "value" | "level" | "position" | "ms" => value = v.parse::<f64>().ok(),
+            "q" | "query" => q = Some(url_decode(v)),
+            _ => {}
+        }
+    }
+    Some(ControlAction {
+        action,
+        value,
+        query: q,
+    })
+}
+
+fn url_decode(s: &str) -> String {
+    let mut out = Vec::with_capacity(s.len());
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(a), Some(b)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
+                out.push((a << 4) | b);
+                i += 3;
+                continue;
+            }
+        }
+        if bytes[i] == b'+' {
+            out.push(b' ');
+        } else {
+            out.push(bytes[i]);
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn hex(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn handle_vynl_url(app: &tauri::AppHandle, raw: &str) {
+    if raw.starts_with("vynl://pair") {
+        crate::services::mobile_sync::queue_pair_url(raw.to_string());
+        return;
+    }
+    if let Some(action) = parse_control_url(raw) {
+        use tauri::Emitter;
+        let _ = app.emit("vynl-control", action);
+    }
+}
+
 pub fn run() {
     #[cfg(target_os = "windows")]
     register_aumid();
@@ -219,7 +298,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show_main_window(app);
             if let Some(url) = argv.iter().find(|a| a.starts_with("vynl://")) {
-                crate::services::mobile_sync::queue_pair_url(url.clone());
+                handle_vynl_url(app, url);
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
@@ -242,7 +321,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Some(url) = std::env::args().find(|a| a.starts_with("vynl://")) {
-                crate::services::mobile_sync::queue_pair_url(url);
+                handle_vynl_url(app.handle(), &url);
             }
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
@@ -257,8 +336,8 @@ pub fn run() {
                         .into_iter()
                         .find(|u| u.as_str().starts_with("vynl://"))
                     {
-                        crate::services::mobile_sync::queue_pair_url(url.to_string());
-                        let _ = handle.clone();
+                        handle_vynl_url(&handle, url.as_str());
+                        show_main_window(&handle);
                     }
                 });
             }

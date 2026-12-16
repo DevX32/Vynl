@@ -1,6 +1,7 @@
 ﻿<script lang="ts">
   import { onMount } from "svelte";
   import { setupApp } from "@lib/app/app-lifecycle";
+  import { initControlActions } from "@lib/app/control-actions";
   import { nav, navigate, goBack, goForward, setSidebarOpen } from "@lib/app/app-nav.svelte";
   import { vynl } from "./lib/api/vynl";
   import { getCurrentTrack } from "@state/now-playing.svelte";
@@ -84,6 +85,15 @@
   onMount(() => {
     initListenSync();
     return () => disposeListenSync();
+  });
+
+  onMount(() => {
+    if (isMini) return;
+    let dispose: (() => void) | undefined;
+    void initControlActions().then((d) => {
+      dispose = d;
+    });
+    return () => dispose?.();
   });
 
   onMount(() => {

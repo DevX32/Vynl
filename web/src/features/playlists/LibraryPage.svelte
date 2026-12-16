@@ -311,6 +311,7 @@
           {#if hits.length > 0}
             {hits.length}
             {hits.length === 1 ? t("library.song") : t("common.songs")} ⌁
+            {t("common.about")}
             {fmtTotalDuration(totalDur)}
           {:else}
             {t("playlist.zeroSongs")}
