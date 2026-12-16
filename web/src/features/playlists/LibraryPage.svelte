@@ -305,8 +305,7 @@
   <div class="view" in:fade={{ duration: 150 }}>
     <div class="hero">
       <div class="hero-meta">
-        <div class="kicker mono">{t("common.library")}</div>
-        <div class="hero-title display">{t("common.songs")}</div>
+        <div class="hero-title display">{t("common.library")}</div>
         <div class="sub mono">
           {#if hits.length > 0}
             {hits.length}
@@ -462,7 +461,7 @@
     flex-direction: column;
     min-height: 0;
     --cover-size: 40px;
-    --track-cols: 28px var(--cover-size) minmax(0, 1fr) minmax(0, 1fr) 42px;
+    --track-cols: 28px var(--cover-size, 36px) minmax(0, 1fr) minmax(0, 1fr) 44px;
     --col-gap: 12px;
     --row-px: 10px;
     --row-py: 7px;
@@ -482,13 +481,6 @@
     min-width: 0;
   }
 
-  .kicker {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    color: var(--faint);
-    text-transform: uppercase;
-  }
-
   .hero-title {
     font-size: 44px;
     line-height: 1.05;
@@ -500,7 +492,7 @@
   .sub {
     font-size: 11.5px;
     color: var(--dim);
-    margin-top: 2px;
+    margin-top: 6px;
   }
 
   .lib-error {
@@ -677,7 +669,7 @@
 
     .view {
       --cover-size: 36px;
-      --track-cols: 24px var(--cover-size) minmax(0, 1fr) minmax(0, 1fr) 36px;
+      --track-cols: 24px var(--cover-size, 36px) minmax(0, 1fr) minmax(0, 1fr) 44px;
       --col-gap: 8px;
     }
   }

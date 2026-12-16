@@ -12,7 +12,7 @@
     ChevronUp,
     UserRound,
     Import,
-    BarChart3,
+    ChartNoAxesColumn,
   } from "lucide-svelte";
   import { Blobatar } from "@blobatar/svelte";
   import { blobSrc } from "../lib/util/format";
@@ -196,7 +196,7 @@
       <span class="nav-label">{t("nav.nowPlaying")}</span>
     </button>
     <button class="nav-link" class:active={page === "stats"} onclick={onStats}>
-      <span class="nav-icon"><BarChart3 size={15} stroke-width={1.5} /></span>
+      <span class="nav-icon"><ChartNoAxesColumn size={15} stroke-width={1.5} /></span>
       <span class="nav-label">{t("nav.statistics")}</span>
     </button>
   </div>
@@ -448,6 +448,11 @@
     justify-content: center;
     width: var(--icon);
     flex-shrink: 0;
+    color: inherit;
+  }
+
+  .nav-icon :global(svg) {
+    display: block;
   }
 
   .nav-label {

@@ -1,5 +1,5 @@
 ﻿<script lang="ts">
-  import { ListMusic, ListPlus, Pause, Play, Clock } from "lucide-svelte";
+  import { ListMusic, ListPlus, Pause, Play } from "lucide-svelte";
   import type { CatalogueTrack } from "@lib/api/types";
   import {
     addToQueue,
@@ -25,6 +25,7 @@
   import ContextMenu, { type CtxEntry } from "@components/ContextMenu.svelte";
   import PlaylistPicker from "@components/PlaylistPicker.svelte";
   import VirtualList from "@components/VirtualList.svelte";
+  import TrackTableHead from "@components/TrackTableHead.svelte";
 
   let {
     tracks,
@@ -231,13 +232,7 @@
 </script>
 
 <div class="track-list">
-  <div class="tbl-head">
-    <span class="h-num mono">#</span>
-    <span class="h-cover"></span>
-    <span class="h-title mono">{t("common.titleLabel")}</span>
-    <span class="h-artist mono">{t("common.artistLabel")}</span>
-    <span class="h-dur"><Clock size={12} stroke-width={2} /></span>
-  </div>
+  <TrackTableHead />
 
   <div class="tracks" bind:this={tracksEl}>
     {#if tracks.length === 0}
@@ -379,36 +374,8 @@
     padding-bottom: 8px;
   }
 
-  .tbl-head {
+  .track-list :global(.tbl-head) {
     grid-template-columns: var(--track-cols);
-  }
-
-  .h-num {
-    text-align: right;
-    font-size: 11px;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .h-title,
-  .h-artist {
-    min-width: 0;
-    letter-spacing: 0.14em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .h-dur {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    color: var(--text);
-  }
-
-  .h-dur :global(svg) {
-    display: block;
-    flex-shrink: 0;
   }
 
   .row {
@@ -569,9 +536,9 @@
     }
 
     .c-cover,
-    .h-cover,
+    .track-list :global(.h-cover),
     .c-dur,
-    .h-dur {
+    .track-list :global(.h-dur) {
       display: none;
     }
   }

@@ -108,7 +108,6 @@ export const de = {
     styleIndexNote: "Notizkarte",
   },
   catalogue: {
-    kicker: "Musik",
     searchPlaceholder: "Songs, Alben, Playlists",
     madeForYou: "Für dich gemacht",
     refreshMix: "Mix aktualisieren",

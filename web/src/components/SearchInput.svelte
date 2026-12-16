@@ -38,10 +38,12 @@
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 38px;
     background: var(--bg);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
-    padding: 9px 12px;
+    padding: 0 12px;
+    box-sizing: border-box;
     transition:
       border-color 0.15s,
       background 0.15s;

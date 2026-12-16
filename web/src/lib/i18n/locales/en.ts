@@ -108,7 +108,6 @@ export const en = {
     styleIndexNote: "note card",
   },
   catalogue: {
-    kicker: "Music",
     searchPlaceholder: "Songs, albums, playlists",
     madeForYou: "Made for you",
     refreshMix: "Refresh mix",

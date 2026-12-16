@@ -5,7 +5,7 @@
 
 <div class="tbl-head">
   <span class="h-num">#</span>
-  <span></span>
+  <span class="h-cover"></span>
   <span class="h-title">{t("common.titleLabel")}</span>
   <span class="h-artist">{t("common.artistLabel")}</span>
   <span class="h-dur"><Clock size={13} stroke-width={1.5} /></span>

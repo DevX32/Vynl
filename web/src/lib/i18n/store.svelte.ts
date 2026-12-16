@@ -49,9 +49,6 @@ export function setLocale(locale: Locale): void {
   if (typeof localStorage !== "undefined") {
     localStorage.setItem("vynl.locale", locale);
   }
-  if (typeof document !== "undefined") {
-    document.documentElement.lang = locale;
-  }
 }
 
 function get(obj: unknown, path: string): unknown {

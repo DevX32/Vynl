@@ -696,7 +696,7 @@
     padding-top: 10px;
   }
 
-  .group {
+  .group + .group {
     border-top: 1px solid var(--line);
   }
 

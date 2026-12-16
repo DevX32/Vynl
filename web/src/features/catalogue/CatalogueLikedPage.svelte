@@ -4,7 +4,6 @@
     Play,
     Shuffle,
     ListMusic,
-    Clock,
     ListPlus,
     X,
     Plus,
@@ -39,6 +38,7 @@
   import ContextMenu, { type CtxEntry } from "@components/ContextMenu.svelte";
   import PlaylistPicker from "@components/PlaylistPicker.svelte";
   import BulkTracksOverlay from "@components/BulkTracksOverlay.svelte";
+  import TrackTableHead from "@components/TrackTableHead.svelte";
 
   let {
     onNavigate,
@@ -413,13 +413,7 @@
     </div>
   </div>
 
-  <div class="tbl-head">
-    <span class="h-num mono">#</span>
-    <span class="h-cover"></span>
-    <span class="h-title mono">{t("common.titleLabel")}</span>
-    <span class="h-artist mono">{t("common.artistLabel")}</span>
-    <span class="h-dur"><Clock size={12} stroke-width={2} /></span>
-  </div>
+  <TrackTableHead />
 
   <div class="tracks" bind:this={tracksEl}>
     {#snippet row(track: CatalogueTrack, i: number)}
@@ -691,36 +685,8 @@
     padding-bottom: 8px;
   }
 
-  .tbl-head {
+  .pl-detail :global(.tbl-head) {
     grid-template-columns: var(--track-cols);
-  }
-
-  .h-num {
-    text-align: right;
-    font-size: 11px;
-    color: var(--text);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .h-title,
-  .h-artist {
-    min-width: 0;
-    letter-spacing: 0.14em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .h-dur {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    color: var(--text);
-  }
-
-  .h-dur :global(svg) {
-    display: block;
-    flex-shrink: 0;
   }
 
   .c-num {
@@ -806,8 +772,8 @@
     display: grid;
     grid-template-columns: var(--track-cols);
     align-items: center;
-    gap: 12px;
-    padding: 7px 10px;
+    gap: var(--col-gap, 12px);
+    padding: var(--row-py, 7px) var(--row-px, 10px);
     border-radius: var(--radius-sm);
     transition: background 0.12s;
     user-select: none;
@@ -865,6 +831,22 @@
 
     .hero-name {
       font-size: 26px;
+    }
+  }
+
+  @container player (max-width: 420px) {
+    .pl-detail {
+      --track-cols: 20px minmax(0, 1fr) minmax(0, 1fr);
+      --col-gap: 6px;
+      --row-px: 8px;
+      --row-py: 6px;
+    }
+
+    .c-cover,
+    .pl-detail :global(.h-cover),
+    .c-dur,
+    .pl-detail :global(.h-dur) {
+      display: none;
     }
   }
 </style>

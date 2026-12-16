@@ -754,7 +754,7 @@
     gap: 12px;
     min-height: 0;
     --cover-size: 40px;
-    --track-cols: 28px var(--cover-size) minmax(0, 1fr) minmax(0, 1fr) 42px;
+    --track-cols: 28px var(--cover-size, 36px) minmax(0, 1fr) minmax(0, 1fr) 44px;
   }
 
   .pl-loading {
@@ -998,8 +998,8 @@
     display: grid;
     grid-template-columns: var(--track-cols);
     align-items: center;
-    gap: 12px;
-    padding: 7px 10px;
+    gap: var(--col-gap, 12px);
+    padding: var(--row-py, 7px) var(--row-px, 10px);
     border-radius: var(--radius-sm);
     transition: background 0.12s;
     user-select: none;
@@ -1092,6 +1092,22 @@
 
     .hero-name {
       font-size: 26px;
+    }
+  }
+
+  @container player (max-width: 420px) {
+    .pl-detail {
+      --track-cols: 20px minmax(0, 1fr) minmax(0, 1fr);
+      --col-gap: 6px;
+      --row-px: 8px;
+      --row-py: 6px;
+    }
+
+    .c-cover,
+    .pl-detail :global(.h-cover),
+    .c-dur,
+    .pl-detail :global(.h-dur) {
+      display: none;
     }
   }
 </style>

@@ -108,7 +108,6 @@ export const es = {
     styleIndexNote: "tarjeta de notas",
   },
   catalogue: {
-    kicker: "Música",
     searchPlaceholder: "Canciones, álbumes, listas",
     madeForYou: "Hecho para ti",
     refreshMix: "Renovar mezcla",

@@ -7,7 +7,6 @@
 
 <section class="settings-page">
   <div class="head">
-    <div class="kicker mono">VYNL</div>
     <div class="title display">{t("common.settings")}</div>
   </div>
 
@@ -28,13 +27,6 @@
   .head {
     flex-shrink: 0;
     padding: 20px 0 6px;
-  }
-
-  .kicker {
-    font-size: 10px;
-    color: var(--faint);
-    letter-spacing: 0.2em;
-    margin-bottom: 8px;
   }
 
   .title {

@@ -146,7 +146,6 @@
 <div class="cat-page">
   <header class="page-hdr">
     <div class="hdr-copy">
-      <div class="kicker mono">{t("catalogue.kicker")}</div>
       <div class="title display">{t("common.browse")}</div>
     </div>
     <div class="hdr-row">
@@ -304,18 +303,11 @@
     min-width: 0;
   }
 
-  .kicker {
-    font-size: 10px;
-    letter-spacing: 0.16em;
-    color: var(--faint);
-    text-transform: uppercase;
-  }
-
   .title {
     font-size: 38px;
     line-height: 1.05;
     letter-spacing: -0.02em;
-    margin-top: 4px;
+    margin: 0;
   }
 
   .hdr-row {
@@ -354,6 +346,7 @@
     justify-content: space-between;
     gap: 12px;
     font-size: 13px;
+    line-height: 1;
     color: var(--dim);
     padding: 0 0 10px;
   }

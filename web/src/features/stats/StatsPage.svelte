@@ -28,7 +28,6 @@
 <section class="stats-page">
   <div class="head">
     <div>
-      <div class="kicker mono">VYNL</div>
       <div class="title display">{t("nav.statistics")}</div>
     </div>
     <div class="head-right">
@@ -228,13 +227,6 @@
     color: var(--accent);
     border-color: var(--line);
     background: var(--bg-raise);
-  }
-
-  .kicker {
-    font-size: 10px;
-    color: var(--faint);
-    letter-spacing: 0.2em;
-    margin-bottom: 8px;
   }
 
   .title {
