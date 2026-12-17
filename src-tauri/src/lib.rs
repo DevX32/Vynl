@@ -330,6 +330,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(
             tauri_plugin_log::Builder::new()
+                .level(log::LevelFilter::Warn)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(3))
                 .max_file_size(500_000)
                 .timezone_strategy(tauri_plugin_log::TimezoneStrategy::UseLocal)
