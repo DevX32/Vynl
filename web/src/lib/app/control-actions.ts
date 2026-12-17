@@ -1,8 +1,9 @@
-﻿import { listen } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import { next, prev, pausePlayback, toggle, seekToTime, seekOffset } from "@lib/playback/playback.svelte";
 import { setVolume, toggleMute, toggleShuffle, toggleLoop } from "@state/player.svelte";
 import { getIsTrackPlaying, requestPlay } from "@state/now-playing.svelte";
 import { getLibrary } from "@state/library.svelte";
+import { vynl } from "@lib/api/vynl";
 
 type ControlAction = {
   action: string;
@@ -121,6 +122,14 @@ function handleControl(a: ControlAction): void {
 
 export async function initControlActions(): Promise<() => void> {
   try {
+    const pending = await vynl.takePendingControlAction().catch(() => null);
+    if (pending) {
+      try {
+        handleControl(pending);
+      } catch (e) {
+        console.warn("control action failed:", e);
+      }
+    }
     return await listen<ControlAction>("vynl-control", (event) => {
       try {
         handleControl(event.payload);

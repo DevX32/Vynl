@@ -11,4 +11,9 @@ export const ps = {
   playerUnlisten: null as (() => void) | null,
 };
 
+export function nextPlayGeneration(crossfadePending: boolean): number {
+  ps.playGeneration += crossfadePending ? 2 : 1;
+  return ps.playGeneration;
+}
+
 export const PREBUFFER_CHECK_MS = 5_000;

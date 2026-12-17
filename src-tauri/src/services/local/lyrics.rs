@@ -443,7 +443,10 @@ async fn fetch_all_providers(lookup: &LyricsLookup) -> Option<LyricsResult> {
         }
     }
     for idx in [0, 4, 1, 2, 3] {
-        if results[idx].as_ref().is_some_and(|h| is_synced_kind(&h.kind)) {
+        if results[idx]
+            .as_ref()
+            .is_some_and(|h| is_synced_kind(&h.kind))
+        {
             return results[idx].take();
         }
     }

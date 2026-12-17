@@ -216,6 +216,20 @@ struct ControlAction {
     query: Option<String>,
 }
 
+static PENDING_CONTROL: std::sync::Mutex<Option<ControlAction>> = std::sync::Mutex::new(None);
+
+fn queue_control_action(action: ControlAction) {
+    *PENDING_CONTROL.lock().unwrap_or_else(|e| e.into_inner()) = Some(action);
+}
+
+#[tauri::command]
+fn take_pending_control_action() -> Option<ControlAction> {
+    PENDING_CONTROL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()
+}
+
 fn parse_control_url(raw: &str) -> Option<ControlAction> {
     let rest = raw
         .strip_prefix("vynl://control/")
@@ -277,12 +291,15 @@ fn hex(b: u8) -> Option<u8> {
     }
 }
 
-fn handle_vynl_url(app: &tauri::AppHandle, raw: &str) {
+fn handle_vynl_url(app: &tauri::AppHandle, raw: &str, queue_control: bool) {
     if raw.starts_with("vynl://pair") {
         crate::services::mobile_sync::queue_pair_url(raw.to_string());
         return;
     }
     if let Some(action) = parse_control_url(raw) {
+        if queue_control {
+            queue_control_action(action.clone());
+        }
         use tauri::Emitter;
         let _ = app.emit("vynl-control", action);
     }
@@ -299,7 +316,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             show_main_window(app);
             if let Some(url) = argv.iter().find(|a| a.starts_with("vynl://")) {
-                handle_vynl_url(app, url);
+                handle_vynl_url(app, url, false);
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
@@ -322,7 +339,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             if let Some(url) = std::env::args().find(|a| a.starts_with("vynl://")) {
-                handle_vynl_url(app.handle(), &url);
+                handle_vynl_url(app.handle(), &url, true);
             }
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
@@ -337,7 +354,7 @@ pub fn run() {
                         .into_iter()
                         .find(|u| u.as_str().starts_with("vynl://"))
                     {
-                        handle_vynl_url(&handle, url.as_str());
+                        handle_vynl_url(&handle, url.as_str(), false);
                         show_main_window(&handle);
                     }
                 });
@@ -505,6 +522,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            take_pending_control_action,
             commands::search_tracks,
             commands::catalogue_search,
             commands::catalogue_cover,

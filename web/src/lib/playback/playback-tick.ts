@@ -141,7 +141,15 @@ if (typeof window !== "undefined" && !IS_MINI) {
 
 export async function reconcilePlaybackState(): Promise<void> {
   const np = getCurrentTrack();
-  if (!np || ps.reconcilePending || isSeekDragging() || seekState.pending) return;
+  if (
+    !np ||
+    ps.reconcilePending ||
+    isSeekDragging() ||
+    seekState.pending ||
+    ps.pauseIntent > 0 ||
+    ps.resumePending > 0
+  )
+    return;
 
   ps.reconcilePending = true;
   const generation = ps.playGeneration;

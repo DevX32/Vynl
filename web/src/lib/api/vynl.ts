@@ -107,6 +107,11 @@ export const vynl = {
   rotateMobileSyncPin: (): Promise<MobileSyncStatus> => cmd("rotate_mobile_sync_pin"),
 
   takePendingMobilePairUrl: (): Promise<string | null> => cmd("take_pending_mobile_pair_url"),
+  takePendingControlAction: (): Promise<{
+    action: string;
+    value?: number | null;
+    query?: string | null;
+  } | null> => cmd("take_pending_control_action"),
 
   getTools: (): Promise<ToolStatus[]> => cmd("get_tools"),
 

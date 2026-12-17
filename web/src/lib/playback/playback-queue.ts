@@ -37,7 +37,7 @@ import { updateMediaSession } from "./playback-media";
 import { prebufferState, schedulePrebuffers } from "./playback-prebuffer";
 import { playbackPhase, resetCrossfade, CROSSFADE_TAIL } from "./playback-reconcile";
 import { clearRetry, resetRetryFailures } from "./playback-retry";
-import { ps } from "./playback-state";
+import { ps, nextPlayGeneration } from "./playback-state";
 
 function jamGuestLocked(): boolean {
   return isJamConnected() && !isJamHost();
@@ -88,7 +88,7 @@ function startTrack(nextTrack: LibraryTrack): void {
   playbackPhase.pendingStreamError = null;
   resetCrossfade();
   cancelSeek(false);
-  const gen = ++ps.playGeneration;
+  const gen = nextPlayGeneration(playbackPhase.crossfadePending);
   setNowPlaying({ ...nowPlayingFromTrack(nextTrack), playing: true });
   deps.loadAndPlayNative(nextTrack.path, gen);
 }
@@ -130,12 +130,16 @@ export function maybeStartCrossfade(position: number): boolean {
       playbackPhase.crossfadePending = false;
       if (nextVideoId) prebufferState.delete(nextVideoId);
       if (generation !== ps.playGeneration + 1) return;
+      const shouldPlay = pauseToken === ps.pauseIntent && getCurrentTrack()?.playing !== false;
       ps.playGeneration = generation;
       consumeNextTrack(nextTrack);
       setNowPlaying({
         ...nowPlayingFromTrack(nextTrack),
-        playing: pauseToken === ps.pauseIntent,
+        playing: shouldPlay,
       });
+      if (!shouldPlay) {
+        void vynl.playerPause(generation).catch(() => {});
+      }
       updateMediaSession();
       resetCrossfade();
       schedulePrebuffers();
@@ -194,7 +198,7 @@ export function prev(): void {
   playbackPhase.pendingStreamError = null;
   resetCrossfade();
   cancelSeek(false);
-  const gen = ++ps.playGeneration;
+  const gen = nextPlayGeneration(playbackPhase.crossfadePending);
   setNowPlaying({ ...nowPlayingFromTrack(prevTrack), playing: true });
   deps.loadAndPlayNative(prevTrack.path, gen);
 }

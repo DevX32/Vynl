@@ -4,6 +4,7 @@ import {
   patchNowPlaying,
   setNowPlaying,
   updatePlaying,
+  updateTime,
   clearUserQueue,
   removeFromUserQueue,
   advanceContextIndex,
@@ -26,9 +27,9 @@ import {
 } from "@state/player.svelte";
 import { vynl } from "@lib/api/vynl";
 import { clamp01 } from "@lib/ui/pointer";
-import { catalogueIdFromPath as catalogueIdOf } from "@lib/api/catalogue";
+import { catalogueIdFromPath as catalogueIdOf, cataloguePath } from "@lib/api/catalogue";
 import { t } from "@lib/i18n";
-import type { CatalogueStreamInfo } from "@lib/api/types";
+import type { CatalogueStreamInfo, SearchResult } from "@lib/api/types";
 import {
   isJamConnected,
   isJamGuestControl,
@@ -47,7 +48,7 @@ import {
   resetCrossfade,
 } from "./playback-reconcile";
 import { retryState, clearRetry, handlePlayReject } from "./playback-retry";
-import { ps } from "./playback-state";
+import { ps, nextPlayGeneration } from "./playback-state";
 
 function jamGuestLocked(): boolean {
   return isJamConnected() && !isJamHost();
@@ -74,15 +75,16 @@ export function setVolumeAt(ratio: number): void {
   applyVolume();
 }
 
-async function resolveMissingStreamVideoId(_path: string): Promise<string | null> {
+async function resolveMissingLocalFallback(
+  _path: string,
+): Promise<SearchResult | null> {
   const np = getCurrentTrack();
   if (!np) return null;
   const query = [np.artist, np.title].filter(Boolean).join(" ").trim();
   if (!query) return null;
   try {
     const results = await vynl.searchTracks(query, 5);
-    const top = results[0];
-    if (top?.id) return top.id;
+    return results[0] ?? null;
   } catch (e) {
     console.warn("[player] missing track search failed", e);
   }
@@ -109,17 +111,33 @@ async function playNative(
     await vynl.playerPlay(path, normalizedSeek, generation);
   } catch (error) {
     if (generation !== ps.playGeneration) throw error;
-    const missingId = await resolveMissingStreamVideoId(path);
-    if (missingId) {
+    const missing = await resolveMissingLocalFallback(path);
+    if (missing?.id) {
       const np = getCurrentTrack();
-      const info = await vynl.catalogueStream(missingId, normalizedSeek, np?.duration, generation);
-      if (normalizedSeek === undefined) prebufferState.delete(missingId);
+      const info = await vynl.catalogueStream(missing.id, normalizedSeek, np?.duration, generation);
+      if (normalizedSeek === undefined) prebufferState.delete(missing.id);
+      if (generation === ps.playGeneration) {
+        patchNowPlaying({
+          id: missing.id,
+          path: cataloguePath(missing.id),
+          title: missing.title,
+          artist: missing.artist,
+          album: missing.album ?? np?.album ?? "",
+          cover: missing.cover ?? undefined,
+          duration:
+            info?.duration && info.duration > 0
+              ? info.duration
+              : (missing.duration ?? np?.duration ?? 0),
+          sourceUrl: np?.sourceUrl,
+        });
+      }
       return info;
     }
     if (normalizedSeek === undefined || !isSeekUnsupported(error)) {
       throw error;
     }
     await vynl.playerPlay(path, undefined, generation);
+    if (generation === ps.playGeneration) updateTime(0);
   }
   return null;
 }
@@ -158,7 +176,7 @@ export function retryCurrentTrack(failedId: string | null): void {
   playbackPhase.pendingStreamError = null;
   resetCrossfade();
   cancelSeek(false);
-  const gen = ++ps.playGeneration;
+  const gen = nextPlayGeneration(playbackPhase.crossfadePending);
   const seekTo = getCurrentTime() > 0 ? getCurrentTime() : undefined;
   setNowPlaying({ ...np, playing: true });
   loadAndPlayNative(np.path, gen, seekTo);
@@ -214,7 +232,7 @@ export function playTrack(
   resetCrossfade();
   retryState.failures = 0;
   cancelSeek(false);
-  const gen = ++ps.playGeneration;
+  const gen = nextPlayGeneration(playbackPhase.crossfadePending);
   setNowPlaying({ ...nowPlayingFromTrack(track, seekTo ?? 0), playing: true });
   loadAndPlayNative(track.path, gen, seekTo);
 }

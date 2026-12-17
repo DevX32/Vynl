@@ -378,6 +378,7 @@ pub(super) fn player_thread(
                                     current_path = None;
                                     duration_secs = None;
                                     seek_floor = None;
+                                    PAUSED.store(true, Ordering::Relaxed);
                                     PlayerResp::Err(e)
                                 }
                             }

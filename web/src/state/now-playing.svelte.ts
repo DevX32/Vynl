@@ -494,11 +494,17 @@ export function updatePlaying(playing: boolean): void {
 }
 
 export function patchNowPlaying(
-  patch: Partial<Pick<NowPlaying, "cover" | "lyrics" | "title" | "artist" | "album" | "duration">>,
+  patch: Partial<
+    Pick<
+      NowPlaying,
+      "id" | "path" | "sourceUrl" | "cover" | "lyrics" | "title" | "artist" | "album" | "duration"
+    >
+  >,
 ): void {
   if (!_state) return;
   _state = { ..._state, ...patch };
-  syncRpc(false);
+  syncRpc(true);
+  persistNowPlaying();
 }
 
 export function setSeekHandler(fn: ((time: number) => void) | null): void {
@@ -933,5 +939,5 @@ export async function restoreNowPlaying(): Promise<{
   }
   refreshQueues();
   startShuffleSession(_contextQueue, _contextIndex, saved.path);
-  return { id: saved.id, queue: saved.queue };
+  return { id: track.id, queue: saved.queue };
 }

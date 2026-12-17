@@ -211,31 +211,42 @@ impl UrlResolver {
         itag: Option<u32>,
     ) -> Result<YtAudioFormat, String> {
         if let Some(itag) = itag {
-            if itag == 251 {
-                let format = webm_format(&self.vynlmusic, video_id).await?;
-                if format.itag != 251 {
-                    return Err("the WebM stream is no longer available for this track".into());
-                }
+            if let Ok(format) = self.resolve_itag(video_id, itag).await
+                && url_serves(&self.http, &format).await
+            {
                 self.remember_format(video_id, &format);
                 return Ok(format);
             }
-            let format = self.vynlmusic.best_audio(video_id).await.map_err(|e| {
-                format!(
-                    "stream url refresh failed: {}",
-                    crate::services::catalogue::sanitize_error(&e.to_string())
-                )
-            })?;
-            if format.itag != itag {
-                return Err("the stream format changed for this track".into());
-            }
-            self.remember_format(video_id, &format);
-            return Ok(format);
+            return self.resolve_fresh(video_id).await;
         }
 
         if let Some(format) = self.cached_format(video_id) {
             return Ok(format);
         }
+        self.resolve_fresh(video_id).await
+    }
 
+    async fn resolve_itag(&self, video_id: &str, itag: u32) -> Result<YtAudioFormat, String> {
+        if itag == 251 {
+            let format = webm_format(&self.vynlmusic, video_id).await?;
+            if format.itag != 251 {
+                return Err("the WebM stream is no longer available for this track".into());
+            }
+            return Ok(format);
+        }
+        let format = self.vynlmusic.best_audio(video_id).await.map_err(|e| {
+            format!(
+                "stream url refresh failed: {}",
+                crate::services::catalogue::sanitize_error(&e.to_string())
+            )
+        })?;
+        if format.itag != itag {
+            return Err("the stream format changed for this track".into());
+        }
+        Ok(format)
+    }
+
+    async fn resolve_fresh(&self, video_id: &str) -> Result<YtAudioFormat, String> {
         let mut webm = webm_format(&self.vynlmusic, video_id).await;
         if webm.is_err() {
             tokio::time::sleep(Duration::from_millis(400)).await;
