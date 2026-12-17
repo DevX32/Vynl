@@ -302,8 +302,10 @@ export function toggle(sync = false): void {
   const pausePending = ps.pauseIntent > 0;
   const effectivelyPlaying = (np.playing && !pausePending) || ps.resumePending > 0;
   if (effectivelyPlaying) {
+    if (pausePending || ps.resumePending > 0) return;
     pausePlayback(sync);
   } else {
+    if (pausePending) return;
     const seekTo = getCurrentTime() || 0;
     if (np.path) {
       ps.resumeToken += 1;

@@ -92,6 +92,17 @@ export function handleTick(tick: PlaybackTick): void {
       updatePlaying(true);
       updateMediaSession();
     }
+  } else if (
+    !tick.finished &&
+    np.playing &&
+    ps.pauseIntent === 0 &&
+    ps.resumePending === 0 &&
+    playbackPhase.pendingPlayGeneration === null &&
+    !seekState.pending &&
+    !isSeekDragging()
+  ) {
+    updatePlaying(false);
+    updateMediaSession();
   }
 
   if (isSeekDragging() || seekState.pending) return;

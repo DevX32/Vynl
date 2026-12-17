@@ -457,7 +457,7 @@ pub async fn prepare(
             return Err(error);
         }
         if session.is_ready() {
-            if session.buffered_secs() >= 0.25 || session.is_finished() {
+            if session.buffered_secs() >= 0.1 || session.is_finished() {
                 break;
             }
             let duration = session.duration.unwrap_or(0.0);
@@ -472,7 +472,7 @@ pub async fn prepare(
             session.cancel();
             return Err("the track took too long to start".into());
         }
-        tokio::time::sleep(Duration::from_millis(25)).await;
+        tokio::time::sleep(Duration::from_millis(10)).await;
     }
 
     Ok(PreparedStream {

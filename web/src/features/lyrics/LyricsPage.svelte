@@ -208,6 +208,14 @@
   });
 
   $effect(() => {
+    return () => {
+      if (initialRaf !== null) cancelAnimationFrame(initialRaf);
+      if (passiveRaf !== null) cancelAnimationFrame(passiveRaf);
+      cancelScroll();
+    };
+  });
+
+  $effect(() => {
     result;
     getCurrentId();
     didInitialScroll = false;
@@ -222,11 +230,17 @@
   $effect(() => {
     if (activeIndex < 0) return;
     if (!didInitialScroll) {
-      didInitialScroll = true;
-      initialRaf = requestAnimationFrame(() => {
+      let tries = 0;
+      const attempt = () => {
         initialRaf = null;
+        if (targetScrollTop(activeIndex) === null) {
+          if (tries++ < 10) initialRaf = requestAnimationFrame(attempt);
+          return;
+        }
+        didInitialScroll = true;
         scrollToActive(true);
-      });
+      };
+      initialRaf = requestAnimationFrame(attempt);
       return;
     }
     scrollToActive(false);

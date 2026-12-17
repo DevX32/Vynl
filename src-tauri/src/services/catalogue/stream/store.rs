@@ -256,10 +256,10 @@ pub(super) fn fetch_loop(
                     {
                         Ok(next) => {
                             if next.content_length.is_some_and(|length| length != total) {
-                                store.fail(
-                                    "the renewed stream has a different size than the cached one"
-                                        .into(),
-                                );
+                                if let Some((cache, vid, name)) = &store.sink {
+                                    cache.discard_entry(vid, name);
+                                }
+                                store.fail("the stream url expired; please retry".into());
                                 return;
                             }
                             format = next;
