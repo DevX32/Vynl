@@ -397,9 +397,7 @@
     height: 52px;
     border-radius: var(--radius-sm);
     background: var(--bg-raise);
-    box-shadow:
-      0 0 0 1px var(--line-strong),
-      var(--shadow-sm);
+    box-shadow: var(--shadow-sm);
   }
 
   .mini-cover {
@@ -517,7 +515,6 @@
 
   .now-like:hover {
     color: var(--text);
-    background: var(--hover-surface);
   }
 
   .now-like.liked {
