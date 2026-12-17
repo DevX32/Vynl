@@ -50,6 +50,7 @@
   let lyricsOpen = $state(false);
   let lyricLines = $state<LyricLine[]>([]);
   let lyricsTrackPath = "";
+  let lyricsLoaded = $state(false);
   let time = $state(0);
   let smoothTime = $state(0);
   let previewTime = $state(0);
@@ -154,7 +155,11 @@
     if (path === lyricsTrackPath) return;
     lyricsTrackPath = path;
     lyricLines = [];
-    if (!next) return;
+    lyricsLoaded = false;
+    if (!next) {
+      lyricsLoaded = true;
+      return;
+    }
     const local = await vynl.lyricsLocal(path).catch(() => null);
     if (lyricsTrackPath !== path) return;
     let res = local;
@@ -170,6 +175,7 @@
       if (lyricsTrackPath !== path) return;
     }
     lyricLines = res ? toLyricLines(res) : [];
+    lyricsLoaded = true;
   }
 
   $effect(() => {
@@ -664,11 +670,11 @@
     </div>
   {/if}
 
-  {#if lyricsOpen && activeLyric && !menuOpen}
+  {#if lyricsOpen && !menuOpen && track && (activeLyric || (lyricsLoaded && lyricLines.length === 0))}
     <div class="mini-lyric" aria-hidden="true">
-      {#key activeLyric}
+      {#key activeLyric || "no-lyrics"}
         <span class="mini-lyric-text" in:fade={{ duration: 220 }} out:fade={{ duration: 140 }}>
-          {activeLyric}
+          {activeLyric || t("lyrics.noLyricsFound")}
         </span>
       {/key}
     </div>

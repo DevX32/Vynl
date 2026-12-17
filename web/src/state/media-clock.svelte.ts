@@ -1,4 +1,4 @@
-import { getCurrentTime } from "./now-playing.svelte";
+import { getCurrentTime, getCurrentTrack } from "./now-playing.svelte";
 
 const DRIFT_TOLERANCE_SECS = 0.4;
 
@@ -11,16 +11,28 @@ let tick = $state(0);
 
 function predictedNow(): number {
   const perf = performance.now();
-  const predicted = anchorMedia + (perf - anchorPerf) / 1000;
-  if (Math.abs(getCurrentTime() - predicted) > DRIFT_TOLERANCE_SECS) {
-    anchorMedia = getCurrentTime();
+  const actual = getCurrentTime();
+  const playing = getCurrentTrack()?.playing ?? false;
+  if (!playing) {
+    anchorMedia = actual;
     anchorPerf = perf;
+    return actual;
   }
-  return anchorMedia + (perf - anchorPerf) / 1000;
+  const predicted = anchorMedia + (perf - anchorPerf) / 1000;
+  if (Math.abs(actual - predicted) > DRIFT_TOLERANCE_SECS) {
+    anchorMedia = actual;
+    anchorPerf = perf;
+    return actual;
+  }
+  return predicted;
 }
 
 function frame(): void {
-  tick = performance.now();
+  if (!running) return;
+  const playing = getCurrentTrack()?.playing ?? false;
+  if (playing || Math.abs(getCurrentTime() - anchorMedia) > 0.05) {
+    tick = performance.now();
+  }
   raf = requestAnimationFrame(frame);
 }
 
