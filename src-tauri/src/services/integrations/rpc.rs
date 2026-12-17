@@ -122,6 +122,29 @@ pub fn is_public_cover(url: &str) -> bool {
 static COVER_CACHE: Lazy<Mutex<std::collections::HashMap<String, String>>> =
     Lazy::new(|| Mutex::new(std::collections::HashMap::new()));
 
+fn square_cover_url(url: &str) -> String {
+    let Some(start) = url.find("=w") else {
+        return url.to_string();
+    };
+    let bytes = url.as_bytes();
+    let mut w_end = start + 2;
+    while bytes.get(w_end).is_some_and(|b| b.is_ascii_digit()) {
+        w_end += 1;
+    }
+    if !url[w_end..].starts_with("-h") {
+        return url.to_string();
+    }
+    let mut h_end = w_end + 2;
+    while bytes.get(h_end).is_some_and(|b| b.is_ascii_digit()) {
+        h_end += 1;
+    }
+    let mut out = String::with_capacity(url.len() + 8);
+    out.push_str(&url[..start]);
+    out.push_str("=w512-h512");
+    out.push_str(&url[h_end..]);
+    out
+}
+
 fn normalize_cover(cover: &str) -> Option<String> {
     if !is_public_cover(cover) {
         return None;
@@ -131,6 +154,7 @@ fn normalize_cover(cover: &str) -> Option<String> {
         return Some(cached.clone());
     }
     let normalized = crate::services::media::cover_cache::normalize_cover_url(cover).into_owned();
+    let normalized = square_cover_url(&normalized);
     if cache.len() >= 200 {
         cache.clear();
     }
