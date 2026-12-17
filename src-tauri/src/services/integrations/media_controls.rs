@@ -369,6 +369,7 @@ fn handle_event(
             Some(MediaControlAction::SetVolume { volume })
         }
         Event::OpenUri(_) => None,
+        _ => None,
     };
 
     if let Some(action) = action {

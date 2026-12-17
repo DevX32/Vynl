@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
-use rodio::{OutputStreamHandle, Sink, Source};
+use rodio::{Player, Source, mixer::Mixer};
 
 use crate::services::catalogue::stream::{StreamSession, StreamSource};
 
@@ -113,15 +113,15 @@ impl<S> Source for ReplayGainSource<S>
 where
     S: Source<Item = f32>,
 {
-    fn current_frame_len(&self) -> Option<usize> {
-        self.inner.current_frame_len()
+    fn current_span_len(&self) -> Option<usize> {
+        self.inner.current_span_len()
     }
 
-    fn channels(&self) -> u16 {
+    fn channels(&self) -> rodio::ChannelCount {
         self.inner.channels()
     }
 
-    fn sample_rate(&self) -> u32 {
+    fn sample_rate(&self) -> rodio::SampleRate {
         self.inner.sample_rate()
     }
 
@@ -135,7 +135,7 @@ where
 }
 
 pub(crate) struct TrackSink {
-    pub(super) sink: Sink,
+    pub(super) sink: Player,
     pub(super) fade: FadeControl,
     pub(super) replay_gain: ReplayGainControl,
     pub(super) sample_rate: u32,
@@ -146,7 +146,7 @@ pub(crate) struct TrackSink {
 
 impl TrackSink {
     pub(super) fn open(
-        handle: &OutputStreamHandle,
+        mixer: &Mixer,
         input: TrackInput,
         fade_secs: f64,
         position_offset: Duration,
@@ -165,8 +165,8 @@ impl TrackSink {
                 (Box::new(source), total, Some(session))
             }
         };
-        let sample_rate = source.sample_rate().max(1);
-        let channels = source.channels().max(1);
+        let sample_rate = source.sample_rate().get();
+        let channels = source.channels().get();
         let fade_secs = if fade_secs.is_finite() {
             fade_secs
         } else {
@@ -176,7 +176,7 @@ impl TrackSink {
         if fade_secs > 0.0 {
             control.ramp_to(1.0, fade_secs, sample_rate, channels);
         }
-        let sink = Sink::try_new(handle).map_err(|e| format!("sink: {e}"))?;
+        let sink = Player::connect_new(mixer);
         sink.append(FadeSource::new(
             ReplayGainSource {
                 inner: EqualizerSource::new(source),
@@ -201,13 +201,13 @@ impl TrackSink {
 }
 
 pub(super) fn open_track(
-    handle: Option<&OutputStreamHandle>,
+    mixer: Option<&Mixer>,
     path: &str,
     fade_secs: f64,
 ) -> Result<(TrackSink, Option<f64>), String> {
-    let handle = handle.ok_or_else(|| "No audio output device".to_string())?;
+    let mixer = mixer.ok_or_else(|| "No audio output device".to_string())?;
     TrackSink::open(
-        handle,
+        mixer,
         TrackInput::File(PathBuf::from(path)),
         fade_secs,
         Duration::ZERO,
@@ -215,16 +215,16 @@ pub(super) fn open_track(
 }
 
 pub(super) fn open_input(
-    handle: Option<&OutputStreamHandle>,
+    mixer: Option<&Mixer>,
     input: TrackInput,
     fade_secs: f64,
     position_offset: Duration,
 ) -> Result<(TrackSink, Option<f64>), String> {
-    let handle = handle.ok_or_else(|| "No audio output device".to_string())?;
-    TrackSink::open(handle, input, fade_secs, position_offset)
+    let mixer = mixer.ok_or_else(|| "No audio output device".to_string())?;
+    TrackSink::open(mixer, input, fade_secs, position_offset)
 }
 
-pub(super) fn seek_sink(sink: &Sink, time: f64) -> Result<(), String> {
+pub(super) fn seek_sink(sink: &Player, time: f64) -> Result<(), String> {
     if !valid_seek_time(time) {
         return Err("invalid seek time".into());
     }

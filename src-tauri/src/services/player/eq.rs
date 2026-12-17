@@ -303,8 +303,8 @@ where
     S: Source<Item = f32>,
 {
     pub(crate) fn new(inner: S) -> Self {
-        let sample_rate = inner.sample_rate().max(1);
-        let channels = inner.channels().max(1) as usize;
+        let sample_rate = inner.sample_rate().get();
+        let channels = inner.channels().get() as usize;
         let cfg = *eq_config();
         let preamp = preamp_gain(&cfg.gains);
         let wet = if cfg.enabled { 1.0 } else { 0.0 };
@@ -343,8 +343,8 @@ where
         }
         self.generation = EQ_GEN.load(Ordering::Acquire);
         let cfg = *eq_config();
-        let sample_rate = self.inner.sample_rate().max(1);
-        let channels = self.inner.channels().max(1) as usize;
+        let sample_rate = self.inner.sample_rate().get();
+        let channels = self.inner.channels().get() as usize;
 
         self.wet_target = if cfg.enabled { 1.0 } else { 0.0 };
         self.preamp_target = preamp_gain(&cfg.gains);
@@ -427,15 +427,15 @@ impl<S> Source for EqualizerSource<S>
 where
     S: Source<Item = f32>,
 {
-    fn current_frame_len(&self) -> Option<usize> {
-        self.inner.current_frame_len()
+    fn current_span_len(&self) -> Option<usize> {
+        self.inner.current_span_len()
     }
 
-    fn channels(&self) -> u16 {
+    fn channels(&self) -> rodio::ChannelCount {
         self.inner.channels()
     }
 
-    fn sample_rate(&self) -> u32 {
+    fn sample_rate(&self) -> rodio::SampleRate {
         self.inner.sample_rate()
     }
 

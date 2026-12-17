@@ -170,16 +170,16 @@ impl Iterator for StreamSource {
 }
 
 impl rodio::Source for StreamSource {
-    fn current_frame_len(&self) -> Option<usize> {
+    fn current_span_len(&self) -> Option<usize> {
         None
     }
 
-    fn channels(&self) -> u16 {
-        self.channels
+    fn channels(&self) -> rodio::ChannelCount {
+        rodio::ChannelCount::new(self.channels.max(1)).unwrap()
     }
 
-    fn sample_rate(&self) -> u32 {
-        self.sample_rate
+    fn sample_rate(&self) -> rodio::SampleRate {
+        rodio::SampleRate::new(self.sample_rate.max(1)).unwrap()
     }
 
     fn total_duration(&self) -> Option<Duration> {

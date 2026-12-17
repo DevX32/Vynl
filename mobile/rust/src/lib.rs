@@ -4,7 +4,8 @@ pub mod types;
 
 use std::sync::OnceLock;
 
-use jni::JNIEnv;
+use jni::EnvUnowned;
+use jni::errors::ThrowRuntimeExAndDefault;
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
 
@@ -58,20 +59,21 @@ fn error_json(message: &str) -> String {
     serde_json::json!({ "error": message }).to_string()
 }
 
-fn to_jstring(env: &mut JNIEnv, text: &str) -> jstring {
+fn to_jstring<'local>(env: &mut jni::Env<'local>, text: &str) -> jstring {
     match env.new_string(text) {
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
 }
 
-fn read_string(env: &mut JNIEnv, value: &JString) -> String {
-    env.get_string(value)
-        .map(|text| text.into())
-        .unwrap_or_else(|_| String::new())
+fn read_string<'local>(env: &mut jni::Env<'local>, value: &JString<'local>) -> String {
+    value.try_to_string(env).unwrap_or_default()
 }
 
-fn finish(env: &mut JNIEnv, result: Result<serde_json::Value, String>) -> jstring {
+fn finish<'local>(
+    env: &mut jni::Env<'local>,
+    result: Result<serde_json::Value, String>,
+) -> jstring {
     let text = match result {
         Ok(value) => value.to_string(),
         Err(message) => error_json(&message),
@@ -89,7 +91,7 @@ enum Ask {
     Lyrics,
 }
 
-fn ask(env: &mut JNIEnv, query: &str, kind: Ask) -> jstring {
+fn ask<'local>(env: &mut jni::Env<'local>, query: &str, kind: Ask) -> jstring {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let Some(client) = client() else {
             return Err("the catalogue client failed to start".to_string());
@@ -162,15 +164,31 @@ fn ask(env: &mut JNIEnv, query: &str, kind: Ask) -> jstring {
 macro_rules! bridge {
     ($short:ident, $long:ident, $kind:expr) => {
         #[unsafe(no_mangle)]
-        pub extern "system" fn $short(mut env: JNIEnv, _class: JClass, query: JString) -> jstring {
-            let query = read_string(&mut env, &query);
-            ask(&mut env, &query, $kind)
+        pub extern "system" fn $short<'local>(
+            mut unowned_env: EnvUnowned<'local>,
+            _class: JClass<'local>,
+            query: JString<'local>,
+        ) -> jstring {
+            unowned_env
+                .with_env(|env| -> Result<jstring, jni::errors::Error> {
+                    let query = read_string(env, &query);
+                    Ok(ask(env, &query, $kind))
+                })
+                .resolve::<ThrowRuntimeExAndDefault>()
         }
 
         #[unsafe(no_mangle)]
-        pub extern "system" fn $long(mut env: JNIEnv, _class: JClass, query: JString) -> jstring {
-            let query = read_string(&mut env, &query);
-            ask(&mut env, &query, $kind)
+        pub extern "system" fn $long<'local>(
+            mut unowned_env: EnvUnowned<'local>,
+            _class: JClass<'local>,
+            query: JString<'local>,
+        ) -> jstring {
+            unowned_env
+                .with_env(|env| -> Result<jstring, jni::errors::Error> {
+                    let query = read_string(env, &query);
+                    Ok(ask(env, &query, $kind))
+                })
+                .resolve::<ThrowRuntimeExAndDefault>()
         }
     };
 }

@@ -541,7 +541,8 @@ pub(crate) async fn verify_github_asset_sha256(
     let data = tokio::fs::read(path).await.map_err(|e| e.to_string())?;
     let mut hasher = sha2::Sha256::new();
     hasher.update(&data);
-    let actual = format!("{:x}", hasher.finalize());
+    let hash = hasher.finalize();
+    let actual: String = hash.iter().map(|b| format!("{b:02x}")).collect();
     if !actual.eq_ignore_ascii_case(expected) {
         return Err(format!(
             "checksum mismatch for {filename} (expected {expected}, got {actual})"

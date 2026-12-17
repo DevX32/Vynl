@@ -377,7 +377,11 @@ fn match_cache_key(track: &TrackMeta) -> String {
             .unwrap_or(0)
             .to_ne_bytes(),
     );
-    format!("{}:{:x}", track.id, hasher.finalize())
+    {
+        let hash = hasher.finalize();
+        let hex: String = hash.iter().map(|b| format!("{b:02x}")).collect();
+        format!("{}:{hex}", track.id)
+    }
 }
 
 fn match_cache_get(user_data_dir: &Path, id: &str) -> Option<Vec<SearchCandidate>> {

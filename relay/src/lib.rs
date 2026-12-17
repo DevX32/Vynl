@@ -1,5 +1,5 @@
-﻿use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
 use worker::*;
 
 const ALPHABET: &[u8] = b"ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -26,7 +26,10 @@ async fn fetch(req: Request, env: Env, _ctx: Context) -> Result<Response> {
     if !upgrade.eq_ignore_ascii_case("websocket") {
         return Response::error("expected a websocket upgrade", 426);
     }
-    let stub = env.durable_object("ROOMS")?.id_from_name(&code)?.get_stub()?;
+    let stub = env
+        .durable_object("ROOMS")?
+        .id_from_name(&code)?
+        .get_stub()?;
     stub.fetch_with_request(req).await
 }
 
@@ -68,7 +71,11 @@ impl DurableObject for Room {
 
     async fn fetch(&self, req: Request) -> Result<Response> {
         let url = req.url()?;
-        let param = |k: &str| url.query_pairs().find(|(n, _)| n == k).map(|(_, v)| v.into_owned());
+        let param = |k: &str| {
+            url.query_pairs()
+                .find(|(n, _)| n == k)
+                .map(|(_, v)| v.into_owned())
+        };
         let create = param("create");
         let pair = WebSocketPair::new()?;
         if !matches!(create.as_deref(), Some("0" | "1")) || param("v").is_some_and(|v| v != "1") {
@@ -87,7 +94,8 @@ impl DurableObject for Room {
                 Meta::default()
             }
             Some(m) => {
-                let expired = members.is_empty() && m.empty_since.is_some_and(|t| now - t >= GRACE_MS as f64);
+                let expired =
+                    members.is_empty() && m.empty_since.is_some_and(|t| now - t >= GRACE_MS as f64);
                 if expired {
                     return self.reject(pair, "not_found", "no such room");
                 }
@@ -123,13 +131,19 @@ impl DurableObject for Room {
         list.push(json!({ "id": me.id, "name": me.name }));
         let stored = |s: Option<String>| s.and_then(|s| serde_json::from_str::<Value>(&s).ok());
         let latest = |m: &&(WebSocket, Member)| m.1.tick.as_ref().and_then(|t| t["ts"].as_u64());
-        let tick = members.iter().max_by_key(latest).and_then(|(_, m)| m.tick.clone());
-        send(&ws, &json!({
-            "t": "welcome", "you": me.id, "host": meta.host, "control": meta.control,
-            "members": list, "now": now as u64,
-            "state": stored(storage.get("state").await?),
-            "tick": match tick { Some(t) => Some(t), None => stored(storage.get("tick").await?) },
-        }));
+        let tick = members
+            .iter()
+            .max_by_key(latest)
+            .and_then(|(_, m)| m.tick.clone());
+        send(
+            &ws,
+            &json!({
+                "t": "welcome", "you": me.id, "host": meta.host, "control": meta.control,
+                "members": list, "now": now as u64,
+                "state": stored(storage.get("state").await?),
+                "tick": match tick { Some(t) => Some(t), None => stored(storage.get("tick").await?) },
+            }),
+        );
         let update = json!({ "t": "members", "host": meta.host, "members": list });
         for (other, _) in &members {
             send(other, &update);
@@ -138,36 +152,56 @@ impl DurableObject for Room {
     }
 
     async fn websocket_message(&self, ws: WebSocket, msg: WebSocketIncomingMessage) -> Result<()> {
-        let Some(mut me) = ws.deserialize_attachment::<Member>()? else { return Ok(()) };
-        if me.gone { return Ok(()); }
+        let Some(mut me) = ws.deserialize_attachment::<Member>()? else {
+            return Ok(());
+        };
+        if me.gone {
+            return Ok(());
+        }
         let now = now();
         me.tokens = (me.tokens + (now - me.last) / 1000.0 * RATE_PER_SEC).min(BURST);
         me.last = now;
         let limited = me.tokens < 1.0;
-        if !limited { me.tokens -= 1.0; }
+        if !limited {
+            me.tokens -= 1.0;
+        }
         ws.serialize_attachment(&me)?;
-        if limited { return error(&ws, "rate", "slow down"); }
+        if limited {
+            return error(&ws, "rate", "slow down");
+        }
 
         let WebSocketIncomingMessage::String(text) = msg else {
             return error(&ws, "bad", "binary frames are not supported");
         };
-        if text.len() > MAX_FRAME { return error(&ws, "bad", "frame too large"); }
+        if text.len() > MAX_FRAME {
+            return error(&ws, "bad", "frame too large");
+        }
         let Ok(Value::Object(mut m)) = serde_json::from_str::<Value>(&text) else {
             return error(&ws, "bad", "expected a JSON object");
         };
-        let t = m.remove("t").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+        let t = m
+            .remove("t")
+            .and_then(|v| v.as_str().map(String::from))
+            .unwrap_or_default();
 
         let storage = self.state.storage();
-        let Some(mut meta) = storage.get::<Meta>("meta").await? else { return Ok(()) };
+        let Some(mut meta) = storage.get::<Meta>("meta").await? else {
+            return Ok(());
+        };
         let is_host = meta.host == me.id;
         if matches!(t.as_str(), "state" | "tick" | "control" | "end" | "notice") && !is_host {
             return error(&ws, "denied", "only the host can do that");
         }
 
         match t.as_str() {
-            "ping" => send(&ws, &json!({ "t": "pong", "c": m.get("c"), "s": now as u64 })),
+            "ping" => send(
+                &ws,
+                &json!({ "t": "pong", "c": m.get("c"), "s": now as u64 }),
+            ),
             "state" => {
-                if !valid_state(&m) { return error(&ws, "bad", "malformed state"); }
+                if !valid_state(&m) {
+                    return error(&ws, "bad", "malformed state");
+                }
                 m.insert("ts".into(), (now as u64).into());
                 let tick = json!({ "vid": m.get("vid").cloned().unwrap_or(Value::Null), "pos": m.get("pos").cloned().unwrap_or(json!(0)), "playing": m.get("playing").cloned().unwrap_or(json!(false)), "ts": now as u64 });
                 storage.put("state", serde_json::to_string(&m)?).await?;
@@ -178,7 +212,9 @@ impl DurableObject for Room {
                 self.broadcast(&Value::Object(m), Some(&ws));
             }
             "tick" => {
-                if !valid_tick(&m) { return error(&ws, "bad", "malformed tick"); }
+                if !valid_tick(&m) {
+                    return error(&ws, "bad", "malformed tick");
+                }
                 m.insert("ts".into(), (now as u64).into());
                 let tick = json!({ "vid": m.get("vid").cloned().unwrap_or(Value::Null), "pos": m.get("pos").cloned().unwrap_or(json!(0)), "playing": m.get("playing").cloned().unwrap_or(json!(false)), "ts": now as u64 });
                 me.tick = Some(tick);
@@ -231,7 +267,8 @@ impl DurableObject for Room {
                     return error(&ws, "denied", "Only the host can control playback");
                 }
                 let fwd = json!({ "t": "req", "from": me.id, "name": me.name, "cmd": cmd });
-                if let Some((host, _)) = self.members(None).iter().find(|(_, x)| x.id == meta.host) {
+                if let Some((host, _)) = self.members(None).iter().find(|(_, x)| x.id == meta.host)
+                {
                     send(host, &fwd);
                 }
             }
@@ -244,7 +281,13 @@ impl DurableObject for Room {
         Ok(())
     }
 
-    async fn websocket_close(&self, ws: WebSocket, _code: usize, _reason: String, _clean: bool) -> Result<()> {
+    async fn websocket_close(
+        &self,
+        ws: WebSocket,
+        _code: usize,
+        _reason: String,
+        _clean: bool,
+    ) -> Result<()> {
         self.leave(&ws).await?;
         let _ = ws.close(Some(1000), Some("bye"));
         Ok(())
@@ -265,9 +308,7 @@ impl DurableObject for Room {
                     if due {
                         storage.delete_all().await?;
                     } else if let Some(since) = meta.empty_since {
-                        storage
-                            .set_alarm(since as i64 + GRACE_MS)
-                            .await?;
+                        storage.set_alarm(since as i64 + GRACE_MS).await?;
                     }
                 }
                 _ => {
@@ -288,7 +329,10 @@ impl Room {
             _ => 4000,
         };
         self.state.accept_web_socket(&pair.server);
-        send(&pair.server, &json!({ "t": "error", "code": code, "msg": msg }));
+        send(
+            &pair.server,
+            &json!({ "t": "error", "code": code, "msg": msg }),
+        );
         pair.server.close(Some(close_code), Some(code))?;
         Response::from_websocket(pair.client)
     }
@@ -315,13 +359,19 @@ impl Room {
     }
 
     async fn leave(&self, ws: &WebSocket) -> Result<()> {
-        let Some(mut me) = ws.deserialize_attachment::<Member>()? else { return Ok(()) };
-        if me.gone { return Ok(()); }
+        let Some(mut me) = ws.deserialize_attachment::<Member>()? else {
+            return Ok(());
+        };
+        if me.gone {
+            return Ok(());
+        }
         me.gone = true;
         let _ = ws.serialize_attachment(&me);
 
         let storage = self.state.storage();
-        let Some(mut meta) = storage.get::<Meta>("meta").await? else { return Ok(()) };
+        let Some(mut meta) = storage.get::<Meta>("meta").await? else {
+            return Ok(());
+        };
         if let Some(tick) = &me.tick {
             storage.put("tick", tick.to_string()).await?;
         }
@@ -344,9 +394,13 @@ impl Room {
     }
 }
 
-fn now() -> f64 { Date::now().as_millis() as f64 }
+fn now() -> f64 {
+    Date::now().as_millis() as f64
+}
 
-fn send(ws: &WebSocket, msg: &Value) { let _ = ws.send_with_str(msg.to_string()); }
+fn send(ws: &WebSocket, msg: &Value) {
+    let _ = ws.send_with_str(msg.to_string());
+}
 
 fn error(ws: &WebSocket, code: &str, msg: &str) -> Result<()> {
     send(ws, &json!({ "t": "error", "code": code, "msg": msg }));
@@ -354,20 +408,30 @@ fn error(ws: &WebSocket, code: &str, msg: &str) -> Result<()> {
 }
 
 fn member_list(members: &[(WebSocket, Member)]) -> Vec<Value> {
-    members.iter().map(|(_, m)| json!({ "id": m.id, "name": m.name })).collect()
+    members
+        .iter()
+        .map(|(_, m)| json!({ "id": m.id, "name": m.name }))
+        .collect()
 }
 
 fn random_id() -> String {
-    (0..8).map(|_| ALPHABET[(js_sys::Math::random() * ALPHABET.len() as f64) as usize] as char).collect()
+    (0..8)
+        .map(|_| ALPHABET[(js_sys::Math::random() * ALPHABET.len() as f64) as usize] as char)
+        .collect()
 }
 
 fn clean_name(raw: &str) -> String {
     let name: String = raw.chars().filter(|c| !c.is_control()).collect();
     let name: String = name.trim().chars().take(32).collect();
-    match name.trim_end() { "" => "Guest".into(), n => n.into() }
+    match name.trim_end() {
+        "" => "Guest".into(),
+        n => n.into(),
+    }
 }
 
-fn is_num(v: Option<&Value>) -> bool { v.is_some_and(Value::is_number) }
+fn is_num(v: Option<&Value>) -> bool {
+    v.is_some_and(Value::is_number)
+}
 
 fn valid_tick(m: &Map<String, Value>) -> bool {
     is_num(m.get("pos")) && m.get("playing").is_some_and(Value::is_boolean)
@@ -382,10 +446,7 @@ fn cmd_kind(cmd: &Value) -> Option<&str> {
     let ok = match k {
         "add" | "next" | "play" => cmd.get("track").is_some_and(Value::is_object),
         "seek" => is_num(cmd.get("pos")),
-        "jump" => {
-            is_num(cmd.get("index"))
-                || cmd.get("vid").is_some_and(Value::is_string)
-        }
+        "jump" => is_num(cmd.get("index")) || cmd.get("vid").is_some_and(Value::is_string),
         "toggle" | "skip" | "prev" | "sync" => true,
         _ => false,
     };

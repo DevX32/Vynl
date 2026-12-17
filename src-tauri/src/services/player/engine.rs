@@ -3,7 +3,7 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-use rodio::{OutputStream, OutputStreamHandle};
+use rodio::{DeviceSinkBuilder, MixerDeviceSink, mixer::Mixer};
 
 use crate::services::catalogue::stream::PreparedAudio;
 
@@ -110,7 +110,7 @@ pub(super) fn default_output_device_name() -> Option<String> {
     use rodio::cpal::traits::{DeviceTrait, HostTrait};
     let host = rodio::cpal::default_host();
     let device = host.default_output_device()?;
-    let name = device.name().ok()?;
+    let name = device.description().ok()?.name().to_string();
     let config = device.default_output_config().ok();
     match config {
         Some(config) => Some(format!(
@@ -133,7 +133,7 @@ pub(super) fn seek_floor_for(time: f64) -> Option<Duration> {
 }
 
 pub(super) fn begin_crossfade(
-    handle: &Option<OutputStreamHandle>,
+    handle: &Option<Mixer>,
     sink: &mut Option<TrackSink>,
     fading: &mut Option<FadingOut>,
     input: TrackInput,
@@ -188,7 +188,7 @@ pub(super) fn begin_crossfade(
 }
 
 pub(super) fn install_source(
-    handle: &Option<OutputStreamHandle>,
+    handle: &Option<Mixer>,
     sink: &mut Option<TrackSink>,
     fading: &mut Option<FadingOut>,
     input: TrackInput,
@@ -229,8 +229,8 @@ pub(super) fn install_source(
 }
 
 pub(super) fn stop_playback_for_device_change(
-    output: &mut Option<OutputStream>,
-    handle: &mut Option<OutputStreamHandle>,
+    output: &mut Option<MixerDeviceSink>,
+    handle: &mut Option<Mixer>,
     sink: &mut Option<TrackSink>,
     fading: &mut Option<FadingOut>,
 ) -> bool {
@@ -240,10 +240,10 @@ pub(super) fn stop_playback_for_device_change(
     stop_fading_out(fading);
     drop(handle.take());
     drop(output.take());
-    match OutputStream::try_default() {
-        Ok((new_output, new_handle)) => {
+    match DeviceSinkBuilder::open_default_sink() {
+        Ok(new_output) => {
+            *handle = Some(new_output.mixer().clone());
             *output = Some(new_output);
-            *handle = Some(new_handle);
             true
         }
         Err(e) => {
@@ -254,7 +254,7 @@ pub(super) fn stop_playback_for_device_change(
 }
 
 pub(super) fn finish_device_change(
-    handle: &Option<OutputStreamHandle>,
+    handle: &Option<Mixer>,
     sink: &mut Option<TrackSink>,
     fading: &mut Option<FadingOut>,
     path: &str,
@@ -278,7 +278,7 @@ pub(super) fn player_thread(
     rx: mpsc::Receiver<PlayerRequest>,
     cmd_tx: mpsc::Sender<PlayerRequest>,
 ) {
-    let (out, h) = match OutputStream::try_default() {
+    let out = match DeviceSinkBuilder::open_default_sink() {
         Ok(v) => v,
         Err(e) => {
             log::warn!("audio output unavailable: {e}");
@@ -291,6 +291,7 @@ pub(super) fn player_thread(
         }
     };
 
+    let h = out.mixer().clone();
     let mut output = Some(out);
     let mut handle = Some(h);
     let mut sink: Option<TrackSink> = None;
@@ -319,10 +320,10 @@ pub(super) fn player_thread(
                             playback_generation = generation;
                             pending_resume = None;
                             if handle.is_none()
-                                && let Ok((o, h)) = OutputStream::try_default()
+                                && let Ok(o) = DeviceSinkBuilder::open_default_sink()
                             {
+                                handle = Some(o.mixer().clone());
                                 output = Some(o);
-                                handle = Some(h);
                             }
                             if handle.is_none() {
                                 let _ = reply_tx
@@ -390,10 +391,10 @@ pub(super) fn player_thread(
                         } else {
                             pending_resume = None;
                             if handle.is_none()
-                                && let Ok((o, h)) = OutputStream::try_default()
+                                && let Ok(o) = DeviceSinkBuilder::open_default_sink()
                             {
+                                handle = Some(o.mixer().clone());
                                 output = Some(o);
-                                handle = Some(h);
                             }
                             if handle.is_none() {
                                 let _ = reply_tx
