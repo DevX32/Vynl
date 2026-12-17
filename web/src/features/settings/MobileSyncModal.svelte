@@ -159,7 +159,7 @@
   }
 
   .notice.warn {
-    color: #d89a6a;
+    color: var(--amber);
   }
 
   .notice.insecure {

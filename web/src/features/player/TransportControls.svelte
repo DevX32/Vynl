@@ -164,7 +164,7 @@
   }
 
   .play-btn:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 82%, #ffffff);
+    background: color-mix(in srgb, var(--accent) 82%, var(--text));
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
   }
 

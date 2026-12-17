@@ -89,7 +89,7 @@
 </script>
 
 <div class="titlebar">
-  <div class="left" class:collapsed={!sidebarOpen}>
+  <div class="left" class:collapsed={!sidebarOpen} data-tauri-drag-region="false">
     <button
       class="nav-btn sidebar-toggle"
       aria-label={sidebarOpen ? t("playlists.collapseSidebar") : t("playlists.expandSidebar")}
@@ -134,7 +134,7 @@
 
   <Notch right={showUpdateButton ? 190 : 152} />
 
-  <div class="controls">
+  <div class="controls" data-tauri-drag-region="false">
     {#if showUpdateButton}
       <button
         class="update-btn"

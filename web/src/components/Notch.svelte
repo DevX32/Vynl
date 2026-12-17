@@ -174,10 +174,10 @@
     height: 16px;
     padding: 0;
     border-radius: 0 0 6px 6px;
-    background: linear-gradient(180deg, #111 0%, #0a0a0a 100%);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
     border-top: none;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--shadow-md);
     cursor: pointer;
   }
   .peek-dot {
@@ -196,11 +196,11 @@
     max-width: min(420px, calc(100vw - 20px));
     padding: 7px 12px 8px 10px;
     border-radius: 0 0 6px 6px;
-    background: linear-gradient(180deg, #111 0%, #0a0a0a 100%);
-    color: #f5f5f5;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--line-strong);
     border-top: none;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--shadow-md);
     cursor: pointer;
     overflow: hidden;
     font: inherit;
@@ -224,7 +224,7 @@
     width: 100%;
     height: 2px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--line-strong);
     overflow: hidden;
   }
   .bar-fill {
@@ -239,11 +239,11 @@
     width: 22px;
     height: 22px;
     flex-shrink: 0;
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--faint);
   }
   .close-btn:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    background: var(--hover-surface);
   }
   .icon {
     flex-shrink: 0;
@@ -262,7 +262,7 @@
     font-size: 12px;
     line-height: 1.35;
     font-weight: 500;
-    color: #f2f2f2;
+    color: var(--text);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     line-clamp: 3;

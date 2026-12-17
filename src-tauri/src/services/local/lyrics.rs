@@ -439,11 +439,12 @@ async fn fetch_all_providers(lookup: &LyricsLookup) -> Option<LyricsResult> {
     let mut results: Vec<Option<LyricsResult>> = (0..5).map(|_| None).collect();
     while let Some(joined) = set.join_next().await {
         if let Ok((idx, hit)) = joined {
-            if hit.as_ref().is_some_and(|h| is_synced_kind(&h.kind)) {
-                set.abort_all();
-                return hit;
-            }
             results[idx] = hit;
+        }
+    }
+    for idx in [0, 4, 1, 2, 3] {
+        if results[idx].as_ref().is_some_and(|h| is_synced_kind(&h.kind)) {
+            return results[idx].take();
         }
     }
     for idx in [0, 4, 1, 2, 3] {
@@ -542,18 +543,26 @@ fn score_hit(hit: &Hit, lookup: &LyricsLookup) -> i32 {
     let lookup_title = normalize_meta(&lookup.title);
     let lookup_artist = normalize_meta(&lookup.artist);
 
-    let title_match = if title_lower == lookup_title {
-        10
-    } else if title_lower.contains(&lookup_title) || lookup_title.contains(&title_lower) {
-        5
+    let title_match = if !lookup_title.is_empty() && !title_lower.is_empty() {
+        if title_lower == lookup_title {
+            10
+        } else if title_lower.contains(&lookup_title) || lookup_title.contains(&title_lower) {
+            5
+        } else {
+            0
+        }
     } else {
         0
     };
 
-    let artist_match = if artist_lower == lookup_artist {
-        10
-    } else if artist_lower.contains(&lookup_artist) || lookup_artist.contains(&artist_lower) {
-        5
+    let artist_match = if !lookup_artist.is_empty() && !artist_lower.is_empty() {
+        if artist_lower == lookup_artist {
+            10
+        } else if artist_lower.contains(&lookup_artist) || lookup_artist.contains(&artist_lower) {
+            5
+        } else {
+            0
+        }
     } else {
         0
     };
@@ -572,16 +581,14 @@ fn score_hit(hit: &Hit, lookup: &LyricsLookup) -> i32 {
         _ => 0,
     };
 
-    let total = title_match + artist_match + duration_match;
-    if title_match == 10
-        && artist_match == 10
-        && !lookup_title.is_empty()
-        && !lookup_artist.is_empty()
-    {
-        total.max(10)
-    } else {
-        total
+    if !lookup_title.is_empty() && title_match == 0 {
+        return -100;
     }
+    if !lookup_artist.is_empty() && artist_match == 0 {
+        return -100;
+    }
+
+    title_match + artist_match + duration_match
 }
 
 async fn do_fetch_lrclib(lookup: &LyricsLookup) -> Option<LyricsResult> {

@@ -67,11 +67,11 @@
   {/if}
   <div class="stage">
     {#if getLyricsOpen()}
-      <div class="stage-pane" in:fade={{ duration: 180 }} out:fade={{ duration: 120 }}>
+      <div class="stage-pane" in:fade={{ duration: 180, delay: 120 }} out:fade={{ duration: 120 }}>
         <LyricsPage onclose={closeLyrics} fullscreen={true} />
       </div>
     {:else}
-      <div class="stage-pane" in:fade={{ duration: 180 }} out:fade={{ duration: 120 }}>
+      <div class="stage-pane" in:fade={{ duration: 180, delay: 120 }} out:fade={{ duration: 120 }}>
         <NowPlayingArt
           current={track}
           playing={getIsTrackPlaying()}

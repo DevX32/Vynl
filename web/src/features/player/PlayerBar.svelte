@@ -82,7 +82,11 @@
   }
 
   function openLyrics(): void {
-    if (!active) onOpenPlayer();
+    if (!active) {
+      onOpenPlayer();
+      if (!getLyricsOpen()) toggleLyrics();
+      return;
+    }
     toggleLyrics();
   }
 

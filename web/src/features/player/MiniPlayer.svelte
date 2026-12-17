@@ -1106,13 +1106,13 @@
 
   .radial-btn.main {
     border-color: transparent;
-    background: color-mix(in srgb, var(--accent) 88%, #000);
+    background: color-mix(in srgb, var(--accent) 88%, var(--bg));
     color: var(--accent-text);
   }
 
   .radial-btn.main:hover:not(:disabled) {
     color: var(--accent-text);
-    background: color-mix(in srgb, var(--accent) 82%, #fff);
+    background: color-mix(in srgb, var(--accent) 82%, var(--text));
     border-color: transparent;
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
   }

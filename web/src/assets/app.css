@@ -36,7 +36,7 @@
   --surface-solid: #131317;
   --text: #cad3f5;
   --dim: #a5adcb;
-  --faint: #9399b2;
+  --faint: #8087a2;
   --line: rgba(202, 211, 245, 0.03);
   --line-strong: rgba(202, 211, 245, 0.07);
   --accent: #8685ef;
@@ -324,7 +324,7 @@ select {
 }
 
 .page-play-btn:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 82%, #ffffff);
+  background: color-mix(in srgb, var(--accent) 82%, var(--text));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
@@ -390,7 +390,7 @@ select {
 }
 
 .play-big:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 82%, #ffffff);
+  background: color-mix(in srgb, var(--accent) 82%, var(--text));
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
