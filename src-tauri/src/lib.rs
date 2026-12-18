@@ -82,28 +82,6 @@ fn register_aumid() {
     unsafe {
         SetCurrentProcessExplicitAppUserModelID(wide.as_ptr());
     }
-
-    {
-        use winreg::RegKey;
-        use winreg::enums::*;
-
-        let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        if let Ok((key, _)) = hkcu.create_subkey_with_flags(
-            format!("Software\\Classes\\AppUserModelId\\{APP_USER_MODEL_ID}"),
-            KEY_ALL_ACCESS | KEY_CREATE_SUB_KEY,
-        ) {
-            let _ = key.set_value("DisplayName", &"Vynl".to_string());
-            if let Some(dir) = dirs::data_dir() {
-                let dir = dir.join("vynl");
-                if std::fs::create_dir_all(&dir).is_ok() {
-                    let icon = dir.join("vynl.ico");
-                    if std::fs::write(&icon, include_bytes!("../icons/icon.ico")).is_ok() {
-                        let _ = key.set_value("IconUri", &icon.to_string_lossy().to_string());
-                    }
-                }
-            }
-        }
-    }
 }
 
 pub fn sync_launch_at_startup(app: &tauri::AppHandle, enabled: bool) {

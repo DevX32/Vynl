@@ -10,7 +10,7 @@ import {
   getCatalogueTrack,
   getCatalogueTracks,
 } from "./catalogue.svelte";
-import { hydrateTaste, recordTastePlay } from "./taste.svelte";
+import { recordTastePlay } from "./taste.svelte";
 import { recordStatPlay } from "./stats.svelte";
 import { isSameSong } from "@lib/util/format";
 import type { LoopMode } from "./player.svelte";
@@ -498,7 +498,7 @@ export function updateTime(time: number, forcePersist = false): void {
 }
 
 export function updatePlaying(playing: boolean): void {
-  if (!_state) return;
+  if (!_state || _state.playing === playing) return;
   _state = { ..._state, playing };
   syncRpc(true);
   persistNowPlaying();
@@ -513,6 +513,10 @@ export function patchNowPlaying(
   >,
 ): void {
   if (!_state) return;
+  const changed = (Object.keys(patch) as (keyof typeof patch)[]).some(
+    (k) => _state![k] !== patch[k],
+  );
+  if (!changed) return;
   _state = { ..._state, ...patch };
   syncRpc(true);
   persistNowPlaying();
@@ -587,7 +591,7 @@ function refreshQueues(): void {
     changed = true;
   }
 
-  if (changed) flushNowPlaying();
+  if (changed) persistNowPlaying();
 }
 
 onLibraryChanged(() => {
@@ -598,7 +602,7 @@ export function addToQueue(path: string): void {
   if (jamGuestLocked()) return;
   if (!hasPath(_userQueue, path)) {
     _userQueue = [..._userQueue, path];
-    flushNowPlaying();
+    persistNowPlaying();
   }
 }
 
@@ -606,7 +610,7 @@ export function addToQueueFront(path: string): void {
   if (jamGuestLocked()) return;
   if (!hasPath(_userQueue, path)) {
     _userQueue = [path, ..._userQueue];
-    flushNowPlaying();
+    persistNowPlaying();
   }
 }
 
@@ -616,7 +620,7 @@ export function removeFromUserQueue(path: string): void {
   const next = [..._userQueue];
   next.splice(idx, 1);
   _userQueue = next;
-  flushNowPlaying();
+  persistNowPlaying();
 }
 
 function findContextSlot(path: string): number {
@@ -637,7 +641,7 @@ export function removeFromContextQueue(path: string): void {
     next.splice(idx, 1);
     _contextQueue = next;
     if (idx < _contextIndex) _contextIndex -= 1;
-    flushNowPlaying();
+    persistNowPlaying();
   }
   if (inUpcoming) {
     _shuffleUpcoming = _shuffleUpcoming.filter((queued) => normPath(queued) !== t);
@@ -649,7 +653,7 @@ export function reorderUserQueue(fromPath: string, toPath: string): void {
   const to = pathIndex(_userQueue, toPath);
   if (from === to || from < 0 || to < 0) return;
   _userQueue = moveItem(_userQueue, from, to);
-  flushNowPlaying();
+  persistNowPlaying();
 }
 
 export function reorderContextQueue(fromPath: string, toPath: string): void {
@@ -673,7 +677,7 @@ export function reorderContextQueue(fromPath: string, toPath: string): void {
       : to < currentIndex
         ? currentIndex + 1
         : currentIndex;
-  flushNowPlaying();
+  persistNowPlaying();
 }
 
 export function pickNextId(
@@ -900,24 +904,19 @@ export function clearNowPlaying(): void {
 export function clearUserQueue(): void {
   if (_userQueue.length === 0) return;
   _userQueue = [];
-  flushNowPlaying();
+  persistNowPlaying();
 }
 
 export async function restoreNowPlaying(): Promise<{
   id: string;
   queue: string[];
 } | null> {
-  const [saved] = await Promise.all([
-    vynl.loadNowPlaying().catch((error) => {
-      console.warn("restoreNowPlaying load failed:", error);
-      return null;
-    }),
-    whenLibraryLoaded(),
-  ]);
-  void hydrateTaste().catch((error) => {
-    console.warn("hydrateTaste restore failed:", error);
+  const saved = await vynl.loadNowPlaying().catch((error) => {
+    console.warn("restoreNowPlaying load failed:", error);
+    return null;
   });
   if (!saved) return null;
+  await whenLibraryLoaded();
   const track = findTrackById(saved.id) ?? findTrackByPath(saved.path);
   if (!track) {
     if (getLibrary().length > 0 || getCatalogueTracks().length > 0) {

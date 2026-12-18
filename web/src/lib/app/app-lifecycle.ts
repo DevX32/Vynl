@@ -11,7 +11,7 @@ import { wasOnboarded } from "./onboarding.svelte";
 import { initAppUpdate } from "@state/app-update.svelte";
 import { refreshPlaylists } from "@state/playlists.svelte";
 
-const SPLASH_MIN_MS = 2500;
+const SPLASH_MIN_MS = 800;
 const splashReady = Date.now();
 
 export function hideSplash(minMs: number = SPLASH_MIN_MS): void {
@@ -92,6 +92,7 @@ export function setupApp(opts: {
   void (async () => {
     const pendingControl = await vynl.peekPendingControlAction().catch(() => null);
     if (pendingControl) return;
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
     await getCurrentWindow().show().catch(() => {});
   })();
 

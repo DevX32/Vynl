@@ -27,6 +27,9 @@ fn apply_hardware_acceleration() {
         let Ok(raw) = std::fs::read_to_string(path) else {
             continue;
         };
+        if !raw.contains("\"hardwareAcceleration\"") {
+            return;
+        }
         let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) else {
             continue;
         };

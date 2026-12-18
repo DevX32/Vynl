@@ -6330,7 +6330,6 @@ dependencies = [
  "urlencoding",
  "uuid 1.29.3",
  "vynlmusic",
- "winreg",
  "zip",
 ]
 

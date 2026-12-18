@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import HomePage from "../home/HomePage.svelte";
   import LibraryPage from "../playlists/LibraryPage.svelte";
   import CataloguePage from "../catalogue/CataloguePage.svelte";
@@ -19,23 +20,36 @@
   } = $props();
 
   const catalogue = $derived(catalogueRoute(page));
+  let libVisited = $state(false);
+  let plVisited = $state(false);
+  let lastCatalogue = $state(untrack(() => catalogue));
+  $effect(() => {
+    if (page === "library") libVisited = true;
+    if (page === "playlist") plVisited = true;
+    if (catalogue) lastCatalogue = catalogue;
+  });
 </script>
 
 <div class="page-wrap" class:bleed={page === "player"}>
-  <div class="page-inner" class:hidden={page !== "library"}>
-    <LibraryPage active={page === "library"} />
-  </div>
-  <div class="page-inner" class:hidden={page !== "playlist"}>
-    <PlaylistDetail />
-  </div>
+  {#if libVisited}
+    <div class="page-inner" class:hidden={page !== "library"}>
+      <LibraryPage active={page === "library"} />
+    </div>
+  {/if}
+  {#if plVisited}
+    <div class="page-inner" class:hidden={page !== "playlist"}>
+      <PlaylistDetail />
+    </div>
+  {/if}
+  {#if lastCatalogue}
+    <div class="page-inner" class:hidden={!catalogue}>
+      <CataloguePage route={catalogue ?? lastCatalogue} {onNavigate} />
+    </div>
+  {/if}
 
   {#if page === "home"}
     <div class="page-inner">
       <HomePage {onNavigate} />
-    </div>
-  {:else if catalogue}
-    <div class="page-inner">
-      <CataloguePage route={catalogue} {onNavigate} />
     </div>
   {:else if page === "player"}
     <div class="page-inner">
