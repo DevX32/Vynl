@@ -178,34 +178,63 @@ pub fn unregister_global_media_keys(app: tauri::AppHandle) {
     let _ = app.global_shortcut().unregister_all();
 }
 
+fn create_main_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
+    if let Some(win) = app.get_webview_window("main") {
+        return Some(win);
+    }
+    let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+        .title("Vynl")
+        .inner_size(1600.0, 900.0)
+        .min_inner_size(900.0, 600.0)
+        .center()
+        .resizable(true)
+        .maximizable(true)
+        .decorations(false)
+        .theme(Some(tauri::Theme::Dark))
+        .transparent(true)
+        .visible(false)
+        .on_page_load(|webview, payload| {
+            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                let _ = webview.show();
+                let _ = webview.unminimize();
+                let _ = webview.set_focus();
+            }
+        })
+        .build()
+        .ok()?;
+    apply_window_effects(&win);
+    Some(win)
+}
+
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
+        let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
         return;
     }
+    let _ = create_main_window(app);
+}
 
-    let builder =
-        tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-            .title("Vynl")
-            .inner_size(1600.0, 900.0)
-            .min_inner_size(900.0, 600.0)
-            .center()
-            .resizable(true)
-            .maximizable(true)
-            .decorations(false)
-            .theme(Some(tauri::Theme::Dark))
-            .transparent(true)
-            .visible(true);
-
-    match builder.build() {
-        Ok(win) => {
-            apply_window_effects(&win);
-            let _ = win.show();
-            let _ = win.set_focus();
-        }
-        Err(error) => log::error!("could not recreate main window: {error}"),
+fn create_mini_window(app: &tauri::AppHandle) {
+    if app.get_webview_window("mini").is_some() {
+        return;
     }
+    let _ = tauri::WebviewWindowBuilder::new(app, "mini", tauri::WebviewUrl::App("index.html#mini".into()))
+        .title("Vynl")
+        .inner_size(240.0, 240.0)
+        .min_inner_size(240.0, 240.0)
+        .resizable(false)
+        .maximizable(false)
+        .decorations(false)
+        .theme(Some(tauri::Theme::Dark))
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible(false)
+        .focused(false)
+        .transparent(true)
+        .shadow(false)
+        .build();
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -230,14 +259,23 @@ fn take_pending_control_action() -> Option<ControlAction> {
         .take()
 }
 
+#[tauri::command]
+fn peek_pending_control_action() -> Option<ControlAction> {
+    PENDING_CONTROL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+}
+
 fn parse_control_url(raw: &str) -> Option<ControlAction> {
     let rest = raw
         .strip_prefix("vynl://control/")
         .or_else(|| raw.strip_prefix("vynl://control?"))
-        .or_else(|| raw.strip_prefix("vynl://control"))?;
+        .or_else(|| raw.strip_prefix("vynl://control"))
+        .or_else(|| raw.strip_prefix("vynl://"))?;
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
     let action = path.trim_matches('/').to_ascii_lowercase();
-    if action.is_empty() {
+    if action.is_empty() || action == "pair" {
         return None;
     }
     let mut value = None;
@@ -314,9 +352,12 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            show_main_window(app);
-            if let Some(url) = argv.iter().find(|a| a.starts_with("vynl://")) {
-                handle_vynl_url(app, url, false);
+            let url = argv.iter().find(|a| a.starts_with("vynl://")).map(|s| s.to_string());
+            if !url.as_deref().is_some_and(|u| parse_control_url(u).is_some()) {
+                show_main_window(app);
+            }
+            if let Some(url) = url {
+                handle_vynl_url(app, &url, false);
             }
         }))
         .plugin(tauri_plugin_deep_link::init())
@@ -339,6 +380,12 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            create_mini_window(app.handle());
+            if let Some(win) = app.get_webview_window("main") {
+                apply_window_effects(&win);
+                let _ = win.show();
+                let _ = win.set_focus();
+            }
             if let Some(url) = std::env::args().find(|a| a.starts_with("vynl://")) {
                 handle_vynl_url(app.handle(), &url, true);
             }
@@ -355,8 +402,11 @@ pub fn run() {
                         .into_iter()
                         .find(|u| u.as_str().starts_with("vynl://"))
                     {
+                        let is_control = parse_control_url(url.as_str()).is_some();
                         handle_vynl_url(&handle, url.as_str(), false);
-                        show_main_window(&handle);
+                        if !is_control {
+                            show_main_window(&handle);
+                        }
                     }
                 });
             }
@@ -417,10 +467,6 @@ pub fn run() {
                 if let Some(cache) = dirs::cache_dir() {
                     allow(&cache);
                 }
-            }
-
-            if let Some(win) = app.get_webview_window("main") {
-                apply_window_effects(&win);
             }
 
             crate::services::app::tools::remove_unused_binaries(&user_data);
@@ -524,6 +570,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             take_pending_control_action,
+            peek_pending_control_action,
             commands::search_tracks,
             commands::catalogue_search,
             commands::catalogue_cover,
