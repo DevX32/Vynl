@@ -22,21 +22,20 @@
 </script>
 
 <div class="page-wrap" class:bleed={page === "player"}>
+  <div class="page-inner" class:hidden={page !== "library"}>
+    <LibraryPage active={page === "library"} />
+  </div>
+  <div class="page-inner" class:hidden={page !== "playlist"}>
+    <PlaylistDetail />
+  </div>
+
   {#if page === "home"}
     <div class="page-inner">
       <HomePage {onNavigate} />
     </div>
-  {:else if page === "library"}
-    <div class="page-inner">
-      <LibraryPage active={true} />
-    </div>
   {:else if catalogue}
     <div class="page-inner">
       <CataloguePage route={catalogue} {onNavigate} />
-    </div>
-  {:else if page === "playlist"}
-    <div class="page-inner">
-      <PlaylistDetail />
     </div>
   {:else if page === "player"}
     <div class="page-inner">
@@ -63,6 +62,9 @@
   }
   .page-inner {
     height: 100%;
+  }
+  .page-inner.hidden {
+    display: none;
   }
   @container player (max-width: 620px) {
     .page-wrap.bleed {

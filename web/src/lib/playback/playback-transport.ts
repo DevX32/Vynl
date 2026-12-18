@@ -15,6 +15,7 @@ import {
   findTrackById,
   hasPath,
   pathIndex,
+  consumePendingRestoreSeek,
 } from "@state/now-playing.svelte";
 import {
   getCurrentVolume,
@@ -233,8 +234,9 @@ export function playTrack(
   retryState.failures = 0;
   cancelSeek(false);
   const gen = nextPlayGeneration(playbackPhase.crossfadePending);
-  setNowPlaying({ ...nowPlayingFromTrack(track, seekTo ?? 0), playing: true });
-  loadAndPlayNative(track.path, gen, seekTo);
+  const startAt = seekTo ?? consumePendingRestoreSeek(track.id);
+  setNowPlaying({ ...nowPlayingFromTrack(track, startAt ?? 0), playing: true });
+  loadAndPlayNative(track.path, gen, startAt);
 }
 
 async function resumeOrPlay(

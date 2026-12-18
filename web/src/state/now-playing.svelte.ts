@@ -393,7 +393,18 @@ export function nowPlayingFromTrack(track: LibraryTrack, time = 0): NowPlaying {
 
 let _playToken = $state(0);
 let _statWatch: { id: string; at: number; seconds: number; last: number } | null = null;
+let _pendingRestoreSeek: number | null = null;
 const STAT_COUNT_SEC = 30;
+
+export function consumePendingRestoreSeek(id: string): number | undefined {
+  if (_pendingRestoreSeek !== null && _state?.id === id) {
+    const t = _pendingRestoreSeek;
+    _pendingRestoreSeek = null;
+    return t > 0 ? t : undefined;
+  }
+  _pendingRestoreSeek = null;
+  return undefined;
+}
 
 export function getPlayToken(): number {
   return _playToken;
@@ -939,5 +950,6 @@ export async function restoreNowPlaying(): Promise<{
   }
   refreshQueues();
   startShuffleSession(_contextQueue, _contextIndex, saved.path);
+  if (savedTime > 0) _pendingRestoreSeek = savedTime;
   return { id: track.id, queue: saved.queue };
 }

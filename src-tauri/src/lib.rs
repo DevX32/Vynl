@@ -120,23 +120,6 @@ pub fn sync_launch_at_startup(app: &tauri::AppHandle, enabled: bool) {
     }
 }
 
-#[cfg(target_os = "windows")]
-fn apply_window_effects(window: &tauri::WebviewWindow) {
-    use window_vibrancy::{apply_acrylic, apply_blur, apply_mica};
-
-    if let Err(error) = apply_acrylic(window, Some((0, 0, 0, 0))) {
-        log::error!("acrylic unavailable: {error}");
-        if let Err(error) = apply_mica(window, Some(true)) {
-            log::error!("mica unavailable: {error}");
-            if let Err(error) = apply_blur(window, Some((0, 0, 0, 0))) {
-                log::error!("window blur unavailable: {error}");
-            }
-        }
-    }
-}
-
-#[cfg(not(target_os = "windows"))]
-fn apply_window_effects(_window: &tauri::WebviewWindow) {}
 
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn register_global_media_keys(app: tauri::AppHandle) {
@@ -191,7 +174,7 @@ fn create_main_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
         .maximizable(true)
         .decorations(false)
         .theme(Some(tauri::Theme::Dark))
-        .transparent(true)
+        .background_color(tauri::window::Color(10, 10, 10, 255))
         .visible(false)
         .on_page_load(|webview, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
@@ -202,7 +185,6 @@ fn create_main_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
         })
         .build()
         .ok()?;
-    apply_window_effects(&win);
     Some(win)
 }
 
@@ -214,27 +196,6 @@ fn show_main_window(app: &tauri::AppHandle) {
         return;
     }
     let _ = create_main_window(app);
-}
-
-fn create_mini_window(app: &tauri::AppHandle) {
-    if app.get_webview_window("mini").is_some() {
-        return;
-    }
-    let _ = tauri::WebviewWindowBuilder::new(app, "mini", tauri::WebviewUrl::App("index.html#mini".into()))
-        .title("Vynl")
-        .inner_size(240.0, 240.0)
-        .min_inner_size(240.0, 240.0)
-        .resizable(false)
-        .maximizable(false)
-        .decorations(false)
-        .theme(Some(tauri::Theme::Dark))
-        .always_on_top(true)
-        .skip_taskbar(true)
-        .visible(false)
-        .focused(false)
-        .transparent(true)
-        .shadow(false)
-        .build();
 }
 
 #[derive(Clone, serde::Serialize)]
@@ -380,12 +341,6 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
-            create_mini_window(app.handle());
-            if let Some(win) = app.get_webview_window("main") {
-                apply_window_effects(&win);
-                let _ = win.show();
-                let _ = win.set_focus();
-            }
             if let Some(url) = std::env::args().find(|a| a.starts_with("vynl://")) {
                 handle_vynl_url(app.handle(), &url, true);
             }

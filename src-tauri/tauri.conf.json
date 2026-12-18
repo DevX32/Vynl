@@ -22,7 +22,8 @@
         "maximizable": true,
         "decorations": false,
         "theme": "Dark",
-        "transparent": true,
+        "backgroundColor": "#0a0a0a",
+        "transparent": false,
         "visible": false
       },
       {
@@ -37,11 +38,12 @@
         "maximizable": false,
         "decorations": false,
         "theme": "Dark",
+        "backgroundColor": "#0a0a0a",
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "visible": false,
         "focus": false,
-        "transparent": true,
+        "transparent": false,
         "shadow": false
       }
     ],
