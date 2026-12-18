@@ -38,12 +38,11 @@
         "maximizable": false,
         "decorations": false,
         "theme": "Dark",
-        "backgroundColor": "#0a0a0a",
         "alwaysOnTop": true,
         "skipTaskbar": true,
         "visible": false,
         "focus": false,
-        "transparent": false,
+        "transparent": true,
         "shadow": false
       }
     ],

@@ -98,7 +98,6 @@ pub fn sync_launch_at_startup(app: &tauri::AppHandle, enabled: bool) {
     }
 }
 
-
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 fn register_global_media_keys(app: tauri::AppHandle) {
     use crate::commands::types::MediaControlAction;
@@ -143,26 +142,27 @@ fn create_main_window(app: &tauri::AppHandle) -> Option<tauri::WebviewWindow> {
     if let Some(win) = app.get_webview_window("main") {
         return Some(win);
     }
-    let win = tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
-        .title("Vynl")
-        .inner_size(1600.0, 900.0)
-        .min_inner_size(900.0, 600.0)
-        .center()
-        .resizable(true)
-        .maximizable(true)
-        .decorations(false)
-        .theme(Some(tauri::Theme::Dark))
-        .background_color(tauri::window::Color(10, 10, 10, 255))
-        .visible(false)
-        .on_page_load(|webview, payload| {
-            if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
-                let _ = webview.show();
-                let _ = webview.unminimize();
-                let _ = webview.set_focus();
-            }
-        })
-        .build()
-        .ok()?;
+    let win =
+        tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into()))
+            .title("Vynl")
+            .inner_size(1600.0, 900.0)
+            .min_inner_size(900.0, 600.0)
+            .center()
+            .resizable(true)
+            .maximizable(true)
+            .decorations(false)
+            .theme(Some(tauri::Theme::Dark))
+            .background_color(tauri::window::Color(10, 10, 10, 255))
+            .visible(false)
+            .on_page_load(|webview, payload| {
+                if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                    let _ = webview.show();
+                    let _ = webview.unminimize();
+                    let _ = webview.set_focus();
+                }
+            })
+            .build()
+            .ok()?;
     Some(win)
 }
 
@@ -224,8 +224,24 @@ fn parse_control_url(raw: &str) -> Option<ControlAction> {
             continue;
         };
         match k {
-            "value" | "level" | "position" | "ms" => value = v.parse::<f64>().ok(),
-            "q" | "query" => q = Some(url_decode(v)),
+            "value" | "level" | "position" | "ms" | "minutes" | "min" => {
+                if let Ok(n) = v.parse::<f64>() {
+                    value = Some(n);
+                } else {
+                    q = Some(url_decode(v));
+                }
+            }
+            "q" | "query" | "mode" | "state" | "id" | "target" | "to" | "name" => {
+                q = Some(url_decode(v))
+            }
+            "off" => {
+                let val = url_decode(v);
+                q = Some(if val == "1" || val.eq_ignore_ascii_case("true") {
+                    "off".to_string()
+                } else {
+                    val
+                });
+            }
             _ => {}
         }
     }
@@ -291,8 +307,14 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            let url = argv.iter().find(|a| a.starts_with("vynl://")).map(|s| s.to_string());
-            if !url.as_deref().is_some_and(|u| parse_control_url(u).is_some()) {
+            let url = argv
+                .iter()
+                .find(|a| a.starts_with("vynl://"))
+                .map(|s| s.to_string());
+            if !url
+                .as_deref()
+                .is_some_and(|u| parse_control_url(u).is_some())
+            {
                 show_main_window(app);
             }
             if let Some(url) = url {

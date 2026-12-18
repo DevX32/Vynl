@@ -12,8 +12,8 @@
     ListMusic,
     Plus,
   } from "lucide-svelte";
-  import { getAllWebviewWindows } from "@tauri-apps/api/webviewWindow";
   import { listen } from "@tauri-apps/api/event";
+  import { getMiniOpen, syncMiniWindowState, toggleMiniWindow } from "@lib/app/mini-window.svelte";
   import { MINI_CLOSED_EVENT } from "@lib/app/mini-sync";
   import { getCurrentTrack, getCurrentTime } from "@state/now-playing.svelte";
   import {
@@ -51,31 +51,13 @@
 
   const current = $derived(getCurrentTrack());
   let seekDur = $derived(current?.duration ?? 0);
-  let miniOpen = $state(false);
+  const miniOpen = $derived(getMiniOpen());
   let pickerTarget = $state<CatalogueTrack | null>(null);
   let pickerBusy = $state(false);
 
   async function toggleMini(): Promise<void> {
     try {
-      const windows = await getAllWebviewWindows();
-      const win = windows.find((w) => w.label === "mini");
-      if (!win) return;
-      const visible = await win.isVisible();
-      if (visible) {
-        await win.hide();
-        miniOpen = false;
-        const main = windows.find((w) => w.label === "main");
-        if (main) await main.unminimize();
-        return;
-      }
-      await win.show();
-      await win.setFocus();
-      const main = windows.find((w) => w.label === "main");
-      if (main) {
-        const minimized = await main.isMinimized();
-        if (!minimized) await main.minimize();
-      }
-      miniOpen = true;
+      await toggleMiniWindow();
     } catch (e) {
       console.warn("mini toggle failed:", e);
     }
@@ -169,11 +151,12 @@
     applyVolume();
     applySpeed();
     applyReplayGain();
+    void syncMiniWindowState();
 
     let disposed = false;
     let offMini: (() => void) | null = null;
     void listen(MINI_CLOSED_EVENT, () => {
-      miniOpen = false;
+      void syncMiniWindowState();
     }).then((fn) => {
       if (disposed) fn();
       else offMini = fn;

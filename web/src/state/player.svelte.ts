@@ -189,11 +189,16 @@ export function onLyricsChange(fn: () => void): () => void {
   };
 }
 
-export function toggleMute(): void {
-  _muted = !_muted;
-  lsSet("vynl.muted", _muted ? "1" : "0");
+export function setMuted(muted: boolean): void {
+  if (_muted === muted) return;
+  _muted = muted;
+  lsSet("vynl.muted", muted ? "1" : "0");
   _onMuteChange.forEach((fn) => fn());
   _onVolumeChange.forEach((fn) => fn());
+}
+
+export function toggleMute(): void {
+  setMuted(!_muted);
 }
 
 export function setShuffle(enabled: boolean): void {
@@ -208,11 +213,16 @@ export function toggleShuffle(): void {
   setShuffle(!_shuffle);
 }
 
+export function setLoop(mode: LoopMode): void {
+  if (_loop === mode) return;
+  _loop = mode;
+  lsSet("vynl.loop", mode);
+  _onLoopChange.forEach((fn) => fn());
+}
+
 export function toggleLoop(): void {
   const i = LOOP_CYCLE.indexOf(_loop);
-  _loop = LOOP_CYCLE[(i + 1) % LOOP_CYCLE.length];
-  lsSet("vynl.loop", _loop);
-  _onLoopChange.forEach((fn) => fn());
+  setLoop(LOOP_CYCLE[(i + 1) % LOOP_CYCLE.length]);
 }
 
 export function toggleLyrics(): void {

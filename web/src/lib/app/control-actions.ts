@@ -1,11 +1,30 @@
 import { listen } from "@tauri-apps/api/event";
-import { next, prev, pausePlayback, toggle, seekToTime, seekOffset } from "@lib/playback/playback.svelte";
-import { setVolume, toggleMute, toggleShuffle, toggleLoop } from "@state/player.svelte";
-import { getIsTrackPlaying, requestPlay } from "@state/now-playing.svelte";
+import {
+  next,
+  prev,
+  pausePlayback,
+  toggle,
+  seekToTime,
+  seekOffset,
+  setVolumeAt,
+} from "@lib/playback/playback.svelte";
+import { toggleMiniWindow } from "@lib/app/mini-window.svelte";
+import {
+  toggleMute,
+  toggleShuffle,
+  toggleLoop,
+  setMuted,
+  setShuffle,
+  setLoop,
+  toggleLyrics,
+  type LoopMode,
+} from "@state/player.svelte";
+import { getIsTrackPlaying, requestPlay, addToQueue } from "@state/now-playing.svelte";
 import { getLibrary } from "@state/library.svelte";
 import { vynl } from "@lib/api/vynl";
 import { cataloguePath } from "@lib/api/catalogue";
 import { getCurrentPlaylists, refreshPlaylistMeta, tracksOf } from "@state/playlists.svelte";
+import { cancelSleepTimer, sleepAtEndOfTrack, startSleepTimer } from "@state/sleep-timer.svelte";
 
 type ControlAction = {
   action: string;
@@ -15,6 +34,106 @@ type ControlAction = {
 
 function clamp01(n: number): number {
   return Math.max(0, Math.min(1, n));
+}
+
+function parseBool(v: unknown): boolean | null {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "number") return v !== 0;
+  if (typeof v !== "string") return null;
+  const s = v.trim().toLowerCase();
+  if (["1", "true", "on", "yes"].includes(s)) return true;
+  if (["0", "false", "off", "no"].includes(s)) return false;
+  return null;
+}
+
+function looksLikeLocalPath(s: string): boolean {
+  return /^[a-zA-Z]:[\\/]/.test(s) || s.startsWith("\\\\") || s.startsWith("/");
+}
+
+function bestLocalTrack(query: string) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return null;
+  const scored = getLibrary()
+    .map((t) => {
+      const title = t.title.toLowerCase();
+      const hay = `${title} ${t.artist.toLowerCase()}`.trim();
+      let score = 0;
+      if (title === needle) score = 100;
+      else if (hay === needle) score = 95;
+      else if (title.startsWith(needle)) score = 80;
+      else if (hay.startsWith(needle)) score = 70;
+      else if (title.includes(needle)) score = 60;
+      else if (hay.includes(needle)) score = 50;
+      else {
+        const words = needle.split(/\s+/).filter(Boolean);
+        if (words.length > 0 && words.every((w) => hay.includes(w))) score = 40;
+      }
+      return { t, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score || a.t.title.localeCompare(b.t.title));
+  return scored[0]?.t ?? null;
+}
+
+function parseLoop(v: unknown): LoopMode | null {
+  if (typeof v !== "string") return null;
+  const s = v.trim().toLowerCase();
+  if (s === "off" || s === "all" || s === "one") return s;
+  return null;
+}
+
+function actionText(a: ControlAction): string {
+  return typeof a.query === "string" && a.query.trim() ? a.query.trim() : "";
+}
+
+
+async function playById(raw: string): Promise<void> {
+  const id = raw.trim();
+  if (!id) return;
+  const local = getLibrary().find((t) => t.id === id || t.path === id);
+  if (local) {
+    requestPlay(local.id, [local.path]);
+    return;
+  }
+  if (looksLikeLocalPath(id)) {
+    requestPlay(id, [id]);
+    return;
+  }
+  const vid = id.startsWith("vynl:catalogue:") ? id.slice("vynl:catalogue:".length) : id;
+  requestPlay(vid, [cataloguePath(vid)]);
+}
+
+async function queueSongByQuery(query: string): Promise<void> {
+  const q = query.trim();
+  if (!q) return;
+  const local = bestLocalTrack(q);
+  if (local) {
+    addToQueue(local.path);
+    return;
+  }
+  try {
+    const results = await vynl.catalogueSearch(q);
+    const top = results.songs[0];
+    if (top) addToQueue(cataloguePath(top.id));
+  } catch (e) {
+    console.warn("control action queue failed:", e);
+  }
+}
+
+async function queueById(raw: string): Promise<void> {
+  const id = raw.trim();
+  if (!id) return;
+  const local = getLibrary().find((t) => t.id === id || t.path === id);
+  if (local) {
+    addToQueue(local.path);
+    return;
+  }
+  if (looksLikeLocalPath(id)) {
+    addToQueue(id);
+    return;
+  }
+  const vid = id.startsWith("vynl:catalogue:") ? id.slice("vynl:catalogue:".length) : id;
+  addToQueue(cataloguePath(vid));
 }
 
 async function playLocalPlaylistByName(name: string): Promise<boolean> {
@@ -53,29 +172,7 @@ async function playQuery(query: string): Promise<void> {
   if (!q) return;
 
   if (kind === "song") {
-    const tracks = getLibrary();
-    const needle = q.toLowerCase();
-    const scored = tracks
-      .map((t) => {
-        const title = t.title.toLowerCase();
-        const artist = t.artist.toLowerCase();
-        const hay = `${title} ${artist}`.trim();
-        let score = 0;
-        if (title === needle) score = 100;
-        else if (hay === needle) score = 95;
-        else if (title.startsWith(needle)) score = 80;
-        else if (hay.startsWith(needle)) score = 70;
-        else if (title.includes(needle)) score = 60;
-        else if (hay.includes(needle)) score = 50;
-        else {
-          const words = needle.split(/\s+/).filter(Boolean);
-          if (words.length > 0 && words.every((w) => hay.includes(w))) score = 40;
-        }
-        return { t, score };
-      })
-      .filter((x) => x.score > 0)
-      .sort((a, b) => b.score - a.score || a.t.title.localeCompare(b.t.title));
-    const best = scored[0]?.t;
+    const best = bestLocalTrack(q);
     if (best) {
       requestPlay(best.id, [best.path]);
       return;
@@ -147,24 +244,45 @@ function handleControl(a: ControlAction): void {
       prev();
       break;
     case "mute":
-    case "toggle-mute":
-      toggleMute();
+    case "toggle-mute": {
+      const v = parseBool(actionText(a)) ?? (typeof a.value === "number" ? a.value !== 0 : null);
+      if (v === null) toggleMute();
+      else setMuted(v);
       break;
+    }
     case "shuffle":
-    case "toggle-shuffle":
-      toggleShuffle();
+    case "toggle-shuffle": {
+      const v = parseBool(actionText(a)) ?? (typeof a.value === "number" ? a.value !== 0 : null);
+      if (v === null) toggleShuffle();
+      else setShuffle(v);
       break;
+    }
     case "loop":
     case "toggle-loop":
-    case "repeat":
-      toggleLoop();
+    case "repeat": {
+      const mode = parseLoop(actionText(a));
+      if (mode) setLoop(mode);
+      else toggleLoop();
+      break;
+    }
+    case "lyrics":
+    case "toggle-lyrics":
+      toggleLyrics();
+      break;
+    case "fullscreen":
+    case "toggle-fullscreen":
+      document.dispatchEvent(new CustomEvent("vynl:toggle-fullscreen"));
+      break;
+    case "mini":
+    case "toggle-mini":
+      void toggleMiniWindow().catch((e) => console.warn("mini toggle failed:", e));
       break;
     case "volume":
     case "set-volume":
     case "setvolume": {
       if (typeof a.value !== "number" || !Number.isFinite(a.value)) break;
       const v = a.value > 1 ? a.value / 100 : a.value;
-      setVolume(clamp01(v));
+      setVolumeAt(v);
       break;
     }
     case "seek":
@@ -186,6 +304,49 @@ function handleControl(a: ControlAction): void {
     case "play-song":
     case "playsong": {
       if (typeof a.query === "string" && a.query.trim()) playQuery(a.query);
+      break;
+    }
+    case "play-id":
+    case "playid":
+    case "play-track":
+    case "playtrack": {
+      const id = actionText(a) || (typeof a.value === "number" ? String(a.value) : "");
+      if (id) void playById(id);
+      break;
+    }
+    case "queue":
+    case "enqueue":
+    case "add-to-queue": {
+      const idOrQuery = actionText(a);
+      if (!idOrQuery) break;
+      const local = getLibrary().find((t) => t.id === idOrQuery || t.path === idOrQuery);
+      if (local || idOrQuery.startsWith("vynl:catalogue:") || /^[A-Za-z0-9_-]{11}$/.test(idOrQuery)) {
+        void queueById(idOrQuery);
+      } else {
+        void queueSongByQuery(idOrQuery);
+      }
+      break;
+    }
+    case "queue-id":
+    case "queueid": {
+      const id = actionText(a) || (typeof a.value === "number" ? String(a.value) : "");
+      if (id) void queueById(id);
+      break;
+    }
+    case "sleep":
+    case "sleep-timer": {
+      const mode = actionText(a).toLowerCase();
+      if (mode === "off" || mode === "cancel" || mode === "none") {
+        cancelSleepTimer();
+        break;
+      }
+      if (mode === "end" || mode === "end-of-track" || a.value === -1) {
+        sleepAtEndOfTrack();
+        break;
+      }
+      if (typeof a.value === "number" && Number.isFinite(a.value) && a.value > 0) {
+        startSleepTimer(a.value);
+      }
       break;
     }
     default:
