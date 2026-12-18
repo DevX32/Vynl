@@ -112,6 +112,11 @@ export const vynl = {
     value?: number | null;
     query?: string | null;
   } | null> => cmd("take_pending_control_action"),
+  peekPendingControlAction: (): Promise<{
+    action: string;
+    value?: number | null;
+    query?: string | null;
+  } | null> => cmd("peek_pending_control_action"),
 
   getTools: (): Promise<ToolStatus[]> => cmd("get_tools"),
 

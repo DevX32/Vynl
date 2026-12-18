@@ -89,9 +89,11 @@ export function setupApp(opts: {
     return () => {};
   }
 
-  void getCurrentWindow()
-    .show()
-    .catch(() => {});
+  void (async () => {
+    const pendingControl = await vynl.peekPendingControlAction().catch(() => null);
+    if (pendingControl) return;
+    await getCurrentWindow().show().catch(() => {});
+  })();
 
   let offConsole: (() => void) | undefined;
   let consoleDisposed = false;
