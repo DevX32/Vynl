@@ -1697,13 +1697,14 @@ dependencies = [
 [[package]]
 name = "vynlmusic"
 version = "0.1.0"
-source = "git+https://github.com/DevX32/vynlmusic-rs?branch=main#7df22eda5c24857a8bf4b23f8975ba3e4f8e84ed"
+source = "git+https://github.com/DevX32/vynlmusic-rs?branch=main#8eb6dd55f4c731aadd4d6a7a405ef4f1eb092ed9"
 dependencies = [
  "anyhow",
  "async-trait",
  "base64 0.22.1",
  "bytes",
  "cookie_store",
+ "hyper-util",
  "log",
  "rand 0.9.5",
  "regex-lite",
