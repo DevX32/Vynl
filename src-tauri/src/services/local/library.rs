@@ -154,20 +154,24 @@ fn probe_via_lofty(file: &Path) -> ProbeResult {
             .map(|s| s.to_string())
             .filter(|s| !s.trim().is_empty());
         result.lyrics = lyrics;
-        if let Some(pic) = t.pictures().first() {
-            let mime = pic
-                .mime_type()
-                .map(|m| m.as_str().to_string())
-                .unwrap_or_else(|| "image/jpeg".to_string());
-            let codec = if mime.contains("png") {
-                "png"
-            } else if mime.contains("webp") {
-                "webp"
-            } else {
-                "jpeg"
-            };
-            result.pic_codec = Some(codec.to_string());
-        }
+    }
+    let pic = tagged_file
+        .tags()
+        .iter()
+        .find_map(|tag| tag.pictures().first());
+    if let Some(pic) = pic {
+        let mime = pic
+            .mime_type()
+            .map(|m| m.as_str().to_string())
+            .unwrap_or_else(|| "image/jpeg".to_string());
+        let codec = if mime.contains("png") {
+            "png"
+        } else if mime.contains("webp") {
+            "webp"
+        } else {
+            "jpeg"
+        };
+        result.pic_codec = Some(codec.to_string());
     }
     let dur = tagged_file.properties().duration();
     if dur.as_secs_f64() > 0.0 {
@@ -217,6 +221,18 @@ fn extract_or_cache_cover(
         let _ = fs::remove_file(&dest);
     }
 
+    None
+}
+
+fn find_cached_cover_file(user_data_dir: &Path, hash: &str) -> Option<String> {
+    for dir in covers_search_dirs(user_data_dir) {
+        for ext in ["jpg", "png", "webp"] {
+            let dest = dir.join(format!("{hash}.{ext}"));
+            if dest.is_file() && dest.metadata().map(|m| m.len() > 0).unwrap_or(false) {
+                return Some(dest.to_string_lossy().to_string());
+            }
+        }
+    }
     None
 }
 
@@ -502,6 +518,15 @@ fn scan_library_incremental_unlocked(
                 }
                 if track.source_url.is_none() {
                     track.source_url = source_map.get(&path_str).cloned();
+                }
+                match track.cover.as_deref() {
+                    Some(cover) if !Path::new(cover).is_file() => {
+                        track.cover = find_cached_cover_file(user_data_dir, &track.id);
+                    }
+                    None => {
+                        track.cover = find_cached_cover_file(user_data_dir, &track.id);
+                    }
+                    _ => {}
                 }
                 cached_tracks.push(track);
                 continue;

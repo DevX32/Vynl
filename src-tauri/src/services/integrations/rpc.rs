@@ -1,4 +1,4 @@
-use discord_rich_presence::activity::{Activity, ActivityType, Assets, Button, Timestamps};
+use discord_rich_presence::activity::{Activity, ActivityType, Assets, Timestamps};
 use discord_rich_presence::{DiscordIpc, DiscordIpcClient};
 use once_cell::sync::Lazy;
 use std::sync::{Mutex, mpsc};
@@ -162,6 +162,49 @@ fn normalize_cover(cover: &str) -> Option<String> {
     Some(normalized)
 }
 
+fn youtube_id(s: &str) -> Option<String> {
+    let id = s.trim();
+    let ok = id.len() >= 6
+        && id.len() <= 20
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    ok.then(|| id.to_string())
+}
+
+fn youtube_id_from_source(url: &str) -> Option<String> {
+    let parsed = reqwest::Url::parse(url).ok()?;
+    let host = parsed.host_str()?.to_ascii_lowercase();
+    if host == "youtu.be" {
+        return youtube_id(parsed.path_segments()?.next()?);
+    }
+    if matches!(
+        host.as_str(),
+        "www.youtube.com" | "youtube.com" | "music.youtube.com" | "m.youtube.com"
+    ) {
+        if let Some(v) = parsed
+            .query_pairs()
+            .find(|(k, _)| k == "v")
+            .map(|(_, v)| v.to_string())
+        {
+            return youtube_id(&v);
+        }
+        let mut segs = parsed.path_segments()?;
+        let first = segs.next()?;
+        if matches!(first, "shorts" | "embed" | "v") {
+            return youtube_id(segs.next()?);
+        }
+    }
+    None
+}
+
+fn youtube_cover(source_url: Option<&str>, id: Option<&str>) -> Option<String> {
+    let vid = source_url
+        .and_then(youtube_id_from_source)
+        .or_else(|| id.and_then(youtube_id));
+    vid.map(|id| format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
+}
+
 fn truncate(s: &str, max: usize) -> String {
     if s.chars().count() <= max {
         s.to_string()
@@ -226,7 +269,11 @@ fn build_activity(p: &RpcPresence) -> Activity<'static> {
         }
     }
 
-    let public_cover = p.cover.as_deref().and_then(normalize_cover);
+    let public_cover = p
+        .cover
+        .as_deref()
+        .and_then(normalize_cover)
+        .or_else(|| youtube_cover(p.source_url.as_deref(), p.id.as_deref()));
     let has_cover = public_cover.is_some();
     let img = public_cover.unwrap_or_else(|| "vynl".to_string());
     let mut assets = Assets::new().large_image(img);
@@ -238,8 +285,6 @@ fn build_activity(p: &RpcPresence) -> Activity<'static> {
         assets = assets.large_text(truncate(&p.album, 128));
     }
     activity = activity.assets(assets);
-
-    activity = activity.buttons(vec![Button::new("Vynl", "https://github.com/DevX32/Vynl")]);
 
     activity
 }
