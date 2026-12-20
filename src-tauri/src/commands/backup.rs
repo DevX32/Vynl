@@ -28,7 +28,7 @@ fn backup_track_meta(index: usize, track: &export::ExportedTrack) -> TrackMeta {
         album: track.album.clone(),
         year: track.year,
         duration: Some(track.duration),
-        cover: None,
+        cover: track.cover.clone(),
         track_number: track.track_number,
         url: track.source_url.clone().unwrap_or_default(),
     }
@@ -80,7 +80,7 @@ fn stream_track(track: &export::ExportedTrack) -> Option<CatalogueTrack> {
             id: None,
         }),
         duration: Some(track.duration),
-        cover: None,
+        cover: track.cover.clone(),
         explicit: false,
     })
 }
@@ -290,16 +290,17 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
                     .get(old_path)
                     .copied()
                     .or_else(|| by_video_id.get(&id).copied());
-                let (title, artist, album, duration) = meta
+                let (title, artist, album, duration, cover) = meta
                     .map(|m| {
                         (
                             m.title.clone(),
                             m.artist.clone(),
                             m.album.clone(),
                             m.duration,
+                            m.cover.clone(),
                         )
                     })
-                    .unwrap_or_else(|| (id.clone(), String::new(), String::new(), 0.0));
+                    .unwrap_or_else(|| (id.clone(), String::new(), String::new(), 0.0, None));
                 streams.push(CatalogueTrack {
                     id,
                     title,
@@ -313,7 +314,7 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
                         id: None,
                     }),
                     duration: Some(duration),
-                    cover: None,
+                    cover,
                     explicit: false,
                 });
             } else if let Some(meta) = track_meta_by_file.get(old_path).copied()

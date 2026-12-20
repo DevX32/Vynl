@@ -297,6 +297,8 @@ pub struct LibraryTrack {
     pub added_at: Option<u64>,
     #[serde(default)]
     pub source_url: Option<String>,
+    #[serde(default)]
+    pub cover_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

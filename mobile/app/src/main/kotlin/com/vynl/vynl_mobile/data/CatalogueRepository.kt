@@ -15,8 +15,14 @@ class CatalogueRepository {
             }
             .getOrElse { """{"error":"catalogue unavailable"}""" }
 
+    private fun JSONObject.requireOk() {
+        val error = optStringOrNull("error")
+        if (!error.isNullOrBlank()) throw java.io.IOException(error)
+    }
+
     suspend fun search(query: String): CatalogueResults = withContext(Dispatchers.IO) {
         val body = JSONObject(nativeCall { CatalogueBridge.nativeSearch(query) })
+        body.requireOk()
         CatalogueResults(
             songs = parseTracks(body.optJSONArray("songs")),
             albums = parseAlbums(body.optJSONArray("albums")),
@@ -26,6 +32,7 @@ class CatalogueRepository {
 
     suspend fun album(id: String): CatalogueAlbumDetail = withContext(Dispatchers.IO) {
         val body = JSONObject(nativeCall { CatalogueBridge.nativeAlbum(id) })
+        body.requireOk()
         val album = body.optJSONObject("album") ?: JSONObject()
         CatalogueAlbumDetail(
             album = parseAlbum(album),
@@ -36,6 +43,7 @@ class CatalogueRepository {
 
     suspend fun artist(id: String): CatalogueArtistDetail = withContext(Dispatchers.IO) {
         val body = JSONObject(nativeCall { CatalogueBridge.nativeArtist(id) })
+        body.requireOk()
         CatalogueArtistDetail(
             id = body.optString("id", ""),
             name = body.optString("name", "Unknown"),
@@ -48,6 +56,7 @@ class CatalogueRepository {
 
     suspend fun playlist(id: String): CataloguePlaylistDetail = withContext(Dispatchers.IO) {
         val body = JSONObject(nativeCall { CatalogueBridge.nativePlaylist(id) })
+        body.requireOk()
         val playlist = body.optJSONObject("playlist") ?: JSONObject()
         CataloguePlaylistDetail(
             playlist = parsePlaylist(playlist),
@@ -57,6 +66,7 @@ class CatalogueRepository {
 
     suspend fun stream(id: String): StreamAddress = withContext(Dispatchers.IO) {
         val body = JSONObject(nativeCall { CatalogueBridge.nativeStream(id) })
+        body.requireOk()
         StreamAddress(
             url = body.optString("url", ""),
             mime = body.optString("mime", ""),
@@ -65,6 +75,7 @@ class CatalogueRepository {
 
     suspend fun taste(seeds: List<String>): List<CatalogueTrack> = withContext(Dispatchers.IO) {
         val body = JSONObject(nativeCall { CatalogueBridge.nativeTaste(JSONArray(seeds).toString()) })
+        body.requireOk()
         parseTracks(body.optJSONArray("tracks"))
     }
 

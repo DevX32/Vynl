@@ -236,6 +236,82 @@ fn find_cached_cover_file(user_data_dir: &Path, hash: &str) -> Option<String> {
     None
 }
 
+fn youtube_cover_url(source_url: &str) -> Option<String> {
+    let raw = source_url.trim();
+    let lower = raw.to_ascii_lowercase();
+    let id = if lower.contains("youtu.be/") {
+        raw.split("youtu.be/")
+            .nth(1)?
+            .split(['?', '#', '/'])
+            .next()?
+    } else if lower.contains("youtube.com/") {
+        if let Some(v) = raw.split("v=").nth(1) {
+            v.split(['&', '#', '?', '/']).next()?
+        } else {
+            let path = raw.split("youtube.com/").nth(1)?;
+            let mut parts = path
+                .split(['?', '#'])
+                .next()?
+                .split('/')
+                .filter(|s| !s.is_empty());
+            let first = parts.next()?;
+            if matches!(first, "shorts" | "embed" | "v") {
+                parts.next()?
+            } else {
+                return None;
+            }
+        }
+    } else {
+        return None;
+    };
+    let id = id.trim();
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        || !(6..=20).contains(&id.len())
+    {
+        return None;
+    }
+    Some(format!("https://i.ytimg.com/vi/{id}/hqdefault.jpg"))
+}
+
+fn fetch_missing_cover(
+    track_id: &str,
+    user_data_dir: &Path,
+    cover_url: Option<&str>,
+    source_url: Option<&str>,
+) -> Option<String> {
+    if let Some(existing) = find_cached_cover_file(user_data_dir, track_id) {
+        return Some(existing);
+    }
+    let url = cover_url
+        .filter(|u| u.starts_with("https://"))
+        .map(str::to_string)
+        .or_else(|| source_url.and_then(youtube_cover_url))?;
+    let covers_dir = user_data_dir.join("covers");
+    let _ = std::fs::create_dir_all(&covers_dir);
+    let out = covers_dir.join(format!("{track_id}.jpg"));
+    let bytes = tauri::async_runtime::block_on(async {
+        let client = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .ok()?;
+        let resp = client
+            .get(&url)
+            .header(reqwest::header::USER_AGENT, "Mozilla/5.0")
+            .send()
+            .await
+            .ok()?;
+        if !resp.status().is_success() {
+            return None;
+        }
+        let bytes = resp.bytes().await.ok()?;
+        (bytes.len() >= 1000).then_some(bytes)
+    })?;
+    std::fs::write(&out, &bytes).ok()?;
+    Some(out.to_string_lossy().to_string())
+}
+
 pub fn remove_cached_cover(user_data_dir: &Path, track_id: Option<&str>, scan_path: &str) {
     let mtime_ms = file_meta(Path::new(scan_path)).0;
     let candidates = [
@@ -297,6 +373,7 @@ fn fallback_track(
     file: &Path,
     added_at_hint: Option<u64>,
     source_url_hint: Option<String>,
+    cover_url_hint: Option<String>,
 ) -> LibraryTrack {
     let (mtime_ms, created_ms, size) = file_meta(file);
     let added_at_ms = resolve_added_at(added_at_hint, created_ms, mtime_ms);
@@ -331,6 +408,7 @@ fn fallback_track(
         size: Some(size),
         added_at: Some(added_at_ms),
         source_url: source_url_hint,
+        cover_url: cover_url_hint,
     }
 }
 
@@ -339,17 +417,35 @@ fn probe_file(
     user_data_dir: &Path,
     added_at_hint: Option<u64>,
     source_url_hint: Option<String>,
+    cover_url_hint: Option<String>,
 ) -> LibraryTrack {
-    let fallback = fallback_track(file, added_at_hint, source_url_hint);
+    let fallback = fallback_track(file, added_at_hint, source_url_hint, cover_url_hint);
     let fallback_title = fallback.title.clone();
     let hash = fallback.id.clone();
     let p = probe_via_lofty(file);
 
     if p.duration.is_none() && p.title.is_none() && p.artist.is_none() {
+        let mut fallback = fallback;
+        if fallback.cover.is_none() {
+            fallback.cover = fetch_missing_cover(
+                &hash,
+                user_data_dir,
+                fallback.cover_url.as_deref(),
+                fallback.source_url.as_deref(),
+            );
+        }
         return fallback;
     }
 
-    let cover = extract_or_cache_cover(file, &hash, p.pic_codec.as_deref(), user_data_dir);
+    let cover =
+        extract_or_cache_cover(file, &hash, p.pic_codec.as_deref(), user_data_dir).or_else(|| {
+            fetch_missing_cover(
+                &hash,
+                user_data_dir,
+                fallback.cover_url.as_deref(),
+                fallback.source_url.as_deref(),
+            )
+        });
 
     let duration = p
         .duration
@@ -384,6 +480,7 @@ fn probe_file(
         size: fallback.size,
         added_at: fallback.added_at,
         source_url: fallback.source_url,
+        cover_url: fallback.cover_url,
     }
 }
 
@@ -410,6 +507,18 @@ pub fn load_source_map(user_data_dir: &Path) -> HashMap<String, String> {
     serde_json::from_str(&data).unwrap_or_default()
 }
 
+fn cover_url_map_path(user_data_dir: &Path) -> PathBuf {
+    user_data_dir.join("library_cover_urls.json")
+}
+
+pub fn load_cover_url_map(user_data_dir: &Path) -> HashMap<String, String> {
+    let path = cover_url_map_path(user_data_dir);
+    let Ok(data) = fs::read_to_string(path) else {
+        return HashMap::new();
+    };
+    serde_json::from_str(&data).unwrap_or_default()
+}
+
 static SOURCE_MAP_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 pub fn record_source_url(user_data_dir: &Path, track_path: &Path, source_url: &str) {
@@ -424,6 +533,21 @@ pub fn record_source_url(user_data_dir: &Path, track_path: &Path, source_url: &s
         source_url.to_string(),
     );
     let path = source_map_path(user_data_dir);
+    let _ = crate::services::common::util::write_json_compact(&path, &map);
+}
+
+pub fn record_cover_url(user_data_dir: &Path, track_path: &Path, cover_url: &str) {
+    if cover_url.trim().is_empty() {
+        return;
+    }
+    let lock = SOURCE_MAP_LOCK.get_or_init(|| Mutex::new(()));
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    let mut map = load_cover_url_map(user_data_dir);
+    map.insert(
+        track_path.to_string_lossy().to_string(),
+        cover_url.to_string(),
+    );
+    let path = cover_url_map_path(user_data_dir);
     let _ = crate::services::common::util::write_json_compact(&path, &map);
 }
 
@@ -489,6 +613,7 @@ fn scan_library_incremental_unlocked(
 
     let files = list_audio_files(output_dir);
     let source_map = load_source_map(user_data_dir);
+    let cover_url_map = load_cover_url_map(user_data_dir);
 
     let existing_map: HashMap<&str, &LibraryTrack> = existing
         .unwrap_or_default()
@@ -497,7 +622,8 @@ fn scan_library_incremental_unlocked(
         .collect();
 
     let mut cached_tracks: Vec<LibraryTrack> = Vec::new();
-    let mut files_to_probe: Vec<(PathBuf, Option<u64>, Option<String>)> = Vec::new();
+    let mut files_to_probe: Vec<(PathBuf, Option<u64>, Option<String>, Option<String>)> =
+        Vec::new();
 
     for file in &files {
         let path_str = file.to_string_lossy().to_string();
@@ -519,6 +645,9 @@ fn scan_library_incremental_unlocked(
                 if track.source_url.is_none() {
                     track.source_url = source_map.get(&path_str).cloned();
                 }
+                if track.cover_url.is_none() {
+                    track.cover_url = cover_url_map.get(&path_str).cloned();
+                }
                 match track.cover.as_deref() {
                     Some(cover) if !Path::new(cover).is_file() => {
                         track.cover = find_cached_cover_file(user_data_dir, &track.id);
@@ -527,6 +656,14 @@ fn scan_library_incremental_unlocked(
                         track.cover = find_cached_cover_file(user_data_dir, &track.id);
                     }
                     _ => {}
+                }
+                if track.cover.is_none() {
+                    track.cover = fetch_missing_cover(
+                        &track.id,
+                        user_data_dir,
+                        track.cover_url.as_deref(),
+                        track.source_url.as_deref(),
+                    );
                 }
                 cached_tracks.push(track);
                 continue;
@@ -537,7 +674,10 @@ fn scan_library_incremental_unlocked(
         let source_url_hint = cached
             .and_then(|c| c.source_url.clone())
             .or_else(|| source_map.get(&path_str).cloned());
-        files_to_probe.push((file.clone(), added_at_hint, source_url_hint));
+        let cover_url_hint = cached
+            .and_then(|c| c.cover_url.clone())
+            .or_else(|| cover_url_map.get(&path_str).cloned());
+        files_to_probe.push((file.clone(), added_at_hint, source_url_hint, cover_url_hint));
     }
 
     let mut probed: Vec<LibraryTrack> = Vec::with_capacity(files_to_probe.len());
@@ -549,14 +689,17 @@ fn scan_library_incremental_unlocked(
     for chunk in files_to_probe.chunks(batch_size) {
         std::thread::scope(|s| {
             let mut handles = Vec::with_capacity(chunk.len());
-            for (file, added_at_hint, source_url_hint) in chunk {
+            for (file, added_at_hint, source_url_hint, cover_url_hint) in chunk {
                 let ud = user_data_dir.to_path_buf();
                 let f = file.clone();
                 let hint = *added_at_hint;
                 let source_url = source_url_hint.clone();
-                handles.push(s.spawn(move || probe_file(&f, &ud, hint, source_url)));
+                let cover_url = cover_url_hint.clone();
+                handles.push(s.spawn(move || probe_file(&f, &ud, hint, source_url, cover_url)));
             }
-            for ((file, added_at_hint, source_url_hint), handle) in chunk.iter().zip(handles) {
+            for ((file, added_at_hint, source_url_hint, cover_url_hint), handle) in
+                chunk.iter().zip(handles)
+            {
                 match handle.join() {
                     Ok(track) => probed.push(track),
                     Err(_) => {
@@ -568,6 +711,7 @@ fn scan_library_incremental_unlocked(
                             file,
                             *added_at_hint,
                             source_url_hint.clone(),
+                            cover_url_hint.clone(),
                         ));
                     }
                 }

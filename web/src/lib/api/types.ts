@@ -236,6 +236,7 @@ export interface LibraryTrack {
   mtime?: number | null;
   addedAt?: number | null;
   sourceUrl?: string | null;
+  coverUrl?: string | null;
 }
 
 export type Page =
@@ -377,6 +378,7 @@ export interface NowPlaying {
   time: number;
   lyrics: string | null;
   sourceUrl?: string | null;
+  coverUrl?: string | null;
 }
 
 export interface NowPlayingState {

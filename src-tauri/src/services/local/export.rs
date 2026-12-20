@@ -30,6 +30,8 @@ pub struct ExportedTrack {
     pub file: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub added_at: Option<u64>,
 }
@@ -83,6 +85,13 @@ fn exported_track(track: &LibraryTrack, source_url: Option<String>) -> ExportedT
         format: track.ext.clone(),
         file: track.path.clone(),
         source_url,
+        cover: track.cover_url.clone().or_else(|| {
+            track
+                .cover
+                .as_ref()
+                .filter(|c| c.starts_with("https://"))
+                .cloned()
+        }),
         added_at: track.added_at,
     }
 }
@@ -103,6 +112,7 @@ fn exported_stream_track(track: &crate::catalogue::types::CatalogueTrack) -> Exp
         format: "stream".to_string(),
         file: format!("catalogue://{id}"),
         source_url: Some(format!("https://music.youtube.com/watch?v={id}")),
+        cover: track.cover.clone(),
         added_at: None,
     }
 }

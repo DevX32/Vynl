@@ -183,5 +183,9 @@ pub(super) async fn move_tagged_to_output(
     if let Some(url) = used_url {
         crate::services::local::library::record_source_url(user_data_dir, final_path, url);
     }
+    let cover_url = track.cover.as_deref().or(collection.cover.as_deref());
+    if let Some(url) = cover_url {
+        crate::services::local::library::record_cover_url(user_data_dir, final_path, url);
+    }
     Ok(())
 }

@@ -346,6 +346,36 @@ export function setContextQueue(
 
 let lastRpc = 0;
 
+function rpcCover(
+  cover: string | null,
+  sourceUrl: string | null | undefined,
+  coverUrl?: string | null,
+): string | null {
+  if (cover && /^https?:\/\//i.test(cover)) return cover;
+  if (coverUrl && /^https?:\/\//i.test(coverUrl)) return coverUrl;
+  const raw = sourceUrl?.trim();
+  if (!raw) return cover;
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, "");
+    let id = "";
+    if (host === "youtu.be") id = u.pathname.split("/").filter(Boolean)[0] ?? "";
+    else if (host.endsWith("youtube.com")) {
+      id = u.searchParams.get("v") ?? "";
+      if (!id) {
+        const parts = u.pathname.split("/").filter(Boolean);
+        if (parts[0] === "shorts" || parts[0] === "embed" || parts[0] === "v") id = parts[1] ?? "";
+      }
+    }
+    if (/^[A-Za-z0-9_-]{6,20}$/.test(id)) {
+      const cat = getCatalogueTrack(id);
+      if (cat?.cover && /^https?:\/\//i.test(cat.cover)) return cat.cover;
+      return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+    }
+  } catch {}
+  return cover;
+}
+
 function syncRpc(force = false): void {
   const now = Date.now();
   if (!force && now - lastRpc < RPC_THROTTLE) return;
@@ -365,7 +395,7 @@ function syncRpc(force = false): void {
       duration: _state.duration,
       time: _currentTime,
       playing: _state.playing,
-      cover: _state.cover,
+      cover: rpcCover(_state.cover, _state.sourceUrl, _state.coverUrl),
       sourceUrl: _state.sourceUrl ?? null,
     })
     .catch((error) => {
@@ -388,6 +418,7 @@ export function nowPlayingFromTrack(track: LibraryTrack, time = 0): NowPlaying {
     lyrics: track.lyrics ?? null,
     cover: track.cover ?? null,
     sourceUrl: track.sourceUrl ?? null,
+    coverUrl: track.coverUrl ?? null,
   };
 }
 
