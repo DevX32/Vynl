@@ -621,9 +621,9 @@ fn scan_library_incremental_unlocked(
         .map(|t| (t.path.as_str(), t))
         .collect();
 
+    type ProbeEntry = (PathBuf, Option<u64>, Option<String>, Option<String>);
     let mut cached_tracks: Vec<LibraryTrack> = Vec::new();
-    let mut files_to_probe: Vec<(PathBuf, Option<u64>, Option<String>, Option<String>)> =
-        Vec::new();
+    let mut files_to_probe: Vec<ProbeEntry> = Vec::new();
 
     for file in &files {
         let path_str = file.to_string_lossy().to_string();

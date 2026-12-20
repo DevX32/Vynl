@@ -15,6 +15,12 @@
   let recapOpen = $state(false);
 
   const maxHour = $derived(summary ? Math.max(...summary.hours, 1) : 1);
+  const peakLabel = $derived.by(() => {
+    const h = summary?.peakHour ?? -1;
+    if (h < 0) return "--:--";
+    const hour = h % 12 || 12;
+    return `${hour} ${h < 12 ? "AM" : "PM"}`;
+  });
 
   function fmtDay(date: string): string {
     const [year, month, day] = date.split("-").map(Number);
@@ -126,7 +132,7 @@
                   <span class="slot" class:peak={hour === summary.peakHour}>
                     <span
                       class="bar"
-                      style:height={`${Math.max(3, (count / maxHour) * 100)}%`}
+                      style:height={`${count > 0 ? Math.max(3, (count / maxHour) * 100) : 0}%`}
                       title={`${String(hour).padStart(2, "0")}:00 ⌁ ${count}`}
                     ></span>
                   </span>
@@ -143,11 +149,7 @@
             <div class="facts">
               <div class="fact">
                 <span class="fact-label mono">{t("stats.recapHour")}</span>
-                <span class="fact-value display">
-                  {summary.peakHour >= 0
-                    ? String(summary.peakHour).padStart(2, "0") + ":00"
-                    : "--:--"}
-                </span>
+                <span class="fact-value display">{peakLabel}</span>
               </div>
               {#if summary.busiestDay}
                 <div class="fact">

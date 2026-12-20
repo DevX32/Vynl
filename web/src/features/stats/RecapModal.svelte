@@ -1034,7 +1034,9 @@
       <div class="time-grid">
         <div class="time-card">
           <span class="time-big display">
-            {summary.peakHour >= 0 ? `${String(summary.peakHour).padStart(2, "0")}:00` : "--:--"}
+            {summary.peakHour >= 0
+              ? `${summary.peakHour % 12 || 12} ${summary.peakHour < 12 ? "AM" : "PM"}`
+              : "--:--"}
           </span>
           <span class="time-label mono">{t("stats.recapHour")}</span>
         </div>
@@ -1057,7 +1059,7 @@
           <div class="bar-wrap">
             <div
               class="bar"
-              style="height:{Math.max(4, (count / max) * 100)}%"
+              style="height:{count > 0 ? Math.max(4, (count / max) * 100) : 0}%"
               class:peak={h === summary.peakHour}
             ></div>
           </div>

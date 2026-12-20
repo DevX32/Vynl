@@ -622,28 +622,9 @@
 
   @container player (max-width: 960px) {
     .player-bar {
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: auto auto;
-      row-gap: 8px;
-      column-gap: 14px;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 0.9fr);
+      column-gap: 10px;
       padding: 14px 20px;
-    }
-
-    .now-group {
-      grid-column: 1;
-      grid-row: 1;
-    }
-
-    .bar-right {
-      grid-column: 2;
-      grid-row: 1;
-    }
-
-    .center-stack {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      max-width: none;
-      margin-top: 2px;
     }
   }
 
@@ -715,6 +696,19 @@
 
     .mini-kicker {
       letter-spacing: 0.16em;
+    }
+
+    .now-actions {
+      display: none;
+    }
+
+    .time {
+      min-width: 24px;
+      font-size: 9px;
+    }
+
+    .seek-group {
+      gap: 6px;
     }
   }
 </style>

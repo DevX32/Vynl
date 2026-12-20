@@ -281,8 +281,8 @@ fn build_activity(p: &RpcPresence) -> Activity<'static> {
     if has_cover {
         assets = assets.small_image("vynl").small_text("Vynl");
     }
-    if !p.album.is_empty() {
-        assets = assets.large_text(truncate(&p.album, 128));
+    if !p.title.is_empty() {
+        assets = assets.large_text(truncate(&p.title, 128));
     }
     activity = activity.assets(assets);
 
