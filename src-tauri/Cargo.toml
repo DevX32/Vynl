@@ -1,6 +1,6 @@
 [package]
 name = "vynl"
-version = "2.1.0"
+version = "2.2.0"
 description = "Music Player"
 authors = ["Vynl"]
 edition = "2024"
