@@ -81,11 +81,9 @@ pub(super) async fn add_to_playlist(
         );
         let mut picks = HashMap::new();
         picks.insert(video_id.to_string(), 0i64);
-        let mut first = settings.clone();
-        first.overwrite = true;
         acquisition::download_collection_queued(
             collection.clone(),
-            first,
+            settings.clone(),
             user_data,
             app.clone(),
             DownloadOpts {
@@ -103,11 +101,9 @@ pub(super) async fn add_to_playlist(
             && crate::services::local::history::HistoryLookup::load(user_data)
                 .has_downloaded_same_song(&meta.title, &meta.artist)
         {
-            let mut force = settings.clone();
-            force.overwrite = true;
             acquisition::download_collection_queued(
                 collection,
-                force,
+                settings.clone(),
                 user_data,
                 app.clone(),
                 DownloadOpts {

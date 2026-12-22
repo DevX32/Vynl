@@ -47,8 +47,14 @@ pub(super) fn normalize_playlist(mut pl: Playlist) -> Playlist {
         pl.name = "Untitled".into();
     }
     let mut seen_paths: HashSet<String> = HashSet::new();
-    pl.paths
-        .retain(|p| !p.is_empty() && seen_paths.insert(p.clone()));
+    pl.paths.retain(|p| {
+        let key = if p.starts_with(CATALOGUE_PREFIX) {
+            p.clone()
+        } else {
+            util::norm_path_key(p)
+        };
+        !p.is_empty() && seen_paths.insert(key)
+    });
     pl.streams
         .retain(|track| seen_paths.contains(&format!("{CATALOGUE_PREFIX}{}", track.id)));
     let now = util::now_ms();

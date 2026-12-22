@@ -343,6 +343,15 @@ pub fn run() {
         .setup(|app| {
             app.manage(commands::AppState::default());
             app.manage(crate::services::system::update::UpdateState::default());
+
+            let startup_user_data = app.path().app_data_dir().unwrap_or_default();
+            let startup_settings =
+                crate::services::system::settings::get_settings(&startup_user_data);
+            {
+                let state = app.state::<commands::AppState>();
+                let mut guard = state.settings.lock().unwrap_or_else(|e| e.into_inner());
+                *guard = Some(startup_settings);
+            }
             app.manage(crate::services::integrations::media_controls::start(
                 app.handle().clone(),
             ));

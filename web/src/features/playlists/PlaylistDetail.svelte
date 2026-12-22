@@ -88,7 +88,25 @@
         )
       : currentTracks,
   );
-  const failedTracks = $derived(pl ? getFailedTracks(pl.id) : []);
+  const storedFailedTracks = $derived(pl ? getFailedTracks(pl.id) : []);
+  const failedTracks = $derived(
+    storedFailedTracks.filter(
+      (failed) =>
+        !library.some(
+          (track) =>
+            track.title.trim().toLowerCase() === failed.title.trim().toLowerCase() &&
+            track.artist.trim().toLowerCase() === failed.artist.trim().toLowerCase(),
+        ),
+    ),
+  );
+
+  $effect(() => {
+    const id = pl?.id;
+    if (!id) return;
+    if (storedFailedTracks.length > 0 && failedTracks.length !== storedFailedTracks.length) {
+      untrack(() => setFailedTracks(id, failedTracks));
+    }
+  });
   const failedHits = $derived(
     needle
       ? failedTracks.filter((f) => matchesQuery(needle, `${f.title} ${f.artist}`.toLowerCase()))

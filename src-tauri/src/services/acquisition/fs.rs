@@ -123,12 +123,16 @@ pub(super) fn deduplicate_tracks(
     let mut deduped: Vec<TrackMeta> = Vec::new();
     let mut skipped = 0;
     for track in tracks {
-        let key = format!(
-            "{}||{}||{}",
-            normalize(&track.title),
-            normalize(&track.artist),
-            track.track_number.map_or("".to_string(), |n| n.to_string())
-        );
+        let source_key = normalize(&track.url);
+        let key = if !source_key.is_empty() {
+            format!("url||{}", source_key)
+        } else {
+            format!(
+                "song||{}||{}",
+                normalize(&track.title),
+                normalize(&track.artist)
+            )
+        };
         if !seen_keys.insert(key) {
             emit_track(
                 app_handle,

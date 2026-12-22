@@ -167,6 +167,22 @@ async fn do_import(
     let mut picked: Vec<CatalogueTrack> = Vec::with_capacity(stream_tracks.len());
     let mut unmatched: Vec<UnmatchedImport> = Vec::new();
     let mut seen_video_ids: HashSet<String> = HashSet::with_capacity(stream_tracks.len());
+    let mut existing_local_tracks: Vec<TrackMeta> = Vec::new();
+    let settings = crate::commands::load_settings(&app)?;
+    let output = std::path::Path::new(&settings.output_dir);
+    let existing = acquisition::existing_song_paths(output, &user_data);
+
+    let mut stream_tracks = stream_tracks;
+    stream_tracks.retain(|track| {
+        if let Some(path) = acquisition::find_song_in_paths(&existing, track) {
+            let mut local = track.clone();
+            local.url = path.to_string_lossy().to_string();
+            existing_local_tracks.push(local);
+            false
+        } else {
+            true
+        }
+    });
 
     if direct_picks {
         for (index, track) in stream_tracks.iter().enumerate() {
@@ -215,11 +231,11 @@ async fn do_import(
         }
     }
 
-    if picked.is_empty() && local_tracks.is_empty() {
+    if picked.is_empty() && local_tracks.is_empty() && existing_local_tracks.is_empty() {
         return Err("None of the tracks could be matched to a streamable source.".into());
     }
 
-    let mut matched = picked.len() as u64;
+    let mut matched = (picked.len() + existing_local_tracks.len()) as u64;
     let total = collection.tracks.len() as u64;
 
     crate::services::common::progress::emit("save", 1, 3);
@@ -266,6 +282,8 @@ async fn do_import(
         };
     }
 
+    let mut local_tracks = local_tracks;
+    local_tracks.extend(existing_local_tracks);
     for lt in &local_tracks {
         match playlists::add_local_replacing_stream(&user_data, &playlist.id, &lt.url, "") {
             Ok(updated) => {

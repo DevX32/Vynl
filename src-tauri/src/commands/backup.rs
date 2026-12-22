@@ -270,7 +270,9 @@ pub async fn restore_backup(
         next.global_media_keys = settings.global_media_keys;
         let _ = crate::services::system::settings::set_settings(&user_data, next.clone());
         {
-            let state = app.state::<super::AppState>();
+            let state = app
+                .try_state::<super::AppState>()
+                .ok_or("Settings not initialized".to_string())?;
             let mut guard = state.settings.lock().map_err(|e| e.to_string())?;
             *guard = Some(next.clone());
         }
@@ -382,8 +384,20 @@ pub async fn restore_backup(
 
     let mut queued_count = 0usize;
     if options.tracks && !queued.is_empty() {
-        let mut seen = std::collections::HashSet::new();
-        queued.retain(|t| seen.insert(t.url.clone()));
+        let mut seen_urls = std::collections::HashSet::new();
+        let mut seen_songs = std::collections::HashSet::new();
+        queued.retain(|t| {
+            let url = t.url.trim().to_lowercase();
+            if !url.is_empty() {
+                return seen_urls.insert(url);
+            }
+            let song = format!(
+                "{}||{}",
+                t.title.trim().to_lowercase(),
+                t.artist.trim().to_lowercase()
+            );
+            seen_songs.insert(song)
+        });
         queued_count = queued.len();
 
         let mut matches: HashMap<String, Vec<SearchCandidate>> = HashMap::new();
@@ -407,14 +421,7 @@ pub async fn restore_backup(
             }
         }
 
-        let mut download_settings = settings.clone();
-        let lookup = history::HistoryLookup::load(&user_data);
-        if queued
-            .iter()
-            .any(|t| lookup.has_downloaded_same_song(&t.title, &t.artist))
-        {
-            download_settings.overwrite = true;
-        }
+        let download_settings = settings.clone();
 
         let collection = Collection {
             kind: CollectionKind::Playlist,

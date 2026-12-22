@@ -56,14 +56,20 @@ pub(crate) fn user_data_dir(app: &AppHandle) -> Result<std::path::PathBuf, Strin
 }
 
 pub(crate) fn output_dir_from_settings(app: &AppHandle) -> Result<PathBuf, String> {
-    let state = app.state::<AppState>();
-    let guard = state.settings.lock().map_err(|e| e.to_string())?;
-    guard
-        .as_ref()
-        .map(|s| PathBuf::from(&s.output_dir))
-        .filter(|p| !p.as_os_str().is_empty())
-        .or_else(dirs::audio_dir)
-        .ok_or_else(|| "No output directory is configured".to_string())
+    if let Some(state) = app.try_state::<AppState>() {
+        let guard = state.settings.lock().map_err(|e| e.to_string())?;
+        if let Some(s) = guard.as_ref()
+            && !s.output_dir.is_empty()
+        {
+            return Ok(PathBuf::from(&s.output_dir));
+        }
+    }
+    let user_data = user_data_dir(app)?;
+    let settings = crate::services::system::settings::get_settings(&user_data);
+    if !settings.output_dir.is_empty() {
+        return Ok(PathBuf::from(settings.output_dir));
+    }
+    dirs::audio_dir().ok_or_else(|| "No output directory is configured".to_string())
 }
 
 fn canonicalize_in_output(file: &str, canonical_output: &Path) -> Result<PathBuf, String> {
@@ -136,9 +142,14 @@ pub(crate) fn require_deletable_path(file: &str, app: &AppHandle) -> Result<Path
 }
 
 pub(crate) fn load_settings(app: &AppHandle) -> Result<Settings, String> {
-    let state = app.state::<AppState>();
-    let guard = state.settings.lock().map_err(|e| e.to_string())?;
-    guard.clone().ok_or("Settings not initialized".into())
+    if let Some(state) = app.try_state::<AppState>() {
+        let guard = state.settings.lock().map_err(|e| e.to_string())?;
+        if let Some(settings) = guard.as_ref() {
+            return Ok(settings.clone());
+        }
+    }
+    let user_data = user_data_dir(app)?;
+    Ok(crate::services::system::settings::get_settings(&user_data))
 }
 
 #[tauri::command]

@@ -5,14 +5,19 @@ use super::{AppState, output_dir_from_settings, user_data_dir};
 
 #[tauri::command]
 pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
-    let state = app.state::<AppState>();
-    let mut guard = state.settings.lock().map_err(|e| e.to_string())?;
-    if let Some(ref s) = *guard {
-        return Ok(s.clone());
+    if let Some(state) = app.try_state::<AppState>() {
+        let guard = state.settings.lock().map_err(|e| e.to_string())?;
+        if let Some(ref s) = *guard {
+            return Ok(s.clone());
+        }
     }
     let user_data = user_data_dir(&app)?;
     let s = crate::services::system::settings::get_settings(&user_data);
-    *guard = Some(s.clone());
+    if let Some(state) = app.try_state::<AppState>()
+        && let Ok(mut guard) = state.settings.lock()
+    {
+        *guard = Some(s.clone());
+    }
     Ok(s)
 }
 
@@ -21,7 +26,9 @@ pub async fn set_settings(patch: Settings, app: AppHandle) -> Result<Settings, S
     let user_data = user_data_dir(&app)?;
     let next = crate::services::system::settings::set_settings(&user_data, patch)?;
     let (launch_changed, media_keys_changed) = {
-        let state = app.state::<AppState>();
+        let state = app
+            .try_state::<AppState>()
+            .ok_or("Settings not initialized".to_string())?;
         let mut guard = state.settings.lock().map_err(|e| e.to_string())?;
         let launch_changed =
             guard.as_ref().map(|s| s.launch_at_startup) != Some(next.launch_at_startup);
@@ -228,7 +235,9 @@ fn yt_video_id(url: &str) -> Option<String> {
 #[tauri::command]
 pub async fn rpc_update(state: Option<RpcPresence>, app: AppHandle) -> Result<(), String> {
     let enabled = {
-        let s = app.state::<AppState>();
+        let s = app
+            .try_state::<AppState>()
+            .ok_or("Settings not initialized".to_string())?;
         let guard = s.settings.lock().map_err(|e| e.to_string())?;
         guard.as_ref().map(|s| s.discord_rpc).unwrap_or(true)
     };

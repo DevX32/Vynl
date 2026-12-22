@@ -222,10 +222,16 @@ pub async fn catalogue_download_tracks(
     }
 
     let exists = |p: &Path| p.is_file() || p.with_extension("mp3").is_file();
-    let needed: Vec<&Item> = items.iter().filter(|it| !exists(&it.path)).collect();
+    let existing_paths = acquisition::existing_song_paths(output, &user_data);
+    let needed: Vec<&Item> = items
+        .iter()
+        .filter(|it| {
+            !exists(&it.path)
+                && acquisition::find_song_in_paths(&existing_paths, &it.meta).is_none()
+        })
+        .collect();
     if !needed.is_empty() {
-        let mut dl_settings = settings.clone();
-        dl_settings.overwrite = true;
+        let dl_settings = settings.clone();
         let mut matches: HashMap<String, Vec<SearchCandidate>> = HashMap::new();
         let mut picks: HashMap<String, i64> = HashMap::new();
         for it in &needed {
@@ -279,6 +285,11 @@ pub async fn catalogue_download_tracks(
             if mp3.is_file() {
                 path = mp3;
             }
+        }
+        if !path.is_file()
+            && let Some(found) = acquisition::find_song_in_paths(&existing_paths, &item.meta)
+        {
+            path = found;
         }
         if !path.is_file() {
             failed += 1;

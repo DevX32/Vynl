@@ -384,6 +384,7 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
     return durations !== undefined && durations.some((d) => Math.abs(d - stream.duration) <= 3);
   };
   const result: LibraryTrack[] = [];
+  const seenTracks = new Map<string, LibraryTrack>();
   for (const path of pl.paths) {
     if (isCataloguePath(path)) {
       const id = catalogueIdOf(path);
@@ -391,7 +392,11 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
       if (!track) {
         const known = id ? getCatalogueTrack(id) : null;
         if (known) {
-          result.push(enrichLibraryTrack({ ...known, path, id: known.id ?? id ?? path }));
+          const fallback = enrichLibraryTrack({ ...known, path, id: known.id ?? id ?? path });
+          const key = songKey(fallback.title, fallback.artist);
+          if (seenTracks.has(key)) continue;
+          seenTracks.set(key, fallback);
+          result.push(fallback);
           continue;
         }
         result.push({
@@ -411,11 +416,19 @@ export function tracksOf(pl: Playlist): LibraryTrack[] {
       }
       const stream = enrichLibraryTrack(streamTrackOf(track));
       if (hasLocalMatch(stream)) continue;
+      const key = songKey(stream.title, stream.artist);
+      if (seenTracks.has(key)) continue;
+      seenTracks.set(key, stream);
       result.push(stream);
       continue;
     }
     const track = _pathMap.get(normPath(path));
-    if (track) result.push(track);
+    if (track) {
+      const key = songKey(track.title, track.artist);
+      if (seenTracks.has(key)) continue;
+      seenTracks.set(key, track);
+      result.push(track);
+    }
   }
 
   _tracksCache.delete(pl);
