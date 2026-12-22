@@ -93,7 +93,9 @@ export function setupApp(opts: {
     const pendingControl = await vynl.peekPendingControlAction().catch(() => null);
     if (pendingControl) return;
     await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-    await getCurrentWindow().show().catch(() => {});
+    await getCurrentWindow()
+      .show()
+      .catch(() => {});
   })();
 
   let offConsole: (() => void) | undefined;

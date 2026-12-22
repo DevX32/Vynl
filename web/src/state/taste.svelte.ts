@@ -2,11 +2,8 @@ import type { CatalogueTrack, LibraryTrack, TasteEntry } from "@lib/api/types";
 import { cataloguePath } from "@lib/api/catalogue";
 import { readStringSet } from "@lib/util/storage";
 import { vynl } from "@lib/api/vynl";
-import {
-  getCatalogueTrack,
-  enrichCatalogueTrack,
-  removeFromCatalogueTaste,
-} from "./catalogue.svelte";
+import { getCatalogueTrack, enrichCatalogueTrack } from "./catalogue.svelte";
+import { removeFromCatalogueTaste } from "./taste-mix.svelte";
 
 const TASTE_KEY = "vynl.taste.v1";
 const DISMISSED_KEY = "vynl.taste.dismissed.v1";

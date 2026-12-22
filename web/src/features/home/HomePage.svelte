@@ -7,7 +7,7 @@
   import type { LibraryTrack } from "@lib/api/types";
   import { requestPlay, getCurrentId, matchesCurrentSong } from "@state/now-playing.svelte";
   import { setShuffle } from "@state/player.svelte";
-  import { blobSrc, songKey } from "../../lib/util/format";
+  import { blobSrc, songKey } from "@lib/util/format";
   import { QUOTES } from "@lib/app/constants";
   import { resolveDisplayName } from "@lib/app/nickname.svelte";
   import { t } from "@lib/i18n";

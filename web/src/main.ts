@@ -2,7 +2,7 @@ import { mount } from "svelte";
 import App from "./App.svelte";
 import "./assets/app.css";
 import "blobatar/motion.css";
-import { applyStoredTheme } from "./lib/app/theme";
+import { applyStoredTheme } from "@lib/app/theme";
 
 applyStoredTheme();
 if (window.location.hash.startsWith("#mini")) document.getElementById("splash")?.remove();

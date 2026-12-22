@@ -32,10 +32,6 @@ type ControlAction = {
   query?: string | null;
 };
 
-function clamp01(n: number): number {
-  return Math.max(0, Math.min(1, n));
-}
-
 function parseBool(v: unknown): boolean | null {
   if (typeof v === "boolean") return v;
   if (typeof v === "number") return v !== 0;
@@ -85,7 +81,6 @@ function parseLoop(v: unknown): LoopMode | null {
 function actionText(a: ControlAction): string {
   return typeof a.query === "string" && a.query.trim() ? a.query.trim() : "";
 }
-
 
 async function playById(raw: string): Promise<void> {
   const id = raw.trim();
@@ -143,31 +138,44 @@ async function playLocalPlaylistByName(name: string): Promise<boolean> {
     metas = getCurrentPlaylists();
   }
   const needle = name.toLowerCase();
-  const local = metas.find((p) => p.name.toLowerCase() === needle)
-    ?? metas.find((p) => p.name.toLowerCase().includes(needle));
+  const local =
+    metas.find((p) => p.name.toLowerCase() === needle) ??
+    metas.find((p) => p.name.toLowerCase().includes(needle));
   if (!local) return false;
   const pl = await vynl.getPlaylist(local.id);
   if (!pl) return false;
   const tracks = tracksOf(pl);
   if (tracks.length > 0) {
-    requestPlay(tracks[0].id, tracks.map((t) => t.path));
+    requestPlay(
+      tracks[0].id,
+      tracks.map((t) => t.path),
+    );
     return true;
   }
   if (pl.streams.length > 0) {
-    requestPlay(pl.streams[0].id, pl.streams.map((t) => cataloguePath(t.id)));
+    requestPlay(
+      pl.streams[0].id,
+      pl.streams.map((t) => cataloguePath(t.id)),
+    );
     return true;
   }
   return false;
 }
 
 async function playQuery(query: string): Promise<void> {
-  const raw = query.trim().replace(/^(play|put on|listen to)\s+/i, "").trim();
+  const raw = query
+    .trim()
+    .replace(/^(play|put on|listen to)\s+/i, "")
+    .trim();
   if (!raw) return;
   const lower = raw.toLowerCase();
-  const kind = lower.startsWith("playlist ") ? "playlist"
-    : lower.startsWith("album ") ? "album"
-    : lower.startsWith("artist ") ? "artist"
-    : "song";
+  const kind = lower.startsWith("playlist ")
+    ? "playlist"
+    : lower.startsWith("album ")
+      ? "album"
+      : lower.startsWith("artist ")
+        ? "artist"
+        : "song";
   const q = (kind === "song" ? raw : raw.slice(kind.length).trim()).trim();
   if (!q) return;
 
@@ -188,7 +196,10 @@ async function playQuery(query: string): Promise<void> {
       if (!pl) return;
       const detail = await vynl.cataloguePlaylist(pl.id);
       if (detail.tracks.length === 0) return;
-      requestPlay(detail.tracks[0].id, detail.tracks.map((t) => cataloguePath(t.id)));
+      requestPlay(
+        detail.tracks[0].id,
+        detail.tracks.map((t) => cataloguePath(t.id)),
+      );
       return;
     }
 
@@ -198,11 +209,16 @@ async function playQuery(query: string): Promise<void> {
       if (!al) return;
       const detail = await vynl.catalogueAlbum(al.id);
       if (detail.tracks.length === 0) return;
-      requestPlay(detail.tracks[0].id, detail.tracks.map((t) => cataloguePath(t.id)));
+      requestPlay(
+        detail.tracks[0].id,
+        detail.tracks.map((t) => cataloguePath(t.id)),
+      );
       return;
     }
     if (kind === "artist") {
-      const ar = results.songs.find((s) => s.artist.toLowerCase().includes(q.toLowerCase())) ?? results.songs[0];
+      const ar =
+        results.songs.find((s) => s.artist.toLowerCase().includes(q.toLowerCase())) ??
+        results.songs[0];
       if (ar) requestPlay(ar.id, [cataloguePath(ar.id)]);
       return;
     }
@@ -320,7 +336,11 @@ function handleControl(a: ControlAction): void {
       const idOrQuery = actionText(a);
       if (!idOrQuery) break;
       const local = getLibrary().find((t) => t.id === idOrQuery || t.path === idOrQuery);
-      if (local || idOrQuery.startsWith("vynl:catalogue:") || /^[A-Za-z0-9_-]{11}$/.test(idOrQuery)) {
+      if (
+        local ||
+        idOrQuery.startsWith("vynl:catalogue:") ||
+        /^[A-Za-z0-9_-]{11}$/.test(idOrQuery)
+      ) {
         void queueById(idOrQuery);
       } else {
         void queueSongByQuery(idOrQuery);

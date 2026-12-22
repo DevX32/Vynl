@@ -31,7 +31,7 @@
 
   let editRename = $state("");
   let editBusy = $state(false);
-  let editDeleteConfirm = $state(false);
+  let editDeleteTarget = $state<{ id: string; name: string; cover: string | null } | null>(null);
 
   $effect(() => {
     if (createOpen) {
@@ -43,7 +43,7 @@
   $effect(() => {
     if (editTarget) {
       editRename = editTarget.name;
-      editDeleteConfirm = false;
+      editDeleteTarget = null;
     }
   });
 
@@ -156,12 +156,11 @@
   }
 
   async function confirmEditDeletePlaylist(): Promise<void> {
-    if (!editTarget || editBusy) return;
+    if (!editDeleteTarget || editBusy) return;
     editBusy = true;
     try {
-      await deletePlaylist(editTarget.id);
-      editDeleteConfirm = false;
-      editTarget = null;
+      await deletePlaylist(editDeleteTarget.id);
+      editDeleteTarget = null;
     } catch (err) {
       console.warn("delete playlist failed:", err);
       toasts.error(t("playlists.deleteFailed"));
@@ -209,7 +208,10 @@
       nameLabel={t("playlists.renameTitle")}
       saveLabel={t("common.save")}
       onSave={() => void saveEditRename()}
-      onDelete={() => (editDeleteConfirm = true)}
+      onDelete={() => {
+        editDeleteTarget = editTarget;
+        editTarget = null;
+      }}
       busy={editBusy}
       canSave={!!editRename.trim()}
       coverSrc={editTarget.cover}
@@ -221,14 +223,14 @@
 {/if}
 
 <Dialog
-  open={editDeleteConfirm && !!editTarget}
+  open={!!editDeleteTarget}
   title={t("playlists.deleteTitle")}
-  description={editTarget ? t("playlists.deleteBody", { name: editTarget.name }) : ""}
+  description={editDeleteTarget ? t("playlists.deleteBody", { name: editDeleteTarget.name }) : ""}
   confirmLabel={t("common.delete")}
   danger
   confirmDisabled={editBusy}
   onConfirm={() => void confirmEditDeletePlaylist()}
   onClose={() => {
-    if (!editBusy) editDeleteConfirm = false;
+    if (!editBusy) editDeleteTarget = null;
   }}
 />

@@ -4,6 +4,7 @@
   import { t } from "@lib/i18n";
   import { vynl } from "@lib/api/vynl";
   import { toasts } from "@lib/ui/notch";
+  import { setNotchProgress, clearNotchProgress } from "@lib/ui/notchProgress";
   import { refreshLibrary } from "@state/library.svelte";
   import { refreshPlaylists } from "@state/playlists.svelte";
   import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
@@ -95,6 +96,15 @@
   async function runImport(): Promise<void> {
     if (importing) return;
     importing = true;
+    setNotchProgress({ active: true, mode: "import", done: 0, total: 0 });
+    const off = vynl.onDownloadEvent((e) => {
+      if (e.type === "summary" && e.payload.total > 0) {
+        setNotchProgress({
+          done: Math.min(e.payload.total, e.payload.done + e.payload.skipped + e.payload.failed),
+          total: e.payload.total,
+        });
+      }
+    });
     try {
       const result = await vynl.importBackup();
       if (!result) return;
@@ -113,7 +123,9 @@
         6000,
       );
     } finally {
+      off();
       importing = false;
+      clearNotchProgress();
     }
   }
 </script>

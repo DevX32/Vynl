@@ -11,15 +11,15 @@
     toggleLyrics,
     closeLyrics,
   } from "@state/player.svelte";
-  import { fmtTime } from "../../lib/util/format";
+  import { fmtTime } from "@lib/util/format";
   import { t } from "@lib/i18n";
   import NowPlayingArt from "./NowPlayingArt.svelte";
   import LyricsOverlay from "./LyricsOverlay.svelte";
-  import ArtBackdrop from "../../components/ArtBackdrop.svelte";
+  import ArtBackdrop from "./ArtBackdrop.svelte";
   import SeekSlider from "./SeekSlider.svelte";
   import TransportControls from "./TransportControls.svelte";
   import VolumeSlider from "./VolumeSlider.svelte";
-  import DiamondButton from "../../components/DiamondButton.svelte";
+  import DiamondButton from "@components/DiamondButton.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
 

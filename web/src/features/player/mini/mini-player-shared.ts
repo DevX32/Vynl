@@ -1,0 +1,10 @@
+﻿export const WINDOW_SIZE = 280;
+export const RIM_R = 96;
+export const RIM_MID = 120;
+export const RING_R = 84;
+export const RING_STEP = 360 / 8;
+export const RESYNC_SECS = 2;
+export const VOL_IDLE_MS = 2500;
+export const VOLUME_KEY = "vynl.volume";
+export const MUTED_KEY = "vynl.muted";
+export const ACCENT_KEY = "vynl.accent";

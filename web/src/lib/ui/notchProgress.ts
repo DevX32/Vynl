@@ -2,7 +2,7 @@ import { writable } from "svelte/store";
 
 export type NotchProgress = {
   active: boolean;
-  mode: "add" | "download";
+  mode: "add" | "download" | "import";
   done: number;
   total: number;
   hidden: boolean;

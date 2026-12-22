@@ -14,6 +14,22 @@
     />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" href="/src/splash.css" />
+    <script>
+      (() => {
+        try {
+          const t = localStorage.getItem("vynl.theme");
+          const themes = {
+            vynl: { bg: "#0e0e10", text: "#cad3f5" },
+            espresso: { bg: "rgb(0, 0, 0)", text: "#cad3f5" },
+            custom: { bg: "rgb(10, 10, 12)", text: "#cad3f5" },
+          };
+          const c = themes[t] || themes.vynl;
+          const r = document.documentElement;
+          r.style.setProperty("--bg-solid", c.bg);
+          r.style.setProperty("--text", c.text);
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
     <div id="splash">

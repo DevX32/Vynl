@@ -63,7 +63,7 @@ body {
   letter-spacing: 0.72em;
   text-indent: 0.72em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--text, #f0f0f0) 72%, transparent);
+  color: color-mix(in srgb, var(--text, #cad3f5) 78%, transparent);
   opacity: 0;
   transform: translateY(10px);
   filter: blur(6px);

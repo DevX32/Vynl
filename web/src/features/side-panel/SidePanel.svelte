@@ -7,15 +7,15 @@
   } from "@state/now-playing.svelte";
   import { playTrack, removeQueueTrack, reorderQueueTrack } from "@lib/playback/playback.svelte";
   import { getCurrentLoop, getCurrentShuffle } from "@state/player.svelte";
-  import { fmtTime } from "../../lib/util/format";
+  import { fmtTime } from "@lib/util/format";
   import { useDragList } from "@lib/ui/drag-list.svelte";
   import { t } from "@lib/i18n";
   import { toasts } from "@lib/ui/notch";
   import { fade, slide } from "svelte/transition";
   import type { LibraryTrack } from "@lib/api/types";
-  import ContextMenu from "../../components/ContextMenu.svelte";
-  import VirtualList from "../../components/VirtualList.svelte";
-  import TrackCover from "../../components/TrackCover.svelte";
+  import ContextMenu from "@components/ContextMenu.svelte";
+  import VirtualList from "@components/VirtualList.svelte";
+  import TrackCover from "@components/TrackCover.svelte";
   import { X, Trash2 } from "lucide-svelte";
   import { setSidePanelOpen } from "@state/side-panel.svelte";
   import { isJamGuestControl, jamGuestRequest } from "@state/listen-together.svelte";
@@ -32,7 +32,7 @@
     }
     playTrack(q.id);
   }
-  import ListenAlong from "../../components/ListenAlong.svelte";
+  import ListenAlong from "./ListenAlong.svelte";
   import SegmentedTabs from "@components/SegmentedTabs.svelte";
 
   type PanelTab = "queue" | "listen";

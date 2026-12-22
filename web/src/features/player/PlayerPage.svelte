@@ -9,7 +9,7 @@
   import { getLyricsOpen, closeLyrics, toggleLyrics } from "@state/player.svelte";
   import NowPlayingArt from "./NowPlayingArt.svelte";
   import LyricsPage from "../lyrics/LyricsPage.svelte";
-  import ArtBackdrop from "../../components/ArtBackdrop.svelte";
+  import ArtBackdrop from "./ArtBackdrop.svelte";
 
   let {
     active,

@@ -460,8 +460,3 @@ export function joinJam(code: string, name: string): boolean {
   connect(normalized, false, name);
   return true;
 }
-
-export function jamLocalInstant(ts: number): number {
-  const age = Math.max(0, Math.min(60000, serverNow() - ts));
-  return Date.now() - age;
-}

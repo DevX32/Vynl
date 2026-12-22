@@ -358,12 +358,6 @@ export type DownloadEvent =
   | { type: "summary"; payload: DownloadSummary }
   | { type: "finished" };
 
-export interface DownloadOpts {
-  matches?: Record<string, SearchCandidate[]>;
-  picks?: Record<string, number>;
-  skipIds?: string[];
-}
-
 export interface NowPlaying {
   id: string;
   path: string;

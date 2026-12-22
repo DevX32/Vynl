@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { ClipboardPaste, Copy, Keyboard, RotateCcw, Search, Settings2, X } from "lucide-svelte";
-  import { cubicOut } from "svelte/easing";
-  import { fade, fly } from "svelte/transition";
+  import { Copy, Settings2, X } from "lucide-svelte";
+  import { fade } from "svelte/transition";
   import { t, getLocale } from "@lib/i18n";
   import { vynl } from "@lib/api/vynl";
   import {
@@ -25,19 +24,30 @@
   import { startClock, stopClock } from "@state/media-clock.svelte";
   import { toggleLyrics } from "@state/player.svelte";
   import NowPlayingArt from "../player/NowPlayingArt.svelte";
-  import KaraokeWords from "./KaraokeWords.svelte";
   import LyricsHelpOverlay from "./LyricsHelpOverlay.svelte";
   import LyricsPasteOverlay from "./LyricsPasteOverlay.svelte";
   import ModalShell from "@components/ModalShell.svelte";
   import LyricsSearchOverlay from "./LyricsSearchOverlay.svelte";
-  import DiamondButton from "../../components/DiamondButton.svelte";
+  import DiamondButton from "@components/DiamondButton.svelte";
+  import LyricsBody from "./page/LyricsBody.svelte";
+  import LyricsSettingsPanel from "./page/LyricsSettingsPanel.svelte";
+  import LyricsSelectionBar from "./page/LyricsSelectionBar.svelte";
+  import {
+    prefersReducedMotion,
+    readAutoScroll,
+    readRomanization,
+    readTranslation,
+    targetScrollTop,
+    writeAutoScroll,
+    writeRomanization,
+    writeTranslation,
+  } from "./page/lyricsPageUtils";
 
   let {
     onclose,
     fullscreen = false,
     artLyricsButton = false,
   }: { onclose: () => void; fullscreen?: boolean; artLyricsButton?: boolean } = $props();
-
   type Overlay = "help" | "search" | "paste" | null;
 
   let container = $state<HTMLDivElement>();
@@ -49,17 +59,14 @@
   let autoScroll = $state(readAutoScroll());
   let showRomanization = $state(readRomanization());
   let showTranslation = $state(readTranslation());
-  let userScrolling = $state(false);
   let toast = $state("");
 
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
   let resumeTimer: ReturnType<typeof setTimeout> | null = null;
-  let scrollRaf: number | null = null;
-  let passiveRaf: number | null = null;
-  let initialRaf: number | null = null;
-  let passiveLast: number | null = null;
+  let userHold = false;
   let lastTrackId: string | null = null;
-  let didInitialScroll = false;
+  let lastScrolledIndex = -1;
+  let pendingInitial = true;
 
   const np = $derived(getCurrentTrack());
   const lines = $derived(getLyricsLines());
@@ -73,34 +80,21 @@
   const hasContent = $derived(lines.some((l) => l.text.trim() !== "" && !isInstrumental(l.text)));
   const allInstrumental = $derived(lines.length > 0 && lines.every((l) => isInstrumental(l.text)));
 
-  function readAutoScroll(): boolean {
-    if (typeof localStorage === "undefined") return true;
-    return localStorage.getItem("vynl.autoscroll") !== "false";
-  }
-
   function setAutoScroll(value: boolean): void {
     autoScroll = value;
-    localStorage.setItem("vynl.autoscroll", String(value));
+    writeAutoScroll(value);
+    if (value) {
+      userHold = false;
+      lastScrolledIndex = -1;
+    }
   }
-
-  function readRomanization(): boolean {
-    if (typeof localStorage === "undefined") return true;
-    return localStorage.getItem("vynl.lyrics.romanization") !== "false";
-  }
-
   function setRomanization(value: boolean): void {
     showRomanization = value;
-    localStorage.setItem("vynl.lyrics.romanization", String(value));
+    writeRomanization(value);
   }
-
-  function readTranslation(): boolean {
-    if (typeof localStorage === "undefined") return false;
-    return localStorage.getItem("vynl.lyrics.translation") === "true";
-  }
-
   function setTranslation(value: boolean): void {
     showTranslation = value;
-    localStorage.setItem("vynl.lyrics.translation", String(value));
+    writeTranslation(value);
   }
 
   function showToast(message: string): void {
@@ -120,84 +114,59 @@
       .catch(() => showToast(t("lyrics.copyFailed")));
   }
 
-  function cancelScroll(): void {
-    if (scrollRaf !== null) cancelAnimationFrame(scrollRaf);
-    scrollRaf = null;
-  }
-
-  function cancelPassive(): void {
-    if (passiveRaf !== null) cancelAnimationFrame(passiveRaf);
-    passiveRaf = null;
-    passiveLast = null;
-  }
-
-  function prefersReducedMotion(): boolean {
-    return (
-      typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
-  }
-
-  function targetScrollTop(index: number): number | null {
-    const c = container;
-    const el = lineEls[index];
-    if (!c || !el) return null;
-    const cRect = c.getBoundingClientRect();
-    const eRect = el.getBoundingClientRect();
-    const current = c.scrollTop;
-    const center = eRect.top - cRect.top + current + eRect.height / 2;
-    const height = el.offsetHeight;
-    const offset = center - height / 2;
-    const topPad = 84;
-    const target = offset - topPad - Math.max(0, (c.clientHeight - height) * 0.18);
-    const max = Math.max(0, c.scrollHeight - c.clientHeight);
-    return Math.max(0, Math.min(target, max));
-  }
-
-  function scrollToActive(immediate = false): void {
-    if (!autoScroll || userScrolling || activeIndex < 0) return;
-    const c = container;
-    const target = targetScrollTop(activeIndex);
-    if (!c || target === null) return;
-    const delta = target - c.scrollTop;
-    if (Math.abs(delta) < 1) return;
-    if (immediate || prefersReducedMotion()) {
-      cancelScroll();
-      c.scrollTop = target;
-      return;
+  function clearUserHold(): void {
+    userHold = false;
+    if (resumeTimer) {
+      clearTimeout(resumeTimer);
+      resumeTimer = null;
     }
-    cancelScroll();
-    const start = c.scrollTop;
-    const distance = target - start;
-    const abs = Math.abs(distance);
-    const duration = abs < 120 ? 260 : Math.min(500, 200 + abs * 0.22);
-    const t0 = performance.now();
-    const step = (now: number) => {
-      const p = Math.min(1, (now - t0) / duration);
-      const eased = 1 - Math.pow(1 - p, 4);
-      c.scrollTop = start + distance * eased;
-      if (p < 1) scrollRaf = requestAnimationFrame(step);
-      else scrollRaf = null;
-    };
-    scrollRaf = requestAnimationFrame(step);
   }
 
   function noteUserScroll(): void {
-    userScrolling = true;
-    cancelScroll();
-    cancelPassive();
+    if (!synced || !autoScroll) return;
+    userHold = true;
     if (resumeTimer) clearTimeout(resumeTimer);
-    resumeTimer = setTimeout(() => (userScrolling = false), 4000);
+    resumeTimer = setTimeout(() => {
+      userHold = false;
+      resumeTimer = null;
+      lastScrolledIndex = -1;
+    }, 3500);
+  }
+
+  function lineEl(index: number): HTMLElement | null {
+    return (
+      lineEls[index] ?? container?.querySelector<HTMLElement>(`[data-line="${index}"]`) ?? null
+    );
+  }
+
+  function scrollToIndex(index: number, smooth: boolean): boolean {
+    if (index < 0) return false;
+    const c = container;
+    const el = lineEl(index);
+    if (!c || !el) return false;
+    const cRect = c.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    const currentCenter = eRect.top - cRect.top + c.scrollTop + eRect.height / 2;
+    const top = Math.max(
+      0,
+      Math.min(currentCenter - c.clientHeight * 0.32, Math.max(0, c.scrollHeight - c.clientHeight)),
+    );
+    if (Math.abs(top - c.scrollTop) < 2) return true;
+    if (!smooth || prefersReducedMotion()) c.scrollTop = top;
+    else c.scrollTo({ top, behavior: "smooth" });
+    return true;
   }
 
   $effect(() => {
     const id = getCurrentId();
     if (id === lastTrackId) return;
     lastTrackId = id;
-    didInitialScroll = false;
     selected = [];
     overlay = null;
     settingsOpen = false;
-    cancelScroll();
+    pendingInitial = true;
+    lastScrolledIndex = -1;
+    clearUserHold();
     loadLyrics(id);
   });
 
@@ -208,91 +177,39 @@
   });
 
   $effect(() => {
-    return () => {
-      if (initialRaf !== null) cancelAnimationFrame(initialRaf);
-      if (passiveRaf !== null) cancelAnimationFrame(passiveRaf);
-      cancelScroll();
-    };
-  });
-
-  $effect(() => {
     result;
     getCurrentId();
-    didInitialScroll = false;
+    pendingInitial = true;
+    lastScrolledIndex = -1;
   });
 
   $effect(() => {
-    if (showTranslation && result && lines.length > 0) {
-      void translateCurrentLyrics(getLocale());
-    }
+    if (showTranslation && result && lines.length > 0) void translateCurrentLyrics(getLocale());
   });
 
   $effect(() => {
-    if (activeIndex < 0) return;
-    if (!didInitialScroll) {
+    if (!autoScroll || activeIndex < 0 || userHold) return;
+    if (pendingInitial) {
       let tries = 0;
+      let raf = 0;
       const attempt = () => {
-        initialRaf = null;
-        if (targetScrollTop(activeIndex) === null) {
-          if (tries++ < 10) initialRaf = requestAnimationFrame(attempt);
+        if (scrollToIndex(activeIndex, false)) {
+          pendingInitial = false;
+          lastScrolledIndex = activeIndex;
           return;
         }
-        didInitialScroll = true;
-        scrollToActive(true);
+        if (tries++ < 20) raf = requestAnimationFrame(attempt);
       };
-      initialRaf = requestAnimationFrame(attempt);
-      return;
+      raf = requestAnimationFrame(attempt);
+      return () => cancelAnimationFrame(raf);
     }
-    scrollToActive(false);
+    if (activeIndex === lastScrolledIndex) return;
+    if (scrollToIndex(activeIndex, true)) lastScrolledIndex = activeIndex;
   });
 
-  $effect(() => {
-    return () => {
-      if (toastTimer) clearTimeout(toastTimer);
-      if (resumeTimer) clearTimeout(resumeTimer);
-      if (initialRaf !== null) cancelAnimationFrame(initialRaf);
-      cancelScroll();
-      cancelPassive();
-    };
-  });
-
-  $effect(() => {
-    const c = container;
-    const canScroll =
-      !synced &&
-      autoScroll &&
-      !userScrolling &&
-      !overlay &&
-      !settingsOpen &&
-      selected.length === 0 &&
-      !!result &&
-      lines.length > 0 &&
-      !!c;
-    if (!canScroll) {
-      cancelPassive();
-      return;
-    }
-    if (prefersReducedMotion()) return;
-    const speed = 18;
-    const step = (now: number) => {
-      const el = container;
-      if (!el) {
-        cancelPassive();
-        return;
-      }
-      if (passiveLast === null) passiveLast = now;
-      const dt = Math.min(0.05, (now - passiveLast) / 1000);
-      passiveLast = now;
-      const max = el.scrollHeight - el.clientHeight;
-      if (max > 0 && el.scrollTop < max - 1) {
-        el.scrollTop = Math.min(max, el.scrollTop + speed * dt);
-        passiveRaf = requestAnimationFrame(step);
-      } else {
-        cancelPassive();
-      }
-    };
-    passiveRaf = requestAnimationFrame(step);
-    return () => cancelPassive();
+  $effect(() => () => {
+    if (toastTimer) clearTimeout(toastTimer);
+    if (resumeTimer) clearTimeout(resumeTimer);
   });
 
   $effect(() => {
@@ -352,10 +269,7 @@
       .map((l) => l.text.trim())
       .filter(Boolean)
       .join("\n\n");
-    if (text)
-      copy(text, "lyrics.copiedAll", {
-        n: lines.filter((l) => l.text.trim()).length,
-      });
+    if (text) copy(text, "lyrics.copiedAll", { n: lines.filter((l) => l.text.trim()).length });
   }
 
   function copySelected(): void {
@@ -417,209 +331,57 @@
         </DiamondButton>
 
         {#if settingsOpen}
-          <div
-            class="lyr-settings"
-            bind:this={settingsEl}
-            transition:fly={{ x: 6, duration: 150, easing: cubicOut }}
-          >
-            <div class="settings-row">
-              <span class="settings-label mono">
-                {t("lyrics.autoScroll")}
-              </span>
-              <button
-                class="mini-switch"
-                class:on={autoScroll}
-                onclick={() => setAutoScroll(!autoScroll)}
-                aria-label={t("lyrics.toggleAutoScroll")}
-              >
-                <span></span>
-              </button>
-            </div>
-            {#if hasRoman}
-              <div class="settings-row">
-                <span class="settings-label mono">
-                  {t("lyrics.romanization")}
-                </span>
-                <button
-                  class="mini-switch"
-                  class:on={showRomanization}
-                  onclick={() => setRomanization(!showRomanization)}
-                  aria-label={t("lyrics.toggleRomanization")}
-                >
-                  <span></span>
-                </button>
-              </div>
-            {/if}
-            <div class="settings-row">
-              <span class="settings-label mono">
-                {t("lyrics.translation")}
-              </span>
-              <button
-                class="mini-switch"
-                class:on={showTranslation}
-                onclick={() => setTranslation(!showTranslation)}
-                aria-label={t("lyrics.toggleTranslation")}
-              >
-                <span></span>
-              </button>
-            </div>
-            <div class="settings-row">
-              <button class="btn-ghost settings-action mono" onclick={() => open("search")}>
-                <Search size={13} stroke-width={1.5} />
-                {t("common.search")}
-              </button>
-            </div>
-            <div class="settings-row">
-              <button class="btn-ghost settings-action mono" onclick={() => open("paste")}>
-                <ClipboardPaste size={13} stroke-width={1.5} />
-                {t("lyrics.paste")}
-              </button>
-            </div>
-            {#if result}
-              <div class="settings-row">
-                <button
-                  class="btn-ghost settings-action mono"
-                  onclick={async () => {
-                    settingsOpen = false;
-                    await resetLyrics();
-                  }}
-                >
-                  <RotateCcw size={13} stroke-width={1.5} />
-                  {t("lyrics.resetLyrics")}
-                </button>
-              </div>
-            {/if}
-            <div class="settings-row">
-              <button class="btn-ghost settings-action mono" onclick={() => open("help")}>
-                <Keyboard size={13} stroke-width={1.5} />
-                {t("lyrics.shortcuts")}
-              </button>
-            </div>
-          </div>
+          <LyricsSettingsPanel
+            bind:settingsEl
+            {autoScroll}
+            {showRomanization}
+            {showTranslation}
+            {hasRoman}
+            hasResult={!!result}
+            onAutoScroll={() => setAutoScroll(!autoScroll)}
+            onRomanization={() => setRomanization(!showRomanization)}
+            onTranslation={() => setTranslation(!showTranslation)}
+            onSearch={() => open("search")}
+            onPaste={() => open("paste")}
+            onReset={async () => {
+              settingsOpen = false;
+              await resetLyrics();
+            }}
+            onHelp={() => open("help")}
+          />
         {/if}
       </div>
 
-      <div
-        class="scroll"
-        class:synced
-        class:paused={!playing}
-        bind:this={container}
-        role="presentation"
-        onpointerdown={clearSelection}
-        onwheel={noteUserScroll}
-        ontouchmove={noteUserScroll}
-      >
-        {#if loading && lines.length === 0}
-          <div
-            class="empty"
-            transition:fade={{ duration: 120 }}
-            role="status"
-            aria-label={t("lyrics.loadingLyrics")}
-          >
-            <div class="skeleton" aria-hidden="true">
-              {#each { length: 6 } as _, i (i)}
-                <div class="skeleton-line" style:--w={`${70 - (i % 3) * 12}%`}></div>
-              {/each}
-            </div>
-          </div>
-        {:else if !result && error}
-          <div class="empty empty-state" transition:fade={{ duration: 120 }}>
-            <div class="empty-title display">{t("lyrics.loadFailed")}</div>
-            <div class="empty-actions">
-              <button class="empty-btn ghost mono" onclick={() => loadLyrics(getCurrentId(), true)}>
-                {t("common.retry")}
-              </button>
-            </div>
-          </div>
-        {:else if !result}
-          <div class="empty empty-state" transition:fade={{ duration: 120 }}>
-            <div class="empty-title display">{t("lyrics.noLyricsFound")}</div>
-            <div class="empty-actions">
-              <button class="empty-btn ghost mono" onclick={() => loadLyrics(getCurrentId(), true)}>
-                {t("common.retry")}
-              </button>
-              <button class="empty-btn ghost mono" onclick={() => open("search")}>
-                <Search size={14} stroke-width={1.5} />
-                {t("lyrics.searchLyrics")}
-              </button>
-              <button class="empty-btn ghost mono" onclick={() => open("paste")}>
-                <ClipboardPaste size={14} stroke-width={1.5} />
-                {t("lyrics.paste")}
-              </button>
-            </div>
-          </div>
-        {:else if lines.length === 0}
-          <div class="empty mono" transition:fade={{ duration: 120 }}>
-            {t("lyrics.emptyLyricsFile")}
-          </div>
-        {:else if allInstrumental}
-          <div class="empty empty-state" transition:fade={{ duration: 120 }}>
-            <div class="empty-title display">{t("lyrics.instrumental")}</div>
-          </div>
-        {:else}
-          {#each lines as line, i (i)}
-            {@const active = i === activeIndex}
-            {@const instrumental = isInstrumental(line.text)}
-            {@const hidden = instrumental && !active}
-            <button
-              type="button"
-              class="line"
-              class:active
-              class:before={synced && activeIndex >= 0 && i < activeIndex}
-              class:selected={selected.includes(i)}
-              class:bg={!!line.bg}
-              class:hidden-line={hidden}
-              inert={hidden}
-              bind:this={lineEls[i]}
-              onclick={(e) => onLineClick(e, i)}
-              oncontextmenu={(e) => onLineContextMenu(e, i)}
-            >
-              <span class="line-inner">
-                {#if instrumental}
-                  <span class="dots" aria-hidden="true">
-                    <span></span><span></span><span></span>
-                  </span>
-                {:else if active && line.words?.length}
-                  <KaraokeWords words={line.words} lineEnd={line.end} />
-                {:else}
-                  <span class="text">{line.text || "\u00A0"}</span>
-                {/if}
-                {#if showRomanization && line.roman}
-                  <span class="roman" class:open={active}>
-                    <span class="roman-text">{line.roman}</span>
-                  </span>
-                {/if}
-                {#if showTranslation && line.translation}
-                  <span class="roman trans open">
-                    <span class="roman-text">{line.translation}</span>
-                  </span>
-                {/if}
-              </span>
-            </button>
-          {/each}
-        {/if}
-      </div>
+      <LyricsBody
+        bind:container
+        bind:lineEls
+        {lines}
+        {activeIndex}
+        {synced}
+        {loading}
+        {result}
+        {error}
+        {playing}
+        {allInstrumental}
+        {showRomanization}
+        {showTranslation}
+        {selected}
+        onUserScroll={noteUserScroll}
+        onClearSelection={clearSelection}
+        {onLineClick}
+        {onLineContextMenu}
+        onRetry={() => loadLyrics(getCurrentId(), true)}
+        onOpenSearch={() => open("search")}
+        onOpenPaste={() => open("paste")}
+      />
 
       {#if selected.length > 0}
-        <div class="selection" transition:fly={{ y: 8, duration: 140, easing: cubicOut }}>
-          <span class="selection-count mono">
-            {t("lyrics.nLines", {
-              n: selected.length,
-              unit: selected.length === 1 ? t("lyrics.line") : t("lyrics.lines"),
-              c: selected.reduce((n, i) => n + (lines[i]?.text?.length ?? 0), 0),
-            })}
-          </span>
-          <button class="sel-btn" onclick={copySelected} aria-label={t("lyrics.copySelected")}>
-            <Copy size={13} stroke-width={1.5} />
-          </button>
-          <button
-            class="sel-btn"
-            onclick={() => (selected = [])}
-            aria-label={t("lyrics.clearSelection")}
-          >
-            <X size={13} stroke-width={1.5} />
-          </button>
-        </div>
+        <LyricsSelectionBar
+          {selected}
+          {lines}
+          onCopy={copySelected}
+          onClear={() => (selected = [])}
+        />
       {/if}
     </div>
 
@@ -710,385 +472,6 @@
     gap: 8px;
     z-index: 20;
   }
-  .lyr-settings {
-    position: absolute;
-    top: 50%;
-    right: calc(100% + 10px);
-    translate: 0 -50%;
-    z-index: 30;
-    min-width: 190px;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    box-shadow: var(--shadow-md);
-  }
-  .settings-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 7px 8px;
-    border-radius: var(--radius-sm);
-    transition: background 0.12s;
-  }
-  .settings-row:hover {
-    background: var(--hover-surface);
-  }
-  .settings-label {
-    font-size: 10.5px;
-    letter-spacing: 0.05em;
-    color: var(--dim);
-  }
-  .mini-switch {
-    width: 28px;
-    height: 15px;
-    border-radius: var(--radius-sm);
-    background: var(--line-strong);
-    border: none;
-    padding: 0;
-    cursor: pointer;
-    position: relative;
-    transition: background 0.15s;
-  }
-  .mini-switch span {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 11px;
-    height: 11px;
-    border-radius: var(--radius-xs);
-    background: var(--faint);
-    transition:
-      transform 0.15s var(--ease-out),
-      background 0.15s;
-  }
-  .mini-switch.on {
-    background: var(--accent-soft);
-  }
-  .mini-switch.on span {
-    transform: translateX(13px);
-    background: var(--accent);
-  }
-
-  .btn-ghost {
-    background: none;
-    border: none;
-    color: var(--dim);
-    font-size: 11px;
-    letter-spacing: 0.05em;
-    cursor: pointer;
-    transition: color 0.15s;
-  }
-  .btn-ghost:hover {
-    color: var(--accent);
-  }
-  .settings-action {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    text-align: left;
-  }
-  .settings-action :global(svg) {
-    color: var(--faint);
-    flex-shrink: 0;
-    transition: color 0.15s;
-  }
-  .btn-ghost.settings-action:hover :global(svg) {
-    color: var(--accent);
-  }
-
-  .scroll {
-    --fade-top: 56px;
-    --fade-bottom: 64px;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    scrollbar-width: none;
-    padding: calc(var(--fade-top) + 36px) 52px 12vh 20px;
-    mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 12px,
-      black var(--fade-top),
-      black calc(100% - var(--fade-bottom)),
-      transparent 100%
-    );
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 12px,
-      black var(--fade-top),
-      black calc(100% - var(--fade-bottom)),
-      transparent 100%
-    );
-  }
-  .scroll::-webkit-scrollbar {
-    display: none;
-  }
-  .scroll.synced {
-    padding-bottom: 18vh;
-  }
-
-  .empty {
-    margin: auto;
-    text-align: center;
-    color: var(--faint);
-    font-size: 11.5px;
-  }
-  .empty-title {
-    font-size: 20px;
-    color: var(--dim);
-    margin-bottom: 6px;
-  }
-  .empty-sub {
-    font-size: 11px;
-  }
-  .empty-state {
-    position: relative;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 18px;
-    padding: 24px 16px;
-  }
-  .empty-state .empty-title {
-    font-size: 24px;
-    font-weight: 600;
-    color: var(--text);
-    letter-spacing: -0.02em;
-    margin: 0;
-  }
-  .empty-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    justify-content: center;
-  }
-  .empty-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: var(--radius-sm);
-    font-size: 12px;
-    letter-spacing: 0.03em;
-    cursor: pointer;
-    transition:
-      color 0.15s,
-      border-color 0.15s,
-      background 0.15s,
-      transform 0.1s;
-  }
-  .empty-btn:active {
-    transform: translateY(1px);
-  }
-  .empty-btn.ghost {
-    color: var(--dim);
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-  }
-  .empty-btn.ghost:hover {
-    color: var(--text);
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.14);
-  }
-  .empty-btn.ghost :global(svg) {
-    color: var(--faint);
-    transition: color 0.15s;
-  }
-  .empty-btn.ghost:hover :global(svg) {
-    color: var(--text);
-  }
-  .skeleton {
-    width: 100%;
-    max-width: 560px;
-    margin: 8px auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  .skeleton-line {
-    height: 18px;
-    width: var(--w, 70%);
-    margin: 0 auto;
-    border-radius: 6px;
-    background: var(--bg-raise);
-    animation: skel-pulse 1.2s ease-in-out infinite;
-  }
-  @keyframes skel-pulse {
-    0%,
-    100% {
-      opacity: 0.45;
-    }
-    50% {
-      opacity: 0.85;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .skeleton-line,
-    .dots span {
-      animation: none;
-    }
-    .line,
-    .roman {
-      transition: none;
-    }
-  }
-
-  .line {
-    width: 100%;
-    max-width: 760px;
-    margin: 0 auto 18px;
-    padding: 0 16px;
-    border: none;
-    background: none;
-    color: var(--faint);
-    text-align: center;
-    font-family: var(--font-lyrics);
-    font-size: 26px;
-    line-height: 1.9;
-    font-weight: 500;
-    cursor: pointer;
-    display: grid;
-    grid-template-rows: 1fr;
-    transform-origin: center;
-    transition:
-      grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-      margin 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-      color 0.35s,
-      opacity 0.3s;
-  }
-  .line:last-child {
-    margin-bottom: 0;
-  }
-  .line-inner {
-    display: block;
-    min-height: 0;
-    overflow: hidden;
-    padding: 10px 0;
-  }
-  .line.active {
-    color: var(--text);
-    font-weight: 600;
-    transform: scale(1.12);
-    will-change: transform;
-  }
-  .line.before {
-    color: color-mix(in srgb, var(--dim) 62%, var(--bg));
-    transform: scale(0.985);
-  }
-  .line.selected {
-    color: var(--accent);
-  }
-  .line.bg {
-    font-size: 20px;
-  }
-  .line.hidden-line {
-    grid-template-rows: 0fr;
-    margin-bottom: 0;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .roman {
-    display: grid;
-    grid-template-rows: 0fr;
-    opacity: 0;
-    margin-top: 0;
-    transition:
-      grid-template-rows 0.3s,
-      opacity 0.3s,
-      margin 0.3s;
-  }
-  .roman.open {
-    grid-template-rows: 1fr;
-    opacity: 1;
-    margin-top: 6px;
-  }
-  .roman-text {
-    display: block;
-    min-height: 0;
-    overflow: hidden;
-    font-size: 14px;
-    line-height: 1.4;
-    color: color-mix(in srgb, var(--dim) 70%, var(--bg));
-  }
-
-  .dots {
-    display: inline-flex;
-    gap: 10px;
-    align-items: center;
-  }
-  .dots span {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: currentColor;
-    opacity: 0.45;
-    animation: dot 1.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
-  }
-  .dots span:nth-child(2) {
-    animation-delay: 0.2s;
-  }
-  .dots span:nth-child(3) {
-    animation-delay: 0.4s;
-  }
-  .scroll.paused .dots span,
-  .line.hidden-line .dots span {
-    animation-play-state: paused;
-  }
-  @keyframes dot {
-    0%,
-    100% {
-      transform: translateY(4px) scale(0.85);
-      opacity: 0.35;
-    }
-    50% {
-      transform: translateY(-4px) scale(1.05);
-      opacity: 1;
-    }
-  }
-
-  .selection {
-    position: absolute;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 6px 5px 14px;
-    background: var(--surface);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-  }
-  .selection-count {
-    font-size: 10px;
-    color: var(--dim);
-    letter-spacing: 0.05em;
-    padding-right: 6px;
-  }
-  .sel-btn {
-    border: none;
-    background: none;
-    color: var(--faint);
-    padding: 5px;
-    cursor: pointer;
-    transition: color 0.15s;
-  }
-  .sel-btn:hover {
-    color: var(--accent);
-  }
 
   :global(.lyrics-modal) {
     width: min(440px, calc(100vw - 40px));
@@ -1117,18 +500,24 @@
     border-radius: var(--radius-sm);
   }
 
+  .empty {
+    margin: auto;
+    text-align: center;
+    color: var(--faint);
+    font-size: 11.5px;
+  }
+  .empty-title {
+    font-size: 20px;
+    color: var(--dim);
+    margin-bottom: 6px;
+  }
+  .empty-sub {
+    font-size: 11px;
+  }
+
   @media (max-width: 900px) {
     .art-col {
       display: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .line,
-    .dots span,
-    .mini-switch span {
-      transition: none !important;
-      animation: none !important;
     }
   }
 </style>

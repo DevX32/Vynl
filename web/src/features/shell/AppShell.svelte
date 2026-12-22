@@ -1,6 +1,6 @@
 <script lang="ts">
-  import TitleBar from "../../components/TitleBar.svelte";
-  import Sidebar from "../../components/Sidebar.svelte";
+  import TitleBar from "./TitleBar.svelte";
+  import Sidebar from "./Sidebar.svelte";
   import PlayerBar from "../player/PlayerBar.svelte";
   import SidePanel from "../side-panel/SidePanel.svelte";
   import AppRoutes from "./AppRoutes.svelte";

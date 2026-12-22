@@ -115,8 +115,6 @@ export const EQ_PRESETS: readonly EqPreset[] = [
   },
 ];
 
-export const DURATION_TOLERANCE = 0.05;
-
 export const QUOTES = [
   "where words fail, music speaks",
   "music is the shorthand of emotion",

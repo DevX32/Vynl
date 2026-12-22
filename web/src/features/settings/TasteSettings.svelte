@@ -2,7 +2,7 @@
   import { t } from "@lib/i18n";
   import Button from "@components/Button.svelte";
   import Dialog from "@components/Dialog.svelte";
-  import { resetCatalogueTaste } from "@state/catalogue.svelte";
+  import { resetCatalogueTaste } from "@state/taste-mix.svelte";
   import { getTasteSummary, resetTaste } from "@state/taste.svelte";
   import SettingRow from "./SettingRow.svelte";
 
@@ -21,7 +21,7 @@
   hint={summary.entries === 0 ? t("settings.tasteEmpty") : t("settings.tasteHint")}
 >
   {#snippet control()}
-    <Button size="sm" onclick={() => (confirming = true)} disabled={summary.entries === 0}>
+    <Button size="sm" onclick={() => (confirming = true)} disabled={summary.entries === 0 && summary.dismissed === 0}>
       {t("common.reset")}
     </Button>
   {/snippet}

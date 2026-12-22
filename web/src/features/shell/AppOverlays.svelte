@@ -1,12 +1,12 @@
 <script lang="ts">
   import FullscreenPlayer from "../player/FullscreenPlayer.svelte";
-  import ShortcutsOverlay from "../../components/ShortcutsOverlay.svelte";
-  import ProfileModal from "../account/ProfileModal.svelte";
-  import TagEditorModal from "../../components/TagEditorModal.svelte";
+  import ShortcutsOverlay from "./ShortcutsOverlay.svelte";
+  import ProfileModal from "../profile/ProfileModal.svelte";
+  import TagEditorModal from "./TagEditorModal.svelte";
   import MobileSyncModal from "../settings/MobileSyncModal.svelte";
-  import ContextMenu from "../../components/ContextMenu.svelte";
+  import ContextMenu from "@components/ContextMenu.svelte";
   import PlaylistModals from "../playlists/PlaylistModals.svelte";
-  import MoveToVynlDialog from "../playlists/MoveToVynlDialog.svelte";
+  import MoveToVynlDialog from "../library/MoveToVynlDialog.svelte";
   import { getShowShortcutsOverlay } from "@state/shortcuts.svelte";
   import { getTagEditorOpen } from "@state/tag-editor.svelte";
   import { getMobileSyncUiOpen } from "@state/mobile-sync.svelte";

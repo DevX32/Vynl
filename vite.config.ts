@@ -8,12 +8,9 @@ export default defineConfig({
   plugins: [svelte()],
   resolve: {
     alias: {
-      '@': resolve('./web/src'),
       '@lib': resolve('./web/src/lib'),
       '@components': resolve('./web/src/components'),
-      '@features': resolve('./web/src/features'),
-      '@state': resolve('./web/src/state'),
-      '@assets': resolve('./web/src/assets')
+      '@state': resolve('./web/src/state')
     }
   },
   build: {

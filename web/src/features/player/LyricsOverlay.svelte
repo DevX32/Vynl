@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getCurrentTrack } from "@state/now-playing.svelte";
   import LyricsPage from "../lyrics/LyricsPage.svelte";
-  import ArtBackdrop from "../../components/ArtBackdrop.svelte";
+  import ArtBackdrop from "./ArtBackdrop.svelte";
   import { fly } from "svelte/transition";
   import { cubicOut, cubicIn } from "svelte/easing";
 

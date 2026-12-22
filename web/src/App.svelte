@@ -3,14 +3,19 @@
   import { setupApp } from "@lib/app/app-lifecycle";
   import { initControlActions } from "@lib/app/control-actions";
   import { nav, navigate, goBack, goForward, setSidebarOpen } from "@lib/app/app-nav.svelte";
-  import { vynl } from "./lib/api/vynl";
+  import { vynl } from "@lib/api/vynl";
   import { getCurrentTrack } from "@state/now-playing.svelte";
-  import { onLoopChange, onLyricsChange, onShuffleChange, onVolumeChange } from "@state/player.svelte";
+  import {
+    onLoopChange,
+    onLyricsChange,
+    onShuffleChange,
+    onVolumeChange,
+  } from "@state/player.svelte";
   import { getCurrentMiniSnapshot, sendMiniState } from "@lib/app/mini-sync";
   import MiniPlayer from "./features/player/MiniPlayer.svelte";
   import { getCurrentSettings } from "@state/settings.svelte";
   import { t } from "@lib/i18n";
-  import { toasts } from "./lib/ui/notch";
+  import { toasts } from "@lib/ui/notch";
   import { setDynamicBgCover } from "@lib/app/theme";
   import { convertFileSrc } from "@tauri-apps/api/core";
   import { toggleShortcutsOverlay } from "@state/shortcuts.svelte";
@@ -26,7 +31,7 @@
   import { showCtx, showRailCtx } from "@lib/app/app-ctx.svelte";
   import { setFailedTracks } from "@state/failed-imports.svelte";
   import { initListenSync, disposeListenSync } from "@state/listen-sync.svelte";
-  import type { StreamImportResult } from "./lib/api/types";
+  import type { StreamImportResult } from "@lib/api/types";
   import AppOverlays from "./features/shell/AppOverlays.svelte";
   import AppShell from "./features/shell/AppShell.svelte";
   import RecapModal from "./features/stats/RecapModal.svelte";

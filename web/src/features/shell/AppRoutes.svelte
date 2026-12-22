@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import HomePage from "../home/HomePage.svelte";
-  import LibraryPage from "../playlists/LibraryPage.svelte";
+  import LibraryPage from "../library/LibraryPage.svelte";
   import CataloguePage from "../catalogue/CataloguePage.svelte";
   import PlaylistDetail from "../playlists/PlaylistDetail.svelte";
   import PlayerPage from "../player/PlayerPage.svelte";

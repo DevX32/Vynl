@@ -41,7 +41,7 @@ import {
   toggle,
 } from "@lib/playback/playback.svelte";
 import { catalogueIdFromPath, cataloguePath } from "@lib/api/catalogue";
-import { extractVideoId, shareableCover } from "@lib/playback/playback-utils";
+import { extractVideoId, shareableCover } from "@lib/playback/utils";
 
 let started = false;
 let offJam: (() => void) | null = null;

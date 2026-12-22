@@ -395,19 +395,6 @@ export async function translateCurrentLyrics(targetLang: string): Promise<void> 
   }
 }
 
-export function clearLyricsTranslations(): void {
-  translateVersion++;
-  if (!lines.some((l) => l.translation)) return;
-  lines = lines.map((l) => (l.translation ? { ...l, translation: undefined } : l));
-  const track = getCurrentTrack();
-  const res = result;
-  if (track && res) {
-    const cached = cache.get(track.path);
-    if (cached && cached.result === res)
-      lruSet(cache, track.path, { result: res, lines }, MAX_CACHE);
-  }
-}
-
 const synced = $derived(lines.some((l) => l.time >= 0));
 const activeIndex = $derived(synced ? findActiveLineIndex(lines, getSmoothTime()) : -1);
 const activeWordIndex = $derived.by(() => {

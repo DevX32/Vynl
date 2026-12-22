@@ -1,16 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import {
-    Play,
-    Shuffle,
-    Plus,
-    X,
-    ListMusic,
-    Disc3,
-    ListPlus,
-    LoaderCircle,
-    Pencil,
-  } from "lucide-svelte";
+  import { LoaderCircle, ListMusic, ListPlus, X } from "lucide-svelte";
   import {
     getCurrentTrack,
     matchesCurrentSong,
@@ -19,52 +9,51 @@
   } from "@state/now-playing.svelte";
   import { getLibrary } from "@state/library.svelte";
   import { setShuffle } from "@state/player.svelte";
-  import { registerCatalogueTracks, refreshAfterCatalogueSave } from "@state/catalogue.svelte";
-  import { fmtTotalDuration, fmtTime, totalSeconds, matchesQuery } from "../../lib/util/format";
-  import { blobSrc } from "../../lib/util/format";
-  import { useDragList } from "@lib/ui/drag-list.svelte";
-  import { normalizeCoverImage } from "@lib/media/cover-image";
+  import { registerCatalogueTracks } from "@state/catalogue.svelte";
+  import { totalSeconds, matchesQuery } from "@lib/util/format";
   import { toasts } from "@lib/ui/notch";
-  import { setNotchProgress, clearNotchProgress } from "@lib/ui/notchProgress";
-  import { vynl } from "../../lib/api/vynl";
-  import SearchInput from "../../components/SearchInput.svelte";
-  import SegmentedTabs from "@components/SegmentedTabs.svelte";
-  import TrackCover from "../../components/TrackCover.svelte";
-  import EqualizerBars from "../../components/EqualizerBars.svelte";
-  import ContextMenu, { type CtxEntry } from "../../components/ContextMenu.svelte";
-  import Dialog from "../../components/Dialog.svelte";
-  import ModalShell from "../../components/ModalShell.svelte";
-  import VirtualList from "../../components/VirtualList.svelte";
+  import { vynl } from "@lib/api/vynl";
+  import type { CtxEntry } from "@lib/ui/context-menu";
   import {
-    addToPlaylist,
-    deletePlaylist,
     getCurrentPlaylist,
-    isCataloguePath,
     isPlaylistLoading,
     markCoverFailed,
-    moveInPlaylist,
-    normPath,
-    removeFromPlaylist,
-    renamePlaylist,
     resolvePlaylistCovers,
-    selectPlaylist,
-    setPlaylistCover,
     tracksOf,
   } from "@state/playlists.svelte";
-  import { t, tp } from "@lib/i18n";
+  import { t } from "@lib/i18n";
   import { getFailedTracks, setFailedTracks } from "@state/failed-imports.svelte";
-  import type { Collection } from "@lib/api/types";
-  import BulkTracksOverlay from "@components/BulkTracksOverlay.svelte";
-  import PlaylistEditorBody from "./PlaylistEditorBody.svelte";
-  import TrackTableHead from "@components/TrackTableHead.svelte";
+  import type { LibraryTrack } from "@lib/api/types";
+  import BulkTracksOverlay from "./BulkTracksOverlay.svelte";
+  import PlaylistDetailHero from "./detail/PlaylistDetailHero.svelte";
+  import PlaylistDetailTracks from "./detail/PlaylistDetailTracks.svelte";
+  import PlaylistDetailDialogs from "./detail/PlaylistDetailDialogs.svelte";
+  import {
+    addPathsToPlaylist,
+    confirmDeletePlaylistAction,
+    downloadTracksToPlaylist,
+    movePlaylistTrack,
+    removePlaylistCoverAction,
+    removePlaylistTrack,
+    retryFailedTracks,
+    savePlaylistCoverFromFile,
+    savePlaylistRenameAction,
+  } from "./detail/playlistDetailActions";
 
   let q = $state("");
   let ctxMenu = $state<{ x: number; y: number; idx: number } | null>(null);
   let detailTab = $state<"tracks" | "failed">("tracks");
   let retryingFailed = $state(false);
-  let removeTarget = $state<(typeof plHits)[number] | null>(null);
+  let removeTarget = $state<LibraryTrack | null>(null);
   let removeBusy = $state(false);
   let lastPlaylistId: string | undefined;
+  let adding = $state(false);
+  let downloadBusy = $state(false);
+  let coverBusy = $state(false);
+  let editOpen = $state(false);
+  let editRename = $state("");
+  let editBusy = $state(false);
+  let confirmDeletePlaylistOpen = $state(false);
 
   const pl = $derived(getCurrentPlaylist());
   const library = $derived(getLibrary());
@@ -99,52 +88,14 @@
         )
       : currentTracks,
   );
-
   const failedTracks = $derived(pl ? getFailedTracks(pl.id) : []);
   const failedHits = $derived(
     needle
       ? failedTracks.filter((f) => matchesQuery(needle, `${f.title} ${f.artist}`.toLowerCase()))
       : failedTracks,
   );
-
-  async function retryFailed(): Promise<void> {
-    if (!pl || retryingFailed || failedTracks.length === 0) return;
-    retryingFailed = true;
-    try {
-      const collection: Collection = {
-        kind: "playlist",
-        id: pl.id,
-        title: pl.name,
-        cover: pl.cover ?? null,
-        tracks: failedTracks.map((f, i) => ({
-          id: `failed:${i}`,
-          title: f.title,
-          artist: f.artist,
-          album: "",
-          year: null,
-          duration: null,
-          cover: null,
-          trackNumber: null,
-          url: "",
-        })),
-      };
-      const result = await vynl.importStreamPlaylist(collection, pl.id, null);
-      setFailedTracks(pl.id, result.unmatched);
-      await refreshAfterCatalogueSave();
-      if (result.unmatched.length === 0) {
-        detailTab = "tracks";
-        toasts.success(t("moveToVynl.done", { n: result.matched, name: pl.name }));
-      } else {
-        toasts.warning(t("moveToVynl.partialShort", { missed: result.unmatched.length }));
-      }
-    } catch {
-      toasts.error(t("moveToVynl.importFailed"));
-    } finally {
-      retryingFailed = false;
-    }
-  }
-
   const currentTrackId = $derived(getCurrentTrack()?.id);
+  const totalDur = $derived(totalSeconds(currentTracks));
 
   function isCurrent(track: {
     id: string;
@@ -155,22 +106,6 @@
     if (track.id === currentTrackId) return true;
     return matchesCurrentSong(track.title, track.artist, track.duration);
   }
-
-  const { drag, start, shouldSkipClick } = useDragList({
-    pathAt: (_section, idx) => plHits[idx]?.path,
-    onReorder: (fromPath, toPath) => void moveTrack(fromPath, toPath),
-  });
-
-  let adding = $state(false);
-  let downloadBusy = $state(false);
-  let coverBusy = $state(false);
-  let tracksEl: HTMLDivElement | undefined = $state();
-  let editOpen = $state(false);
-  let editRename = $state("");
-  let editBusy = $state(false);
-  let confirmDeletePlaylistOpen = $state(false);
-
-  const totalDur = $derived(totalSeconds(currentTracks));
 
   function playAll(shuffle = false): void {
     if (currentTracks.length === 0 || !pl) return;
@@ -187,22 +122,14 @@
   async function addPaths(paths: string[]): Promise<void> {
     if (!pl || downloadBusy || paths.length === 0) return;
     downloadBusy = true;
-    setNotchProgress({ active: true, mode: "add", done: paths.length, total: paths.length });
     try {
-      await addToPlaylist(pl.id, paths);
+      await addPathsToPlaylist({ pl, paths });
       adding = false;
-      toasts.success(
-        tp("library.addedToPlaylist", paths.length, {
-          n: paths.length,
-          name: pl.name,
-        }),
-      );
     } catch (e) {
       console.warn("addToPlaylist error:", e);
       toasts.error(t("playlist.addFailed"));
     } finally {
       downloadBusy = false;
-      clearNotchProgress();
     }
   }
 
@@ -220,49 +147,36 @@
   ): Promise<void> {
     if (!pl || downloadBusy || tracks.length === 0) return;
     downloadBusy = true;
-    setNotchProgress({ active: true, mode: "download", done: 0, total: tracks.length });
-    const off = vynl.onDownloadEvent((e) => {
-      if (e.type === "summary") {
-        setNotchProgress({
-          total: e.payload.total,
-          done: e.payload.done + e.payload.skipped,
-        });
-      }
-    });
-    let done = 0;
-    let failed = 0;
     try {
-      const result = await vynl.catalogueDownloadTracks(tracks, pl.id);
-      done = result.done;
-      failed = result.failed;
-      try {
-        await refreshAfterCatalogueSave();
-      } catch (error) {
-        console.warn("download refresh failed:", error);
-      }
-      adding = false;
-      if (failed === 0) {
-        toasts.success(t("catalogue.downloadDone", { n: done, name: pl.name }));
-      } else {
-        toasts.error(t("catalogue.downloadPartial", { done, failed }));
-      }
-    } catch (error) {
-      console.warn("download failed:", error);
-      toasts.error(t("catalogue.downloadPartial", { done, failed: tracks.length - done }));
+      const ok = await downloadTracksToPlaylist({ pl, tracks });
+      if (ok) adding = false;
     } finally {
-      off();
       downloadBusy = false;
-      clearNotchProgress();
+    }
+  }
+
+  async function retryFailed(): Promise<void> {
+    if (!pl || retryingFailed || failedTracks.length === 0) return;
+    retryingFailed = true;
+    try {
+      await retryFailedTracks({
+        pl,
+        failedTracks,
+        onDone: (unmatched) => {
+          if (unmatched.length === 0) detailTab = "tracks";
+        },
+      });
+    } catch {
+      toasts.error(t("moveToVynl.importFailed"));
+    } finally {
+      retryingFailed = false;
     }
   }
 
   async function moveTrack(fromPath: string, toPath: string): Promise<void> {
     if (!pl) return;
-    const from = pl.paths.findIndex((p) => normPath(p) === normPath(fromPath));
-    const to = pl.paths.findIndex((p) => normPath(p) === normPath(toPath));
-    if (from === to || from < 0 || to < 0) return;
     try {
-      await moveInPlaylist(pl.id, from, to);
+      await movePlaylistTrack({ pl, fromPath, toPath });
     } catch (e) {
       console.warn("moveInPlaylist error:", e);
       toasts.error(t("playlist.reorderFailed"));
@@ -273,15 +187,8 @@
     const target = removeTarget;
     if (!target || !pl || removeBusy) return;
     removeBusy = true;
-    const playlistName = pl.name;
     try {
-      await removeFromPlaylist(pl.id, target.path);
-      toasts.success(
-        t("playlist.removedTrack", {
-          title: target.title,
-          name: playlistName,
-        }),
-      );
+      await removePlaylistTrack({ pl, target });
     } catch (e) {
       console.warn("removeFromPlaylist error:", e);
       toasts.error(t("playlist.removeTrackFailed"));
@@ -302,11 +209,7 @@
     const trk = plHits[ctxMenu.idx];
     if (!trk) return [];
     const items: CtxEntry[] = [
-      {
-        label: t("common.addToQueue"),
-        icon: ListPlus,
-        action: () => addToQueue(trk.path),
-      },
+      { label: t("common.addToQueue"), icon: ListPlus, action: () => addToQueue(trk.path) },
     ];
     if (!downloadBusy) {
       items.push(
@@ -324,24 +227,6 @@
     return items;
   }
 
-  function onRowPointerDown(e: PointerEvent, idx: number): void {
-    if (downloadBusy || !!q) return;
-    const track = plHits[idx];
-    if (track) {
-      start(e, { idx, path: track.path, paths: plHits.map((t) => t.path) });
-    }
-  }
-
-  function bindTrackRows(el: HTMLDivElement) {
-    drag.rowsEl = el;
-    tracksEl = el;
-    return {
-      destroy() {
-        if (drag.rowsEl === el) drag.rowsEl = undefined;
-      },
-    };
-  }
-
   async function onCoverFile(e: Event): Promise<void> {
     const input = e.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -349,9 +234,7 @@
     if (!file || !pl || coverBusy) return;
     coverBusy = true;
     try {
-      const { ext, data } = await normalizeCoverImage(file);
-      const savedPath = await vynl.savePlaylistCover(pl.id, ext, data);
-      await setPlaylistCover(pl.id, savedPath);
+      await savePlaylistCoverFromFile({ pl, file });
     } catch (err) {
       console.warn("set playlist cover failed:", err);
       toasts.error(t("playlist.coverFailed"));
@@ -369,14 +252,9 @@
 
   async function savePlaylistRename(): Promise<void> {
     if (!pl || editBusy) return;
-    const next = editRename.trim();
-    if (!next || next === pl.name) {
-      editOpen = false;
-      return;
-    }
     editBusy = true;
     try {
-      await renamePlaylist(pl.id, next);
+      await savePlaylistRenameAction({ pl, name: editRename });
       editOpen = false;
     } catch (err) {
       console.warn("rename playlist failed:", err);
@@ -390,7 +268,7 @@
     if (!pl || coverBusy) return;
     coverBusy = true;
     try {
-      await setPlaylistCover(pl.id, null);
+      await removePlaylistCoverAction(pl);
     } catch (err) {
       console.warn("remove playlist cover failed:", err);
       toasts.error(t("playlist.coverFailed"));
@@ -403,10 +281,9 @@
     if (!pl || editBusy) return;
     editBusy = true;
     try {
-      await deletePlaylist(pl.id);
+      await confirmDeletePlaylistAction(pl);
       confirmDeletePlaylistOpen = false;
       editOpen = false;
-      await selectPlaylist(null);
     } catch (err) {
       console.warn("delete playlist failed:", err);
       toasts.error(t("playlists.deleteFailed"));
@@ -423,235 +300,46 @@
       <span class="mono">{t("common.loading")}</span>
     </div>
   {:else if pl}
-    <div class="hero">
-      <div class="hero-cover-wrap">
-        {#if covers.length >= 2}
-          <div class="hero-cover-grid">
-            {#each covers as c (c)}
-              <img
-                class="hero-cover-tile"
-                use:blobSrc={c}
-                alt=""
-                loading="lazy"
-                draggable="false"
-                onerror={() => markCoverFailed(c)}
-              />
-            {/each}
-            {#each Array(4 - covers.length) as _}
-              <div class="hero-cover-tile hero-cover-tile-empty"></div>
-            {/each}
-          </div>
-        {:else if covers.length === 1}
-          <img
-            class="hero-cover"
-            use:blobSrc={covers[0]}
-            alt=""
-            loading="lazy"
-            draggable="false"
-            onerror={() => markCoverFailed(covers[0])}
-          />
-        {:else}
-          <div class="hero-cover placeholder">
-            <Disc3 size={22} stroke-width={1} />
-          </div>
-        {/if}
-        <button
-          class="cover-pick-btn"
-          onclick={openEditModal}
-          aria-label={t("playlist.editPlaylist")}
-        >
-          <Pencil size={14} stroke-width={1.5} />
-        </button>
-      </div>
+    <PlaylistDetailHero
+      {pl}
+      {covers}
+      trackCount={currentTracks.length}
+      {totalDur}
+      {q}
+      {downloadBusy}
+      onQueryChange={(v) => (q = v)}
+      onPlay={playAll}
+      onAdd={() => (adding = true)}
+      onCancelDownload={() => void vynl.cancelDownload()}
+      onEdit={openEditModal}
+      onCoverError={markCoverFailed}
+    />
 
-      <div class="hero-meta">
-        <div class="hero-name display" aria-label={t("common.playlistName")}>
-          {pl.name}
-        </div>
-        <div class="hero-sub mono">
-          {#if currentTracks.length > 0}
-            {currentTracks.length}
-            {currentTracks.length === 1 ? t("library.song") : t("common.songs")} ⌁
-            {t("common.about")}
-            {fmtTotalDuration(totalDur)}
-          {:else}
-            {t("playlist.zeroSongs")}
-          {/if}
-        </div>
-      </div>
-
-      <div class="hero-actions">
-        <SearchInput
-          value={q}
-          placeholder={t("playlist.searchPlaceholder")}
-          oninput={(v) => (q = v)}
-        />
-        <button
-          class="play-big"
-          onclick={() => playAll(false)}
-          disabled={currentTracks.length === 0}
-          aria-label={t("common.play")}
-        >
-          <Play size={16} fill="currentColor" stroke-width={0} />
-        </button>
-        <button
-          class="icon-btn diamond"
-          onclick={() => playAll(true)}
-          disabled={currentTracks.length === 0}
-          aria-label={t("common.shuffle")}
-        >
-          <Shuffle size={14} stroke-width={1.5} />
-        </button>
-        <button
-          class="icon-btn diamond"
-          onclick={() => (adding = true)}
-          disabled={downloadBusy}
-          aria-label={t("playlist.addTracks")}
-        >
-          <Plus size={14} stroke-width={1.5} />
-        </button>
-        {#if downloadBusy}
-          <button
-            class="icon-btn diamond"
-            onclick={() => void vynl.cancelDownload()}
-            aria-label={t("common.cancel")}
-          >
-            <X size={14} stroke-width={1.5} />
-          </button>
-        {/if}
-      </div>
-    </div>
-
-    {#if failedTracks.length > 0}
-      <SegmentedTabs
-        class="detail-tabs"
-        value={detailTab}
-        stretch={false}
-        tabs={[
-          { value: "tracks", label: `${t("common.tracks")} (${currentTracks.length})` },
-          { value: "failed", label: `${t("common.failed")} (${failedTracks.length})` },
-        ]}
-        onchange={(v) => (detailTab = v as "tracks" | "failed")}
-      />
-    {/if}
-
-    {#if detailTab !== "failed" || failedTracks.length === 0}
-      <TrackTableHead />
-
-      <div class="tracks" use:bindTrackRows>
-        {#if plHits.length === 0}
-          <div class="tbl-empty">
-            <ListMusic size={30} stroke-width={1.1} />
-            <span class="display">
-              {pl.paths.length === 0 ? t("playlist.empty") : t("common.noMatches")}
-            </span>
-            <span class="mono sub">
-              {pl.paths.length === 0
-                ? t("playlist.addSomeTracks")
-                : t("common.nothingMatchesQuery", { query: q })}
-            </span>
-          </div>
-        {:else}
-          {#snippet row(trk: (typeof plHits)[number], i: number)}
-            <div
-              class="row"
-              class:playing={isCurrent(trk)}
-              class:drag-over={drag.dragging && drag.overIdx === i && drag.grabIdx !== i}
-              class:dragging={drag.dragging && drag.grabIdx === i}
-              role="button"
-              tabindex="0"
-              aria-label={`${trk.title} — ${trk.artist}`}
-              style:cursor={!q ? (drag.dragging ? "grabbing" : "grab") : "pointer"}
-              onpointerdown={(e) => onRowPointerDown(e, i)}
-              oncontextmenu={(e) => showTrackCtx(e, i)}
-              onclick={() => {
-                if (shouldSkipClick()) return;
-                requestPlay(
-                  trk.id,
-                  currentTracks.map((track) => track.path),
-                );
-              }}
-              onkeydown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  requestPlay(
-                    trk.id,
-                    currentTracks.map((track) => track.path),
-                  );
-                }
-              }}
-            >
-              <span class="c-num mono">
-                {#if isCurrent(trk)}
-                  <EqualizerBars />
-                {:else}
-                  {String(i + 1).padStart(2, "0")}
-                {/if}
-              </span>
-              <div class="c-cover">
-                <TrackCover src={trk.cover} shadow="var(--shadow-sm)" />
-              </div>
-              <div class="c-title-col">
-                <span class="c-title" class:accent={isCurrent(trk)}>
-                  {trk.title}
-                </span>
-                {#if trk.album}
-                  <span class="c-album">{trk.album}</span>
-                {/if}
-              </div>
-              <span class="c-artist">{trk.artist}</span>
-              <span class="c-dur mono">{fmtTime(trk.duration, "--:--")}</span>
-            </div>
-          {/snippet}
-
-          <VirtualList
-            items={plHits}
-            {row}
-            scrollEl={tracksEl ?? null}
-            rowKey={(trk) => trk.id}
-            estimateRowHeight={54}
-          />
-        {/if}
-      </div>
-    {:else}
-      <div class="tracks">
-        {#if failedHits.length === 0}
-          <div class="tbl-empty">
-            <ListMusic size={30} stroke-width={1.1} />
-            <span class="display">{t("common.noMatches")}</span>
-          </div>
-        {:else}
-          {#each failedHits as f}
-            <div class="failed-item">
-              <span class="failed-title">{f.title}</span>
-              <span class="failed-artist mono">{f.artist}</span>
-            </div>
-          {/each}
-        {/if}
-        <div class="failed-actions">
-          <button
-            class="action-btn-sm"
-            onclick={() => void retryFailed()}
-            disabled={retryingFailed}
-          >
-            {#if retryingFailed}
-              <LoaderCircle size={13} stroke-width={2} class="spin" />
-            {/if}
-            {t("moveToVynl.retryUnmatched")}
-          </button>
-          <button
-            class="action-btn-sm"
-            onclick={() => {
-              if (pl) setFailedTracks(pl.id, []);
-              detailTab = "tracks";
-            }}
-            disabled={retryingFailed}
-          >
-            {t("common.clear")}
-          </button>
-        </div>
-      </div>
-    {/if}
+    <PlaylistDetailTracks
+      tracks={currentTracks}
+      hits={plHits}
+      {q}
+      totalTrackCount={pl.paths.length}
+      {detailTab}
+      {failedTracks}
+      {failedHits}
+      {downloadBusy}
+      {retryingFailed}
+      {isCurrent}
+      onTabChange={(tab) => (detailTab = tab)}
+      onPlayTrack={(trk) =>
+        requestPlay(
+          trk.id,
+          currentTracks.map((track) => track.path),
+        )}
+      onMove={(fromPath, toPath) => void moveTrack(fromPath, toPath)}
+      onContextMenu={showTrackCtx}
+      onRetryFailed={() => void retryFailed()}
+      onClearFailed={() => {
+        if (pl) setFailedTracks(pl.id, []);
+        detailTab = "tracks";
+      }}
+    />
 
     {#if adding}
       <BulkTracksOverlay
@@ -678,68 +366,30 @@
     </div>
   {/if}
 
-  {#if ctxMenu}
-    <ContextMenu
-      x={ctxMenu.x}
-      y={ctxMenu.y}
-      onClose={() => (ctxMenu = null)}
-      items={trackCtxItems()}
-    />
-  {/if}
-
-  <Dialog
-    open={removeTarget !== null}
-    title={t("playlist.removeTrackTitle")}
-    description={removeTarget
-      ? t(
-          isCataloguePath(removeTarget.path)
-            ? "playlist.removeStreamBody"
-            : "playlist.removeTrackBody",
-          {
-            title: removeTarget.title,
-          },
-        )
-      : ""}
-    confirmLabel={t("common.delete")}
-    danger
-    onConfirm={() => void confirmRemoveTrack()}
-    onClose={() => (removeTarget = null)}
-  />
-
-  {#if editOpen && pl}
-    <ModalShell
-      title={t("playlist.editPlaylist")}
-      ariaLabel={t("playlist.editPlaylist")}
-      onClose={() => (editOpen = false)}
-      panelClass="edit-panel"
-    >
-      <PlaylistEditorBody
-        bind:name={editRename}
-        nameId="pl-rename"
-        nameLabel={t("playlists.renameTitle")}
-        saveLabel={t("common.save")}
-        onSave={() => void savePlaylistRename()}
-        onDelete={() => (confirmDeletePlaylistOpen = true)}
-        busy={editBusy || coverBusy}
-        canSave={!!editRename.trim()}
-        coverSrc={covers.length === 1 ? covers[0] : (pl.cover ?? null)}
-        coverTiles={covers.length >= 2 ? covers : []}
-        showRemove={!!pl.cover}
-        onRemoveCover={() => void removeCover()}
-        {onCoverFile}
-      />
-    </ModalShell>
-  {/if}
-
-  <Dialog
-    open={confirmDeletePlaylistOpen && !!pl}
-    title={t("playlists.deleteTitle")}
-    description={pl ? t("playlists.deleteBody", { name: pl.name }) : ""}
-    confirmLabel={t("common.delete")}
-    danger
-    confirmDisabled={editBusy}
-    onConfirm={() => void confirmDeletePlaylist()}
-    onClose={() => {
+  <PlaylistDetailDialogs
+    {pl}
+    {ctxMenu}
+    ctxItems={trackCtxItems()}
+    onCloseCtx={() => (ctxMenu = null)}
+    {removeTarget}
+    onConfirmRemove={() => void confirmRemoveTrack()}
+    onCloseRemove={() => (removeTarget = null)}
+    {editOpen}
+    bind:editRename
+    {editBusy}
+    {coverBusy}
+    {covers}
+    {confirmDeletePlaylistOpen}
+    onCloseEdit={() => (editOpen = false)}
+    onSaveRename={() => void savePlaylistRename()}
+    onDeleteFromEdit={() => {
+      editOpen = false;
+      confirmDeletePlaylistOpen = true;
+    }}
+    onRemoveCover={() => void removeCover()}
+    {onCoverFile}
+    onConfirmDeletePlaylist={() => void confirmDeletePlaylist()}
+    onCloseDeletePlaylist={() => {
       if (!editBusy) confirmDeletePlaylistOpen = false;
     }}
   />
@@ -780,242 +430,8 @@
     }
   }
 
-  .hero {
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 18px;
-    padding: 20px 2px 12px;
-  }
-
-  .hero-cover-wrap {
-    position: relative;
-    flex-shrink: 0;
-    --hero-cover: 128px;
-    width: var(--hero-cover);
-    height: var(--hero-cover);
-    border-radius: var(--radius-sm);
-    overflow: hidden;
-    background: var(--bg-raise);
-    box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.07),
-      var(--shadow-md);
-  }
-
-  .hero-cover {
-    width: 100%;
-    height: 100%;
-    display: block;
-    object-fit: cover;
-  }
-
-  .hero-cover-grid {
-    width: 100%;
-    height: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0;
-    background: var(--bg);
-  }
-
-  .hero-cover-tile {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-    background: var(--bg-raise);
-  }
-
-  .hero-cover-tile-empty {
-    background: var(--placeholder-gradient);
-  }
-
-  .hero-cover.placeholder {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--faint);
-    background: var(--placeholder-gradient);
-  }
-
-  .cover-pick-btn {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--overlay-bg);
-    border: none;
-    border-radius: 0;
-    color: #fff;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.15s;
-  }
-
-  .hero-cover-wrap:hover .cover-pick-btn,
-  .cover-pick-btn:focus-visible {
-    opacity: 1;
-  }
-
-  .hero-meta {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .hero-name {
-    width: 100%;
-    font-size: 32px;
-    line-height: 1.05;
-    letter-spacing: -0.015em;
-    color: var(--text);
-    padding: 0 0 3px;
-    margin-bottom: 6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .hero-sub {
-    font-size: 11.5px;
-    color: var(--dim);
-  }
-
-  .hero-actions {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    align-self: flex-end;
-    margin-bottom: 2px;
-  }
-
-  .play-big {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-md);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: var(--accent-text);
-    border: none;
-    cursor: pointer;
-    transform: rotate(45deg);
-    transition:
-      transform 0.15s,
-      background 0.15s;
-  }
-
-  .play-big :global(svg) {
-    transform: rotate(-45deg);
-  }
-
-  .play-big:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--accent) 82%, var(--text));
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-
-  .play-big:active:not(:disabled) {
-    transform: rotate(45deg) scale(0.92);
-  }
-
-  .play-big:disabled {
-    opacity: 0.4;
-    cursor: default;
-  }
-  .tracks {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    padding-right: 2px;
-    padding-bottom: 8px;
-  }
-
   .pl-detail :global(.tbl-head) {
     grid-template-columns: var(--track-cols);
-  }
-
-  .c-num {
-    font-size: 11px;
-    color: var(--faint);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .c-cover {
-    display: flex;
-  }
-
-  .c-title-col {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .c-title {
-    font-size: 13px;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.2;
-  }
-
-  .c-title.accent {
-    color: var(--accent);
-  }
-
-  .c-album {
-    font-size: 10.5px;
-    color: var(--faint);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .c-artist {
-    font-size: 12px;
-    color: var(--dim);
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .c-dur {
-    font-size: 11px;
-    color: var(--faint);
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .row {
-    position: relative;
-    display: grid;
-    grid-template-columns: var(--track-cols);
-    align-items: center;
-    gap: var(--col-gap, 12px);
-    padding: var(--row-py, 7px) var(--row-px, 10px);
-    border-radius: var(--radius-sm);
-    transition: background 0.12s;
-    user-select: none;
-    cursor: pointer;
-  }
-
-  .row:hover {
-    background: var(--bg-raise);
-  }
-
-  .row.playing {
-    background: var(--bg-raise);
-  }
-
-  .row.dragging {
-    opacity: 0.3;
   }
 
   .tbl-empty {
@@ -1033,68 +449,6 @@
     color: var(--dim);
   }
 
-  .tbl-empty .sub {
-    font-size: 10.5px;
-    letter-spacing: 0.06em;
-  }
-
-  @container player (max-width: 760px) {
-    .hero-cover-wrap {
-      --hero-cover: 108px;
-    }
-  }
-
-  :global(.detail-tabs) {
-    margin: 2px 20px 10px;
-    width: fit-content;
-    max-width: calc(100% - 40px);
-  }
-
-  .failed-item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px;
-    align-items: center;
-    padding: 10px 20px;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .failed-title {
-    font-size: 13px;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .failed-artist {
-    font-size: 11.5px;
-    color: var(--dim);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .failed-actions {
-    display: flex;
-    gap: 8px;
-    padding: 14px 20px;
-  }
-
-  @container player (max-width: 540px) {
-    .hero {
-      gap: 12px;
-    }
-
-    .hero-cover-wrap {
-      --hero-cover: 92px;
-    }
-
-    .hero-name {
-      font-size: 26px;
-    }
-  }
-
   @container player (max-width: 420px) {
     .pl-detail {
       --track-cols: 20px minmax(0, 1fr) minmax(0, 1fr);
@@ -1103,9 +457,7 @@
       --row-py: 6px;
     }
 
-    .c-cover,
     .pl-detail :global(.h-cover),
-    .c-dur,
     .pl-detail :global(.h-dur) {
       display: none;
     }

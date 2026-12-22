@@ -1,7 +1,7 @@
 import { t } from "@lib/i18n";
 import { getPlaylistCustomCover } from "@state/playlists.svelte";
 import { Pencil } from "lucide-svelte";
-import type { CtxEntry } from "../../components/ContextMenu.svelte";
+import type { CtxEntry } from "@lib/ui/context-menu";
 
 export type CtxMenuState = {
   x: number;

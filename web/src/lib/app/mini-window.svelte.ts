@@ -11,8 +11,7 @@ export async function syncMiniWindowState(): Promise<void> {
     const windows = await getAllWebviewWindows();
     const win = windows.find((w) => w.label === "mini");
     _open = win ? await win.isVisible() : false;
-  } catch {
-  }
+  } catch {}
 }
 
 export async function toggleMiniWindow(): Promise<void> {

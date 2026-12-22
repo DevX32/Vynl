@@ -1,10 +1,10 @@
 <script lang="ts">
   import type { CataloguePageRoute, Page } from "@lib/api/types";
-  import CatalogueSearchPage from "./CatalogueSearchPage.svelte";
-  import CatalogueAlbumPage from "./CatalogueAlbumPage.svelte";
-  import CatalogueArtistPage from "./CatalogueArtistPage.svelte";
-  import CataloguePlaylistPage from "./CataloguePlaylistPage.svelte";
-  import CatalogueLikedPage from "./CatalogueLikedPage.svelte";
+  import SearchPage from "./SearchPage.svelte";
+  import AlbumPage from "./AlbumPage.svelte";
+  import ArtistPage from "./ArtistPage.svelte";
+  import PlaylistPage from "./PlaylistPage.svelte";
+  import LikedPage from "./LikedPage.svelte";
 
   let {
     route,
@@ -16,19 +16,19 @@
 </script>
 
 {#if route.view === "search"}
-  <CatalogueSearchPage {onNavigate} />
+  <SearchPage {onNavigate} />
 {:else if route.view === "liked"}
-  <CatalogueLikedPage {onNavigate} />
+  <LikedPage {onNavigate} />
 {:else if route.view === "album"}
   {#key route.id}
-    <CatalogueAlbumPage id={route.id} {onNavigate} />
+    <AlbumPage id={route.id} {onNavigate} />
   {/key}
 {:else if route.view === "artist"}
   {#key route.id}
-    <CatalogueArtistPage id={route.id} {onNavigate} />
+    <ArtistPage id={route.id} {onNavigate} />
   {/key}
 {:else if route.view === "playlist"}
   {#key route.id}
-    <CataloguePlaylistPage id={route.id} {onNavigate} />
+    <PlaylistPage id={route.id} {onNavigate} />
   {/key}
 {/if}

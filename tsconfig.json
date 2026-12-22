@@ -16,12 +16,9 @@
     "useDefineForClassFields": true,
     "noEmit": true,
     "paths": {
-      "@/*": ["./web/src/*"],
       "@lib/*": ["./web/src/lib/*"],
       "@components/*": ["./web/src/components/*"],
-      "@features/*": ["./web/src/features/*"],
-      "@state/*": ["./web/src/state/*"],
-      "@assets/*": ["./web/src/assets/*"]
+      "@state/*": ["./web/src/state/*"]
     }
   },
   "include": ["web/src/**/*"]

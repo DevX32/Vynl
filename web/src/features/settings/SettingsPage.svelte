@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t } from "@lib/i18n";
-  import SettingsPanel from "./SettingsPanel.svelte";
+  import GeneralPanel from "./GeneralPanel.svelte";
   import BackupPanel from "./BackupPanel.svelte";
   import AboutPanel from "./AboutPanel.svelte";
 </script>
@@ -11,7 +11,7 @@
   </div>
 
   <div class="body">
-    <SettingsPanel />
+    <GeneralPanel />
     <BackupPanel />
     <AboutPanel />
   </div>

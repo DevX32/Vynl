@@ -14,15 +14,7 @@ import {
 import { setSleepPauseHandler } from "@state/sleep-timer.svelte";
 import { vynl } from "@lib/api/vynl";
 import { untrack } from "svelte";
-
-import {
-  initSeek,
-  seekRatio,
-  seekFlush,
-  seekToTime,
-  seekOffset,
-  cancelSeek,
-} from "./playback-seek";
+import { initSeek, seekRatio, seekFlush, seekToTime, seekOffset, cancelSeek } from "./seek";
 export { seekRatio, seekFlush, seekToTime, seekOffset, cancelSeek };
 import {
   initMedia,
@@ -35,15 +27,13 @@ import {
   handleMediaPause,
   handleMediaStop,
   updateMediaSession,
-} from "./playback-media";
+} from "./media";
 export { clearMediaCoverCache };
 
 onMuteChange(applyVolume);
 onSpeedChange(applySpeed);
 onReplayGainChange(applyReplayGain);
-
 setSeekHandler(seekToTime);
-
 setSleepPauseHandler(pausePlayback);
 
 if ("mediaSession" in navigator && !IS_MINI) {
@@ -63,11 +53,11 @@ if ("mediaSession" in navigator && !IS_MINI) {
   });
 }
 
-import { initRetry } from "./playback-retry";
-import { initTick } from "./playback-tick";
-import { initQueue, nextAutomatic, maybeStartCrossfade } from "./playback-queue";
-import { loadAndPlayNative, retryCurrentTrack } from "./playback-transport";
-import { IS_MINI, ps } from "./playback-state";
+import { initRetry } from "./retry";
+import { initTick } from "./tick";
+import { initQueue, nextAutomatic, maybeStartCrossfade } from "./queue";
+import { loadAndPlayNative, retryCurrentTrack } from "./transport";
+import { IS_MINI, ps } from "./state";
 import {
   handleStreamError,
   handleTick,
@@ -85,7 +75,7 @@ import {
   clearPlayError,
   removeQueueTrack,
   reorderQueueTrack,
-} from "./playback-engine";
+} from "./engine";
 export {
   handleStreamError,
   handleTick,

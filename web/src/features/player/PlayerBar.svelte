@@ -27,14 +27,14 @@
   import { catalogueIdFromPath } from "@state/catalogue.svelte";
   import { getTasteLikedIds, toggleTasteLike } from "@state/taste.svelte";
   import type { CatalogueTrack } from "@lib/api/types";
-  import { blobSrc, fmtTime } from "../../lib/util/format";
+  import { blobSrc, fmtTime } from "@lib/util/format";
   import { t, tp } from "@lib/i18n";
   import SeekSlider from "./SeekSlider.svelte";
   import TransportControls from "./TransportControls.svelte";
   import VolumeSlider from "./VolumeSlider.svelte";
   import { getSidePanelOpen, toggleSidePanel } from "@state/side-panel.svelte";
   import { getCurrentPlaylists, saveStreamToPlaylist } from "@state/playlists.svelte";
-  import PlaylistPicker from "@components/PlaylistPicker.svelte";
+  import PlaylistPicker from "../playlists/PlaylistPicker.svelte";
   import { toasts } from "@lib/ui/notch";
 
   let {
