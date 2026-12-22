@@ -341,6 +341,12 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::default().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            app.manage(commands::AppState::default());
+            app.manage(crate::services::system::update::UpdateState::default());
+            app.manage(crate::services::integrations::media_controls::start(
+                app.handle().clone(),
+            ));
+
             if let Some(url) = std::env::args().find(|a| a.starts_with("vynl://")) {
                 handle_vynl_url(app.handle(), &url, true);
             }
@@ -365,13 +371,6 @@ pub fn run() {
                     }
                 });
             }
-            app.manage(commands::AppState::default());
-
-            app.manage(crate::services::system::update::UpdateState::default());
-
-            app.manage(crate::services::integrations::media_controls::start(
-                app.handle().clone(),
-            ));
 
             {
                 let app_handle = app.handle().clone();
@@ -510,11 +509,13 @@ pub fn run() {
                 && window.label() == "main"
             {
                 let app = window.app_handle();
-                let should_minimize = {
-                    let state = app.state::<commands::AppState>();
-                    let guard = state.settings.lock().unwrap_or_else(|e| e.into_inner());
-                    guard.as_ref().map(|s| s.minimize_to_tray).unwrap_or(false)
-                };
+                let should_minimize = app
+                    .try_state::<commands::AppState>()
+                    .map(|state| {
+                        let guard = state.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        guard.as_ref().map(|s| s.minimize_to_tray).unwrap_or(false)
+                    })
+                    .unwrap_or(false);
                 if should_minimize {
                     api.prevent_close();
                     let _ = window.destroy();
