@@ -11,7 +11,7 @@ pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
         return Ok(s.clone());
     }
     let user_data = user_data_dir(&app)?;
-    let s = crate::services::app::settings::get_settings(&user_data);
+    let s = crate::services::system::settings::get_settings(&user_data);
     *guard = Some(s.clone());
     Ok(s)
 }
@@ -19,7 +19,7 @@ pub async fn get_settings(app: AppHandle) -> Result<Settings, String> {
 #[tauri::command]
 pub async fn set_settings(patch: Settings, app: AppHandle) -> Result<Settings, String> {
     let user_data = user_data_dir(&app)?;
-    let next = crate::services::app::settings::set_settings(&user_data, patch)?;
+    let next = crate::services::system::settings::set_settings(&user_data, patch)?;
     let (launch_changed, media_keys_changed) = {
         let state = app.state::<AppState>();
         let mut guard = state.settings.lock().map_err(|e| e.to_string())?;

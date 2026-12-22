@@ -1,9 +1,9 @@
 use crate::commands::types::*;
-use crate::services::integrations::catalog;
+use crate::services::integrations::catalogue;
 
 use super::{SHORT_LINK_RE, UA};
 
-async fn follow_short_link(raw: &str) -> Option<catalog::CatalogLink> {
+async fn follow_short_link(raw: &str) -> Option<catalogue::CatalogLink> {
     let trimmed = raw.trim();
     if !SHORT_LINK_RE.is_match(trimmed) {
         return None;
@@ -49,7 +49,7 @@ async fn follow_short_link(raw: &str) -> Option<catalog::CatalogLink> {
         return None;
     }
 
-    catalog::parse_link(location)
+    catalogue::parse_link(location)
 }
 
 async fn try_resolve_yt_video(raw_url: &str) -> Option<Result<Collection, String>> {
@@ -130,8 +130,8 @@ pub async fn resolve_link(raw_url: &str) -> Result<Collection, String> {
     if let Some(result) = try_resolve_yt_video(raw_url).await {
         return result;
     }
-    let link = catalog::parse_link(raw_url)
+    let link = catalogue::parse_link(raw_url)
         .or(async { follow_short_link(raw_url).await }.await)
         .ok_or_else(|| "That does not look like a track, album, or playlist link.".to_string())?;
-    catalog::fetch_collection(&link).await
+    catalogue::fetch_collection(&link).await
 }

@@ -136,7 +136,7 @@ pub async fn library_write_tags(
 pub async fn clear_storage_cache(app: AppHandle) -> Result<u64, String> {
     let user_data = user_data_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        Ok(crate::services::app::storage::clear_caches(&user_data))
+        Ok(crate::services::system::storage::clear_caches(&user_data))
     })
     .await
     .map_err(|e| format!("Could not clear the cache: {e}"))?
@@ -145,10 +145,10 @@ pub async fn clear_storage_cache(app: AppHandle) -> Result<u64, String> {
 #[tauri::command]
 pub async fn downloads_stats(
     app: AppHandle,
-) -> Result<crate::services::app::storage::DownloadsStats, String> {
+) -> Result<crate::services::system::storage::DownloadsStats, String> {
     let output = output_dir_from_settings(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
-        Ok(crate::services::app::storage::downloads_stats(&output))
+        Ok(crate::services::system::storage::downloads_stats(&output))
     })
     .await
     .map_err(|e| format!("Could not read the downloads folder: {e}"))?

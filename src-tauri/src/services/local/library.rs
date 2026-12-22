@@ -185,7 +185,7 @@ fn extract_cover_to_cache(file: &Path, dest: &Path) -> bool {
 }
 
 fn covers_search_dirs(user_data_dir: &Path) -> Vec<PathBuf> {
-    crate::services::app::tools::user_data_search_roots(user_data_dir)
+    crate::services::system::tools::user_data_search_roots(user_data_dir)
         .into_iter()
         .map(|dir| dir.join("covers"))
         .collect()

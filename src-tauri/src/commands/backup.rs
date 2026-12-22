@@ -271,6 +271,65 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
         }
     }
 
+    let queued_count = queued.len();
+    if !queued.is_empty() {
+        let mut matches: HashMap<String, Vec<SearchCandidate>> = HashMap::new();
+        let mut picks: HashMap<String, i64> = HashMap::new();
+        for track in &queued {
+            let url = track.url.trim();
+            if url.starts_with("https://") {
+                matches.insert(
+                    track.id.clone(),
+                    vec![SearchCandidate {
+                        url: url.to_string(),
+                        title: track.title.clone(),
+                        duration: track.duration,
+                        channel: Some(track.artist.clone()),
+                        source: MatchSource::YouTubeMusic,
+                        view_count: None,
+                        channel_verified: Some(true),
+                    }],
+                );
+                picks.insert(track.id.clone(), 0);
+            }
+        }
+
+        let mut download_settings = settings.clone();
+        let lookup = history::HistoryLookup::load(&user_data);
+        if queued
+            .iter()
+            .any(|t| lookup.has_downloaded_same_song(&t.title, &t.artist))
+        {
+            download_settings.overwrite = true;
+        }
+
+        let collection = Collection {
+            kind: CollectionKind::Playlist,
+            id: format!("import-{}", util::now_ms()),
+            title: "Imported backup".to_string(),
+            owner: None,
+            cover: None,
+            tracks: queued,
+        };
+        let opts = DownloadOpts {
+            matches: Some(matches),
+            picks: Some(picks),
+            skip_ids: None,
+            quiet: true,
+        };
+        if let Err(e) = acquisition::download_collection_queued(
+            collection,
+            download_settings,
+            &user_data,
+            app.clone(),
+            opts,
+        )
+        .await
+        {
+            log::warn!("[Vynl] backup import download failed: {e}");
+        }
+    }
+
     let mut restored_playlists = 0usize;
     for exported_playlist in &backup.playlists {
         let mut paths: Vec<String> = Vec::new();
@@ -337,68 +396,6 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
             playlists::add_streams_to_playlist(&user_data, &target.id, &streams)?;
         }
         restored_playlists += 1;
-    }
-
-    let queued_count = queued.len();
-    if !queued.is_empty() {
-        let mut matches: HashMap<String, Vec<SearchCandidate>> = HashMap::new();
-        let mut picks: HashMap<String, i64> = HashMap::new();
-        for track in &queued {
-            let url = track.url.trim();
-            if url.starts_with("https://") {
-                matches.insert(
-                    track.id.clone(),
-                    vec![SearchCandidate {
-                        url: url.to_string(),
-                        title: track.title.clone(),
-                        duration: track.duration,
-                        channel: Some(track.artist.clone()),
-                        source: MatchSource::YouTubeMusic,
-                        view_count: None,
-                        channel_verified: Some(true),
-                    }],
-                );
-                picks.insert(track.id.clone(), 0);
-            }
-        }
-
-        let mut download_settings = settings.clone();
-        let lookup = history::HistoryLookup::load(&user_data);
-        if queued
-            .iter()
-            .any(|t| lookup.has_downloaded_same_song(&t.title, &t.artist))
-        {
-            download_settings.overwrite = true;
-        }
-
-        let collection = Collection {
-            kind: CollectionKind::Playlist,
-            id: format!("import-{}", util::now_ms()),
-            title: "Imported backup".to_string(),
-            owner: None,
-            cover: None,
-            tracks: queued,
-        };
-        let opts = DownloadOpts {
-            matches: Some(matches),
-            picks: Some(picks),
-            skip_ids: None,
-            quiet: true,
-        };
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            if let Err(e) = acquisition::download_collection_queued(
-                collection,
-                download_settings,
-                &user_data,
-                handle,
-                opts,
-            )
-            .await
-            {
-                log::warn!("[Vynl] backup import download failed: {e}");
-            }
-        });
     }
 
     Ok(Some(ImportSummary {

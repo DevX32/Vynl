@@ -367,7 +367,7 @@ pub fn run() {
             }
             app.manage(commands::AppState::default());
 
-            app.manage(crate::services::app::update::UpdateState::default());
+            app.manage(crate::services::system::update::UpdateState::default());
 
             app.manage(crate::services::integrations::media_controls::start(
                 app.handle().clone(),
@@ -387,7 +387,7 @@ pub fn run() {
             }
 
             let user_data = app.path().app_data_dir().unwrap_or_default();
-            let settings = crate::services::app::settings::get_settings(&user_data);
+            let settings = crate::services::system::settings::get_settings(&user_data);
             crate::services::local::playlists::migrate_legacy_playlists(
                 &user_data,
                 std::path::Path::new(&settings.output_dir),
@@ -424,7 +424,7 @@ pub fn run() {
                 }
             }
 
-            crate::services::app::tools::remove_unused_binaries(&user_data);
+            crate::services::system::tools::remove_unused_binaries(&user_data);
 
             let catalogued = crate::services::catalogue::init(&user_data);
             if let Err(error) = &catalogued {

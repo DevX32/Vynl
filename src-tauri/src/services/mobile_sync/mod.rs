@@ -14,9 +14,9 @@ use tokio::sync::{Mutex, RwLock, oneshot};
 
 use crate::commands::types::{LibraryTrack, Playlist};
 use crate::services::{
-    app::settings,
     common::util,
     local::{library, playlists},
+    system::settings,
 };
 
 pub use server::MobileCatalogTrack;

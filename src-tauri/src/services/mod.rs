@@ -1,5 +1,4 @@
 pub mod acquisition;
-pub mod app;
 pub mod catalogue;
 pub mod common;
 pub mod importer;
@@ -8,3 +7,4 @@ pub mod local;
 pub mod media;
 pub mod mobile_sync;
 pub mod player;
+pub mod system;

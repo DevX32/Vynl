@@ -32,19 +32,19 @@ pub async fn cancel_stream_import() {
 #[tauri::command]
 pub async fn get_tools(app: AppHandle) -> Result<Vec<ToolStatus>, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::app::tools::check_tools(&user_data, &app).await)
+    Ok(crate::services::system::tools::check_tools(&user_data, &app).await)
 }
 
 #[tauri::command]
 pub async fn check_tool_updates(app: AppHandle) -> Result<Vec<ToolStatus>, String> {
     let user_data = user_data_dir(&app)?;
-    Ok(crate::services::app::tools::check_for_updates(&user_data, &app).await)
+    Ok(crate::services::system::tools::check_for_updates(&user_data, &app).await)
 }
 
 #[tauri::command]
 pub async fn install_tool(name: String, app: AppHandle) -> Result<(), String> {
     let user_data = user_data_dir(&app)?;
-    crate::services::app::tools::install_tool(&user_data, &name, app).await
+    crate::services::system::tools::install_tool(&user_data, &name, app).await
 }
 
 #[tauri::command]
