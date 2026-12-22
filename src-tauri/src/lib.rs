@@ -387,23 +387,6 @@ pub fn run() {
 
             let user_data = app.path().app_data_dir().unwrap_or_default();
             let settings = crate::services::system::settings::get_settings(&user_data);
-            crate::services::local::playlists::migrate_legacy_playlists(
-                &user_data,
-                std::path::Path::new(&settings.output_dir),
-            );
-            {
-                let user_data = user_data.clone();
-                let settings = settings.clone();
-                tauri::async_runtime::spawn_blocking(move || {
-                    match crate::services::local::export::maybe_auto_backup(&settings, &user_data) {
-                        Ok(Some(path)) => {
-                            log::info!("[Vynl] auto backup saved: {}", path.display())
-                        }
-                        Ok(None) => {}
-                        Err(e) => log::warn!("[Vynl] auto backup failed: {e}"),
-                    }
-                });
-            }
             {
                 let allow = |path: &std::path::Path| {
                     if let Err(error) = app.asset_protocol_scope().allow_directory(path, true) {
@@ -422,12 +405,26 @@ pub fn run() {
                     allow(&cache);
                 }
             }
-
-            crate::services::system::tools::remove_unused_binaries(&user_data);
-
-            let catalogued = crate::services::catalogue::init(&user_data);
-            if let Err(error) = &catalogued {
+            if let Err(error) = crate::services::catalogue::init(&user_data) {
                 log::error!("catalogue unavailable: {error}");
+            }
+            {
+                let user_data = user_data.clone();
+                let settings = settings.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    crate::services::local::playlists::migrate_legacy_playlists(
+                        &user_data,
+                        std::path::Path::new(&settings.output_dir),
+                    );
+                    crate::services::system::tools::remove_unused_binaries(&user_data);
+                    match crate::services::local::export::maybe_auto_backup(&settings, &user_data) {
+                        Ok(Some(path)) => {
+                            log::info!("[Vynl] auto backup saved: {}", path.display())
+                        }
+                        Ok(None) => {}
+                        Err(e) => log::warn!("[Vynl] auto backup failed: {e}"),
+                    }
+                });
             }
 
             sync_launch_at_startup(app.handle(), settings.launch_at_startup);

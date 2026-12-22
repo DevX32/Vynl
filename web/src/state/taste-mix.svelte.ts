@@ -14,7 +14,13 @@ function readCache(): MixCache | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const v = JSON.parse(raw) as Partial<MixCache>;
-    if (!v || typeof v.profileKey !== "string" || typeof v.seedsKey !== "string" || !Array.isArray(v.tracks)) return null;
+    if (
+      !v ||
+      typeof v.profileKey !== "string" ||
+      typeof v.seedsKey !== "string" ||
+      !Array.isArray(v.tracks)
+    )
+      return null;
     return { profileKey: v.profileKey, seedsKey: v.seedsKey, tracks: v.tracks as CatalogueTrack[] };
   } catch {
     return null;
@@ -23,7 +29,9 @@ function readCache(): MixCache | null {
 
 function writeCache(value: MixCache): void {
   if (typeof localStorage === "undefined") return;
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify(value)); } catch {}
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(value));
+  } catch {}
 }
 
 function dismissed(): Set<string> {
@@ -52,10 +60,18 @@ let _loading = $state(false);
 let _error = $state<string | null>(null);
 let _gen = 0;
 
-export function getCatalogueTaste(): readonly CatalogueTrack[] { return _tracks; }
-export function getCatalogueTasteProfileKey(): string | null { return _profileKey; }
-export function isCatalogueTasteLoading(): boolean { return _loading; }
-export function getCatalogueTasteError(): string | null { return _error; }
+export function getCatalogueTaste(): readonly CatalogueTrack[] {
+  return _tracks;
+}
+export function getCatalogueTasteProfileKey(): string | null {
+  return _profileKey;
+}
+export function isCatalogueTasteLoading(): boolean {
+  return _loading;
+}
+export function getCatalogueTasteError(): string | null {
+  return _error;
+}
 
 export function removeFromCatalogueTaste(id: string): void {
   if (!id) return;
@@ -73,13 +89,22 @@ export function resetCatalogueTaste(): void {
   _loading = false;
   _error = null;
   if (typeof localStorage !== "undefined") {
-    try { localStorage.removeItem(CACHE_KEY); } catch {}
+    try {
+      localStorage.removeItem(CACHE_KEY);
+    } catch {}
   }
 }
 
-export async function loadCatalogueTaste(seeds: readonly string[], force = false, profileKey = ""): Promise<void> {
+export async function loadCatalogueTaste(
+  seeds: readonly string[],
+  force = false,
+  profileKey = "",
+): Promise<void> {
   const key = seeds.join("|");
-  if (!key) { resetCatalogueTaste(); return; }
+  if (!key) {
+    resetCatalogueTaste();
+    return;
+  }
   if (!force && key === _seedsKey && (_tracks.length > 0 || _loading)) {
     if (profileKey && _profileKey !== profileKey) {
       _profileKey = profileKey;

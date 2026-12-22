@@ -21,7 +21,11 @@
   hint={summary.entries === 0 ? t("settings.tasteEmpty") : t("settings.tasteHint")}
 >
   {#snippet control()}
-    <Button size="sm" onclick={() => (confirming = true)} disabled={summary.entries === 0 && summary.dismissed === 0}>
+    <Button
+      size="sm"
+      onclick={() => (confirming = true)}
+      disabled={summary.entries === 0 && summary.dismissed === 0}
+    >
       {t("common.reset")}
     </Button>
   {/snippet}

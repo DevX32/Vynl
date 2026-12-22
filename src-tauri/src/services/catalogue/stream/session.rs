@@ -24,7 +24,6 @@ pub struct StreamSession {
     pub video_id: String,
     pub duration: Option<f64>,
     pub(super) buffer: Arc<StreamBuffer>,
-    pub(super) control: Arc<SessionControl>,
     pub(super) store: Arc<RangeStore>,
     pub(super) cache: Arc<StreamCache>,
     pub(super) file_name: String,
@@ -110,7 +109,7 @@ impl StreamSession {
                 }
             })
         {
-            control.cancel();
+            store.cancel();
             buffer.close();
             let _ = std::fs::remove_file(&path);
             cache.finish(&video_id, &file_name, false);
@@ -153,7 +152,7 @@ impl StreamSession {
                 }
             })
         {
-            control.cancel();
+            store.cancel();
             buffer.fail(format!("could not start the stream decoder: {error}"));
             cache.finish(&video_id, &file_name, false);
             return Err(format!("could not start the stream decoder: {error}"));
@@ -163,7 +162,6 @@ impl StreamSession {
             video_id,
             duration,
             buffer,
-            control,
             store,
             cache,
             file_name,
@@ -172,7 +170,7 @@ impl StreamSession {
     }
 
     pub fn cancel(&self) {
-        self.control.cancel();
+        self.store.cancel();
         self.buffer.close();
     }
 

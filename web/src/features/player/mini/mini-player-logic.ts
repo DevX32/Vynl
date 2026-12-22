@@ -1,14 +1,41 @@
 import type { LyricLine } from "@lib/lyrics/parse";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { currentMonitor, getCurrentWindow, PhysicalPosition, PhysicalSize } from "@tauri-apps/api/window";
+import {
+  currentMonitor,
+  getCurrentWindow,
+  PhysicalPosition,
+  PhysicalSize,
+} from "@tauri-apps/api/window";
 import { getLibrary, refreshLibrary } from "@state/library.svelte";
 import { vynl } from "@lib/api/vynl";
 import { applyAccentColor } from "@lib/util/color";
 import { applyTheme } from "@lib/app/theme";
 import { MINI_STATE_EVENT, requestMiniState, sendMiniClosed } from "@lib/app/mini-sync";
 import type { MiniSyncState } from "@lib/api/types";
-import { RESYNC_SECS, WINDOW_SIZE, RIM_MID, RIM_R, RING_R, RING_STEP, VOLUME_KEY, MUTED_KEY, ACCENT_KEY, VOL_IDLE_MS } from "./mini-player-shared";
-export { RESYNC_SECS, WINDOW_SIZE, RIM_MID, RIM_R, RING_R, RING_STEP, VOLUME_KEY, MUTED_KEY, ACCENT_KEY, VOL_IDLE_MS };
+import {
+  RESYNC_SECS,
+  WINDOW_SIZE,
+  RIM_MID,
+  RIM_R,
+  RING_R,
+  RING_STEP,
+  VOLUME_KEY,
+  MUTED_KEY,
+  ACCENT_KEY,
+  VOL_IDLE_MS,
+} from "./mini-player-shared";
+export {
+  RESYNC_SECS,
+  WINDOW_SIZE,
+  RIM_MID,
+  RIM_R,
+  RING_R,
+  RING_STEP,
+  VOLUME_KEY,
+  MUTED_KEY,
+  ACCENT_KEY,
+  VOL_IDLE_MS,
+};
 
 export type MiniPlayerCtx = {
   getTrack: () => MiniSyncState["track"];

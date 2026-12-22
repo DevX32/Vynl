@@ -120,7 +120,7 @@ impl RangeStore {
             }
             let (guard, _) = self
                 .cv
-                .wait_timeout(state, Duration::from_millis(100))
+                .wait_timeout(state, Duration::from_millis(1000))
                 .unwrap_or_else(|e| e.into_inner());
             state = guard;
         }
@@ -139,7 +139,7 @@ impl RangeStore {
             }
             let (guard, _) = self
                 .cv
-                .wait_timeout(state, Duration::from_millis(200))
+                .wait_timeout(state, Duration::from_millis(1000))
                 .unwrap_or_else(|e| e.into_inner());
             state = guard;
         }
@@ -150,6 +150,11 @@ impl RangeStore {
         if state.error.is_none() {
             state.error = Some(message);
         }
+        self.cv.notify_all();
+    }
+
+    pub(super) fn cancel(&self) {
+        self.control.cancel();
         self.cv.notify_all();
     }
 

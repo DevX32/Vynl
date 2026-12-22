@@ -26,13 +26,37 @@ function loadBundle(): StatsBundle {
 
 let _bundle = $state<StatsBundle>(loadBundle());
 
-function persist(): void {
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistNow(): void {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(_bundle));
   } catch (error) {
     console.warn("stats save failed:", error);
   }
+}
+
+function persist(): void {
+  if (typeof localStorage === "undefined") return;
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    persistNow();
+  }, 1500);
+}
+
+if (typeof window !== "undefined") {
+  const flush = () => {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    persistNow();
+  };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
 }
 
 export function recordStatPlay(track: NowPlaying, at = Date.now(), listenedMs?: number): void {

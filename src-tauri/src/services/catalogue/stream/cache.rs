@@ -178,16 +178,24 @@ impl StreamCache {
         self.dir.join("index.json")
     }
 
-    pub(super) fn save_locked(&self, state: &mut CacheState) {
+    fn take_dirty_bytes(state: &mut CacheState) -> Option<Vec<u8>> {
         if !state.dirty {
-            return;
+            return None;
         }
-        if let Ok(bytes) = serde_json::to_vec(&state.index) {
-            let tmp = self.index_path().with_extension("json.tmp");
-            let target = self.index_path();
-            if std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, &target).is_ok() {
-                state.dirty = false;
-            }
+        let bytes = serde_json::to_vec(&state.index).ok()?;
+        state.dirty = false;
+        Some(bytes)
+    }
+
+    fn write_index_bytes(&self, bytes: Vec<u8>) {
+        let tmp = self.index_path().with_extension("json.tmp");
+        let target = self.index_path();
+        let _ = std::fs::write(&tmp, &bytes).and_then(|_| std::fs::rename(&tmp, &target));
+    }
+
+    pub(super) fn save_locked(&self, state: &mut CacheState) {
+        if let Some(bytes) = Self::take_dirty_bytes(state) {
+            self.write_index_bytes(bytes);
         }
     }
 
@@ -360,7 +368,11 @@ impl StreamCache {
             state
                 .last_coverage_save
                 .insert(video_id.to_string(), std::time::Instant::now());
-            self.save_locked(&mut state);
+            let bytes = Self::take_dirty_bytes(&mut state);
+            drop(state);
+            if let Some(bytes) = bytes {
+                self.write_index_bytes(bytes);
+            }
         }
     }
 

@@ -1,6 +1,4 @@
-import { de } from "@lib/i18n/locales/de";
 import { en } from "@lib/i18n/locales/en";
-import { es } from "@lib/i18n/locales/es";
 
 export type Locale = "en" | "es" | "de";
 
@@ -12,7 +10,12 @@ export const LOCALES: ReadonlyArray<{ id: Locale; label: string }> = [
 
 type Messages = typeof en;
 
-const locales: Record<Locale, Messages> = { en, es, de };
+const loaders: Partial<Record<Locale, () => Promise<Messages>>> = {
+  de: () => import("@lib/i18n/locales/de").then((m) => m.de as Messages),
+  es: () => import("@lib/i18n/locales/es").then((m) => m.es as Messages),
+};
+
+const loaded: Partial<Record<Locale, Messages>> = $state({ en });
 
 function isLocale(value: string | null): value is Locale {
   return value === "en" || value === "es" || value === "de";
@@ -35,6 +38,17 @@ function detectLocale(): Locale {
 const initialLocale = detectLocale();
 let _locale = $state<Locale>(initialLocale);
 
+function ensureLocale(locale: Locale): void {
+  if (loaded[locale] || !loaders[locale]) return;
+  void loaders[locale]!()
+    .then((messages) => {
+      loaded[locale] = messages;
+    })
+    .catch(() => {});
+}
+
+ensureLocale(initialLocale);
+
 if (typeof document !== "undefined") {
   document.documentElement.lang = initialLocale;
 }
@@ -45,6 +59,7 @@ export function getLocale(): Locale {
 
 export function setLocale(locale: Locale): void {
   _locale = locale;
+  ensureLocale(locale);
   if (typeof document !== "undefined") document.documentElement.lang = locale;
   if (typeof localStorage !== "undefined") {
     localStorage.setItem("vynl.locale", locale);
@@ -68,7 +83,7 @@ function interpolate(value: string, params?: Record<string, string | number>): s
 }
 
 export function t(key: string, params?: Record<string, string | number>): string {
-  const val = get(locales[_locale], key) ?? get(locales.en, key) ?? key;
+  const val = get(loaded[_locale] ?? en, key) ?? get(en, key) ?? key;
   if (typeof val !== "string") return key;
   return interpolate(val, params);
 }
@@ -86,12 +101,12 @@ export function tp(key: string, count: number, params?: Record<string, string | 
   const preferred = `${key}_${category}`;
   const fallback = `${key}_other`;
   const val =
-    get(locales[_locale], preferred) ??
-    get(locales[_locale], fallback) ??
-    get(locales.en, preferred) ??
-    get(locales.en, fallback) ??
-    get(locales[_locale], key) ??
-    get(locales.en, key) ??
+    get(loaded[_locale] ?? en, preferred) ??
+    get(loaded[_locale] ?? en, fallback) ??
+    get(en, preferred) ??
+    get(en, fallback) ??
+    get(loaded[_locale] ?? en, key) ??
+    get(en, key) ??
     key;
   if (typeof val !== "string") return key;
   return interpolate(val, merged);

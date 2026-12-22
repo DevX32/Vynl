@@ -11,7 +11,7 @@ export function drawRecapCardStyleB(style: CardStyle, d: DrawCtx): void {
     ink,
     muted,
     accent,
-        paper,
+    paper,
     surface,
     serif,
     mono,
@@ -28,7 +28,7 @@ export function drawRecapCardStyleB(style: CardStyle, d: DrawCtx): void {
     disc,
     sleeve,
     yearBlock,
-            fit,
+    fit,
     sign,
   } = d;
 

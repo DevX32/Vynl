@@ -74,13 +74,37 @@ let _dismissed = $state<Set<string>>(loadDismissed());
 let saveChain: Promise<void> = Promise.resolve();
 let hydrationInFlight: Promise<void> | null = null;
 
-function persistLocal(): void {
+let tasteSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function persistLocalNow(): void {
   if (typeof localStorage === "undefined") return;
   try {
     localStorage.setItem(TASTE_KEY, JSON.stringify(_entries));
   } catch (error) {
     console.warn("taste profile save failed:", error);
   }
+}
+
+function persistLocal(): void {
+  if (typeof localStorage === "undefined") return;
+  if (tasteSaveTimer) clearTimeout(tasteSaveTimer);
+  tasteSaveTimer = setTimeout(() => {
+    tasteSaveTimer = null;
+    persistLocalNow();
+  }, 1500);
+}
+
+if (typeof window !== "undefined") {
+  const flush = () => {
+    if (!tasteSaveTimer) return;
+    clearTimeout(tasteSaveTimer);
+    tasteSaveTimer = null;
+    persistLocalNow();
+  };
+  window.addEventListener("pagehide", flush);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
 }
 
 function persistDismissed(): void {
