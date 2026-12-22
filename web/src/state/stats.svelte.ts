@@ -1,4 +1,5 @@
 import type { NowPlaying } from "@lib/api/types";
+import { vynl } from "@lib/api/vynl";
 import {
   addPlay,
   emptyBundle,
@@ -35,6 +36,7 @@ function persistNow(): void {
   } catch (error) {
     console.warn("stats save failed:", error);
   }
+  void vynl.statsSave(_bundle).catch(() => {});
 }
 
 function persist(): void {

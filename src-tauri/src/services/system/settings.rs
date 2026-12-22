@@ -59,6 +59,9 @@ fn defaults() -> Settings {
         eq_bands: crate::services::player::normalize_eq_bands(&[]),
         global_media_keys: true,
         auto_backup: false,
+        backup_dir: String::new(),
+        backup_keep: 7,
+        backup_interval_hours: 24,
     }
 }
 
@@ -88,6 +91,19 @@ pub fn set_settings(user_data_dir: &Path, patch: Settings) -> Result<Settings, S
         }
         clean_path_string(&canonical)
     };
+
+    let backup_dir = if patch.backup_dir.is_empty() {
+        String::new()
+    } else {
+        let abs = std::path::PathBuf::from(&patch.backup_dir);
+        if !abs.is_absolute() {
+            return Err("backup folder must be an absolute path".into());
+        }
+        let canonical = fs::canonicalize(&abs).unwrap_or(abs);
+        clean_path_string(&canonical)
+    };
+    let backup_keep = patch.backup_keep.clamp(1, 50);
+    let backup_interval_hours = patch.backup_interval_hours.clamp(1, 24 * 30);
 
     let next = Settings {
         output_dir,
@@ -119,6 +135,9 @@ pub fn set_settings(user_data_dir: &Path, patch: Settings) -> Result<Settings, S
         eq_bands: crate::services::player::normalize_eq_bands(&patch.eq_bands),
         global_media_keys: patch.global_media_keys,
         auto_backup: patch.auto_backup,
+        backup_dir,
+        backup_keep,
+        backup_interval_hours,
     };
 
     util::write_json(&settings_file(user_data_dir), &next)?;
@@ -163,5 +182,16 @@ fn get_settings_unlocked(user_data_dir: &Path) -> Settings {
     }
     loaded.eq_bands = crate::services::player::normalize_eq_bands(&loaded.eq_bands);
     loaded.bitrate = Some(FIXED_BITRATE);
+    if !loaded.backup_dir.is_empty() {
+        let abs = std::path::PathBuf::from(&loaded.backup_dir);
+        if abs.is_absolute() {
+            let canonical = fs::canonicalize(&abs).unwrap_or(abs);
+            loaded.backup_dir = clean_path_string(&canonical);
+        } else {
+            loaded.backup_dir.clear();
+        }
+    }
+    loaded.backup_keep = loaded.backup_keep.clamp(1, 50);
+    loaded.backup_interval_hours = loaded.backup_interval_hours.clamp(1, 24 * 30);
     loaded
 }

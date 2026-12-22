@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
+import type { BackupPreview, BackupStatus, RestoreOptions } from "./types";
 import type {
   Collection,
   DownloadEvent,
@@ -89,7 +90,12 @@ export const vynl = {
     cmd("search_tracks", { query, limit: limit ?? 20, offset: offset ?? 0 }),
 
   exportBackup: (): Promise<ExportSummary | null> => cmd("export_backup", {}),
-  importBackup: (): Promise<ImportSummary | null> => cmd("import_backup", {}),
+  inspectBackup: (): Promise<BackupPreview | null> => cmd("inspect_backup", {}),
+  restoreBackup: (path: string, options: RestoreOptions): Promise<ImportSummary> =>
+    cmd("restore_backup", { path, options }),
+  getBackupStatus: (): Promise<BackupStatus> => cmd("get_backup_status", {}),
+  statsLoad: (): Promise<unknown | null> => cmd("stats_load", {}),
+  statsSave: (stats: unknown): Promise<void> => cmd("stats_save", { stats }),
 
   getSettings: (): Promise<Settings> => cmd("get_settings"),
 
@@ -98,6 +104,7 @@ export const vynl = {
   setSettings: (patch: Partial<Settings>): Promise<Settings> => cmd("set_settings", { patch }),
 
   pickOutputFolder: (): Promise<string | null> => cmd("pick_output_folder"),
+  pickBackupFolder: (): Promise<string | null> => cmd("pick_backup_folder"),
 
   getMobileSyncStatus: (): Promise<MobileSyncStatus> => cmd("get_mobile_sync_status"),
 

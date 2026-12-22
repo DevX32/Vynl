@@ -51,6 +51,9 @@ export interface Settings {
   eqBands: number[];
   globalMediaKeys: boolean;
   autoBackup: boolean;
+  backupDir: string;
+  backupKeep: number;
+  backupIntervalHours: number;
 }
 
 export interface EqDesign {
@@ -462,6 +465,43 @@ export interface ExportSummary {
 export interface ImportSummary {
   queued: number;
   playlists: number;
+  settingsRestored: boolean;
+  statsRestored: boolean;
+  tasteRestored: boolean;
+  nowPlayingRestored: boolean;
+  stats?: unknown | null;
+  nowPlaying?: NowPlayingState | null;
+}
+
+export interface BackupStatus {
+  dir: string;
+  lastAutoPath: string | null;
+  lastAutoAt: number | null;
+  lastAutoBytes: number | null;
+  autoCount: number;
+}
+
+export interface BackupPreview {
+  path: string;
+  appVersion: string;
+  backupVersion: number;
+  exportedAt: number;
+  trackCount: number;
+  playlistCount: number;
+  missingCount: number;
+  hasSettings: boolean;
+  hasStats: boolean;
+  hasTaste: boolean;
+  hasNowPlaying: boolean;
+}
+
+export interface RestoreOptions {
+  settings: boolean;
+  playlists: boolean;
+  tracks: boolean;
+  stats: boolean;
+  taste: boolean;
+  nowPlaying: boolean;
 }
 
 export interface MediaUpdate {

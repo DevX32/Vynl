@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use serde::Serialize;
-use tauri::AppHandle;
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
 
 use super::{load_settings, user_data_dir};
 use crate::catalogue::types::{CatalogueAlbumRef, CatalogueArtistRef, CatalogueTrack};
@@ -18,6 +18,62 @@ use crate::services::{
 pub struct ImportSummary {
     pub queued: usize,
     pub playlists: usize,
+    pub settings_restored: bool,
+    pub stats_restored: bool,
+    pub taste_restored: bool,
+    pub now_playing_restored: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stats: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub now_playing: Option<NowPlayingState>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupStatus {
+    pub dir: String,
+    pub last_auto_path: Option<String>,
+    pub last_auto_at: Option<i64>,
+    pub last_auto_bytes: Option<u64>,
+    pub auto_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupPreview {
+    pub path: String,
+    pub app_version: String,
+    pub backup_version: u32,
+    pub exported_at: i64,
+    pub track_count: usize,
+    pub playlist_count: usize,
+    pub missing_count: usize,
+    pub has_settings: bool,
+    pub has_stats: bool,
+    pub has_taste: bool,
+    pub has_now_playing: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct RestoreOptions {
+    #[serde(default = "default_true")]
+    pub settings: bool,
+    #[serde(default = "default_true")]
+    pub playlists: bool,
+    #[serde(default = "default_true")]
+    pub tracks: bool,
+    #[serde(default = "default_true")]
+    pub stats: bool,
+    #[serde(default = "default_true")]
+    pub taste: bool,
+    #[serde(default = "default_true")]
+    #[allow(dead_code)]
+    pub now_playing: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn backup_track_meta(index: usize, track: &export::ExportedTrack) -> TrackMeta {
@@ -147,9 +203,8 @@ pub async fn export_backup(
 }
 
 #[tauri::command]
-pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, String> {
+pub async fn inspect_backup(app: AppHandle) -> Result<Option<BackupPreview>, String> {
     use tauri_plugin_dialog::DialogExt;
-
     let dialog_app = app.clone();
     let picked = tokio::task::spawn_blocking(move || {
         dialog_app
@@ -161,7 +216,6 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
     })
     .await
     .map_err(|e| format!("Import task failed: {e}"))?;
-
     let Some(picked) = picked else {
         return Ok(None);
     };
@@ -171,21 +225,76 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
             .to_file_path()
             .map_err(|_| "Could not resolve the chosen file.".to_string())?,
     };
+    let path_string = path.to_string_lossy().to_string();
+    let backup = tokio::task::spawn_blocking(move || export::read_backup(&path))
+        .await
+        .map_err(|e| format!("Import task failed: {e}"))??;
+    Ok(Some(BackupPreview {
+        path: path_string,
+        app_version: backup.app_version,
+        backup_version: backup.backup_version,
+        exported_at: backup.exported_at,
+        track_count: backup.track_count,
+        playlist_count: backup.playlist_count,
+        missing_count: backup.missing.len(),
+        has_settings: true,
+        has_stats: backup.stats.is_some(),
+        has_taste: !backup.taste.is_empty(),
+        has_now_playing: false,
+    }))
+}
 
+#[tauri::command]
+pub async fn restore_backup(
+    path: String,
+    options: RestoreOptions,
+    app: AppHandle,
+) -> Result<ImportSummary, String> {
+    let path = PathBuf::from(&path);
     let backup = tokio::task::spawn_blocking(move || export::read_backup(&path))
         .await
         .map_err(|e| format!("Import task failed: {e}"))??;
 
     let user_data = user_data_dir(&app)?;
     let settings = load_settings(&app)?;
-    let output = PathBuf::from(&settings.output_dir);
+    let mut settings_restored = false;
+    let mut stats_restored = false;
+    let mut taste_restored = false;
 
-    let scan_data = user_data.clone();
+    if options.settings {
+        let mut next = backup.settings.clone();
+        next.output_dir = settings.output_dir.clone();
+        next.backup_dir = settings.backup_dir.clone();
+        next.hardware_acceleration = settings.hardware_acceleration;
+        next.launch_at_startup = settings.launch_at_startup;
+        next.global_media_keys = settings.global_media_keys;
+        let _ = crate::services::system::settings::set_settings(&user_data, next.clone());
+        {
+            let state = app.state::<super::AppState>();
+            let mut guard = state.settings.lock().map_err(|e| e.to_string())?;
+            *guard = Some(next.clone());
+        }
+        crate::services::player::set_eq(next.eq_enabled, &next.eq_bands);
+        settings_restored = true;
+    }
+
+    if options.taste && !backup.taste.is_empty() {
+        crate::services::local::taste::save(&user_data, &backup.taste)?;
+        taste_restored = true;
+    }
+    if options.stats
+        && let Some(stats) = &backup.stats
+    {
+        crate::services::local::stats::save(&user_data, stats)?;
+        stats_restored = true;
+    }
+    let output = PathBuf::from(&settings.output_dir);
     let mut by_url: HashMap<String, String> = HashMap::new();
-    let history = tokio::task::spawn_blocking(move || history::ok_entries(&scan_data))
+    let scan_data = user_data.clone();
+    let history_entries = tokio::task::spawn_blocking(move || history::ok_entries(&scan_data))
         .await
         .map_err(|e| format!("Import task failed: {e}"))?;
-    for entry in history {
+    for entry in history_entries {
         let url = entry.url.trim().to_string();
         if !url.is_empty() && !entry.file.is_empty() {
             by_url.entry(url).or_insert(entry.file);
@@ -271,8 +380,12 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
         }
     }
 
-    let queued_count = queued.len();
-    if !queued.is_empty() {
+    let mut queued_count = 0usize;
+    if options.tracks && !queued.is_empty() {
+        let mut seen = std::collections::HashSet::new();
+        queued.retain(|t| seen.insert(t.url.clone()));
+        queued_count = queued.len();
+
         let mut matches: HashMap<String, Vec<SearchCandidate>> = HashMap::new();
         let mut picks: HashMap<String, i64> = HashMap::new();
         for track in &queued {
@@ -331,75 +444,128 @@ pub async fn import_backup(app: AppHandle) -> Result<Option<ImportSummary>, Stri
     }
 
     let mut restored_playlists = 0usize;
-    for exported_playlist in &backup.playlists {
-        let mut paths: Vec<String> = Vec::new();
-        let mut streams: Vec<CatalogueTrack> = Vec::new();
-        for old_path in &exported_playlist.paths {
-            if let Some(st) = stream_for_file.get(old_path) {
-                streams.push(st.clone());
-            } else if let Some(path) = path_for_file
-                .get(old_path)
-                .or_else(|| path_for_file.get(&norm_key(old_path)))
-            {
-                if !paths.iter().any(|p| p == path) {
-                    paths.push(path.clone());
-                }
-            } else if let Some(id) = youtube_id_from_file(old_path) {
-                let meta = track_meta_by_file
+    if options.playlists {
+        for exported_playlist in &backup.playlists {
+            let mut paths: Vec<String> = Vec::new();
+            let mut streams: Vec<CatalogueTrack> = Vec::new();
+            for old_path in &exported_playlist.paths {
+                if let Some(st) = stream_for_file.get(old_path) {
+                    streams.push(st.clone());
+                } else if let Some(path) = path_for_file
                     .get(old_path)
-                    .copied()
-                    .or_else(|| by_video_id.get(&id).copied());
-                let (title, artist, album, duration, cover) = meta
-                    .map(|m| {
-                        (
-                            m.title.clone(),
-                            m.artist.clone(),
-                            m.album.clone(),
-                            m.duration,
-                            m.cover.clone(),
-                        )
-                    })
-                    .unwrap_or_else(|| (id.clone(), String::new(), String::new(), 0.0, None));
-                streams.push(CatalogueTrack {
-                    id,
-                    title,
-                    artist: artist.clone(),
-                    artists: vec![CatalogueArtistRef {
-                        name: artist,
-                        id: None,
-                    }],
-                    album: Some(CatalogueAlbumRef {
-                        name: album,
-                        id: None,
-                    }),
-                    duration: Some(duration),
-                    cover,
-                    explicit: false,
-                });
-            } else if let Some(meta) = track_meta_by_file.get(old_path).copied()
-                && let Some(st) = stream_track(meta)
-            {
-                streams.push(st);
+                    .or_else(|| path_for_file.get(&norm_key(old_path)))
+                {
+                    if !paths.iter().any(|p| p == path) {
+                        paths.push(path.clone());
+                    }
+                } else if let Some(id) = youtube_id_from_file(old_path) {
+                    let meta = track_meta_by_file
+                        .get(old_path)
+                        .copied()
+                        .or_else(|| by_video_id.get(&id).copied());
+                    let (title, artist, album, duration, cover) = meta
+                        .map(|m| {
+                            (
+                                m.title.clone(),
+                                m.artist.clone(),
+                                m.album.clone(),
+                                m.duration,
+                                m.cover.clone(),
+                            )
+                        })
+                        .unwrap_or_else(|| (id.clone(), String::new(), String::new(), 0.0, None));
+                    streams.push(CatalogueTrack {
+                        id,
+                        title,
+                        artist: artist.clone(),
+                        artists: vec![CatalogueArtistRef {
+                            name: artist,
+                            id: None,
+                        }],
+                        album: Some(CatalogueAlbumRef {
+                            name: album,
+                            id: None,
+                        }),
+                        duration: Some(duration),
+                        cover,
+                        explicit: false,
+                    });
+                } else if let Some(meta) = track_meta_by_file.get(old_path).copied()
+                    && let Some(st) = stream_track(meta)
+                {
+                    streams.push(st);
+                }
             }
+            if paths.is_empty() && streams.is_empty() {
+                continue;
+            }
+            let target = match playlists::find_playlist_by_name(&user_data, &exported_playlist.name)
+            {
+                Some(found) => found,
+                None => playlists::create_playlist(&user_data, &exported_playlist.name)?,
+            };
+            if !paths.is_empty() {
+                playlists::add_to_playlist(&user_data, &target.id, &paths)?;
+            }
+            if !streams.is_empty() {
+                playlists::add_streams_to_playlist(&user_data, &target.id, &streams)?;
+            }
+            restored_playlists += 1;
         }
-        if paths.is_empty() && streams.is_empty() {
-            continue;
-        }
-        let target = match playlists::find_playlist_by_name(&user_data, &exported_playlist.name) {
-            Some(found) => found,
-            None => playlists::create_playlist(&user_data, &exported_playlist.name)?,
-        };
-        if !paths.is_empty() {
-            playlists::add_to_playlist(&user_data, &target.id, &paths)?;
-        }
-        if !streams.is_empty() {
-            playlists::add_streams_to_playlist(&user_data, &target.id, &streams)?;
-        }
-        restored_playlists += 1;
     }
 
-    Ok(Some(ImportSummary {
+    Ok(ImportSummary {
         queued: queued_count,
         playlists: restored_playlists,
-    }))
+        settings_restored,
+        stats_restored,
+        taste_restored,
+        now_playing_restored: false,
+        stats: if stats_restored {
+            backup.stats.clone()
+        } else {
+            None
+        },
+        now_playing: None,
+    })
+}
+
+#[tauri::command]
+pub async fn get_backup_status(app: AppHandle) -> Result<BackupStatus, String> {
+    let user_data = user_data_dir(&app)?;
+    let settings = load_settings(&app)?;
+    let dir = export::backup_dir(&settings, &user_data);
+    let autos = export::list_auto_backups(&dir)?;
+    let last = autos.last();
+    let (last_auto_at, last_auto_bytes) = if let Some(path) = last {
+        let meta = std::fs::metadata(path).ok();
+        let bytes = meta.as_ref().map(|m| m.len());
+        let at = meta.and_then(|m| m.modified().ok()).and_then(|t| {
+            t.duration_since(std::time::UNIX_EPOCH)
+                .ok()
+                .map(|d| d.as_millis() as i64)
+        });
+        (at, bytes)
+    } else {
+        (None, None)
+    };
+    Ok(BackupStatus {
+        dir: dir.to_string_lossy().to_string(),
+        last_auto_path: last.map(|p| p.to_string_lossy().to_string()),
+        last_auto_at,
+        last_auto_bytes,
+        auto_count: autos.len(),
+    })
+}
+
+#[tauri::command]
+pub async fn stats_load(app: AppHandle) -> Result<Option<serde_json::Value>, String> {
+    let user_data = user_data_dir(&app)?;
+    Ok(crate::services::local::stats::load(&user_data))
+}
+
+#[tauri::command]
+pub async fn stats_save(stats: serde_json::Value, app: AppHandle) -> Result<(), String> {
+    let user_data = user_data_dir(&app)?;
+    crate::services::local::stats::save(&user_data, &stats)
 }

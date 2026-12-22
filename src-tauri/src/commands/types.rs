@@ -142,10 +142,24 @@ pub struct Settings {
     pub global_media_keys: bool,
     #[serde(default)]
     pub auto_backup: bool,
+    #[serde(default)]
+    pub backup_dir: String,
+    #[serde(default = "default_backup_keep")]
+    pub backup_keep: u32,
+    #[serde(default = "default_backup_interval_hours")]
+    pub backup_interval_hours: u32,
 }
 
 fn default_true() -> bool {
     true
+}
+
+fn default_backup_keep() -> u32 {
+    7
+}
+
+fn default_backup_interval_hours() -> u32 {
+    24
 }
 
 fn default_eq_bands() -> Vec<f32> {

@@ -29,6 +29,9 @@ function defaultSettings(): Settings {
     eqBands: eqFlat(),
     globalMediaKeys: true,
     autoBackup: false,
+    backupDir: "",
+    backupKeep: 7,
+    backupIntervalHours: 24,
   };
 }
 
@@ -42,14 +45,26 @@ function normalizeSettings(s: Settings): Settings {
   const format: AudioFormat = "mp3";
   const theme = isThemeId(s.theme) ? s.theme : DEFAULT_THEME;
   const br = BITRATES.mp3;
+  const backupKeep = Math.min(50, Math.max(1, s.backupKeep ?? 7));
+  const backupIntervalHours = Math.min(720, Math.max(1, s.backupIntervalHours ?? 24));
+  const backupDir = s.backupDir ?? "";
+  const base = {
+    ...s,
+    format,
+    theme,
+    globalMediaKeys: s.globalMediaKeys ?? true,
+    backupDir,
+    backupKeep,
+    backupIntervalHours,
+  };
   if (br && s.bitrate != null && !br.includes(s.bitrate)) {
     console.warn(
       `[Settings] Bitrate ${s.bitrate} is not valid. ` +
         `Valid bitrates: ${br.join(", ")}. Using ${br[br.length - 1]} as fallback.`,
     );
-    return { ...s, format, theme, bitrate: br[br.length - 1] };
+    return { ...base, bitrate: br[br.length - 1] };
   }
-  return { ...s, format, theme, globalMediaKeys: s.globalMediaKeys ?? true };
+  return base;
 }
 
 export function getCurrentSettings(): Settings {
