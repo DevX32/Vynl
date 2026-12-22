@@ -11,7 +11,7 @@ plugins {
 
 
 android {
-    namespace = "com.vynl.vynl_mobile"
+    namespace = "com.vynl.mobile"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -191,4 +191,3 @@ tasks.matching { it.name.startsWith("merge") && it.name.contains("JniLibFolders"
 tasks.matching { it.name.startsWith("merge") && it.name.contains("Assets") }.configureEach {
     dependsOn(buildCatalogueLibrary)
 }
-

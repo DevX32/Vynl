@@ -7,7 +7,7 @@ does not have to be running.
 ## What it is made of
 
 ```
-app/src/main/kotlin/com/vynl/vynl_mobile/
+app/src/main/kotlin/com/vynl/mobile/
   CatalogueBridge.kt      the rust catalogue, called through jni
   MainActivity.kt         the entry point
   data/                   the models, the catalogue client and the phone's store

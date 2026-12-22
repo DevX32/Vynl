@@ -194,43 +194,43 @@ macro_rules! bridge {
 }
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeSearch,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeSearch__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativeSearch,
+    Java_com_vynl_mobile_CatalogueBridge_nativeSearch__Ljava_lang_String_2,
     Ask::Search
 );
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeAlbum,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeAlbum__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativeAlbum,
+    Java_com_vynl_mobile_CatalogueBridge_nativeAlbum__Ljava_lang_String_2,
     Ask::Album
 );
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeArtist,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeArtist__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativeArtist,
+    Java_com_vynl_mobile_CatalogueBridge_nativeArtist__Ljava_lang_String_2,
     Ask::Artist
 );
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativePlaylist,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativePlaylist__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativePlaylist,
+    Java_com_vynl_mobile_CatalogueBridge_nativePlaylist__Ljava_lang_String_2,
     Ask::Playlist
 );
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeStream,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeStream__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativeStream,
+    Java_com_vynl_mobile_CatalogueBridge_nativeStream__Ljava_lang_String_2,
     Ask::Stream
 );
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeTaste,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeTaste__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativeTaste,
+    Java_com_vynl_mobile_CatalogueBridge_nativeTaste__Ljava_lang_String_2,
     Ask::Taste
 );
 
 bridge!(
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeLyrics,
-    Java_com_vynl_vynl_1mobile_CatalogueBridge_nativeLyrics__Ljava_lang_String_2,
+    Java_com_vynl_mobile_CatalogueBridge_nativeLyrics,
+    Java_com_vynl_mobile_CatalogueBridge_nativeLyrics__Ljava_lang_String_2,
     Ask::Lyrics
 );

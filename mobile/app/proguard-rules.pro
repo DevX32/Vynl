@@ -1,7 +1,7 @@
 
 
--keep class com.vynl.vynl_mobile.CatalogueBridge { *; }
--keepclasseswithmembernames class com.vynl.vynl_mobile.CatalogueBridge {
+-keep class com.vynl.mobile.CatalogueBridge { *; }
+-keepclasseswithmembernames class com.vynl.mobile.CatalogueBridge {
     native <methods>;
 }
 
