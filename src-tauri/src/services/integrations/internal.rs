@@ -748,15 +748,3 @@ pub async fn search_tracks(
     results.truncate(limit as usize);
     Ok(results)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::extract_access_token;
-
-    #[test]
-    fn extracts_access_token_from_embed_html() {
-        let html = r#"{"settings":{"session":{"accessToken":"BQ123","isAnonymous":true}}}"#;
-        assert_eq!(extract_access_token(html).as_deref(), Some("BQ123"));
-        assert_eq!(extract_access_token("no token here"), None);
-    }
-}

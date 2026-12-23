@@ -60,7 +60,7 @@ pub(crate) async fn process_track(
         return TrackOutcome::Skipped;
     }
 
-    if !settings.overwrite && history_lookup.has_downloaded_same_song(&track.title, &track.artist) {
+    if !settings.overwrite && history_lookup.has_downloaded_same_track(track) {
         emit_track(
             app,
             track,

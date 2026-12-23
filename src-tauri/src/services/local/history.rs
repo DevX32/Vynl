@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::commands::types::HistoryEntry;
+use crate::commands::types::{HistoryEntry, TrackMeta};
 use crate::services::common::util;
 
 const MAX_ENTRIES: usize = 500;
@@ -108,7 +108,7 @@ fn file_exists(p: &str) -> bool {
 }
 
 pub struct HistoryLookup {
-    entries: Vec<(String, String)>,
+    entries: Vec<(String, String, String)>,
 }
 
 impl HistoryLookup {
@@ -124,6 +124,7 @@ impl HistoryLookup {
                 (
                     e.title.trim().to_lowercase(),
                     e.artist.trim().to_lowercase(),
+                    e.album.trim().to_lowercase(),
                 )
             })
             .collect();
@@ -131,17 +132,27 @@ impl HistoryLookup {
     }
 
     pub fn has_downloaded_same_song(&self, title: &str, artist: &str) -> bool {
+        self.matches(title, artist, "", None)
+    }
+
+    pub fn has_downloaded_same_track(&self, track: &TrackMeta) -> bool {
+        self.matches(&track.title, &track.artist, &track.album, track.duration)
+    }
+
+    fn matches(&self, title: &str, artist: &str, album: &str, duration: Option<f64>) -> bool {
+        // HistoryEntry does not store duration, so a known duration cannot be verified safely.
+        if duration.is_some_and(|d| d.is_finite() && d > 0.0) {
+            return false;
+        }
+
         let title = title.trim().to_lowercase();
         let artist = artist.trim().to_lowercase();
-        self.entries
-            .iter()
-            .any(|(t, a)| *t == title && artist_matches_lower(a, &artist))
+        let album = album.trim().to_lowercase();
+        !title.is_empty()
+            && !artist.is_empty()
+            && self
+                .entries
+                .iter()
+                .any(|(t, a, al)| *t == title && *a == artist && *al == album)
     }
-}
-
-fn artist_matches_lower(a: &str, b: &str) -> bool {
-    if a.is_empty() || b.is_empty() {
-        return a.is_empty() && b.is_empty();
-    }
-    a == b || a.contains(b) || b.contains(a)
 }

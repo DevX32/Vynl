@@ -103,7 +103,7 @@ pub fn find_song_in_paths(
     existing
         .get(&key)?
         .iter()
-        .find(|(d, _)| same_song(*d, track.duration))
+        .find(|(d, _)| duration_matches(*d, track.duration))
         .map(|(_, p)| p.clone())
 }
 
@@ -111,7 +111,19 @@ pub fn is_already_on_disk(existing: &HashMap<String, Vec<f64>>, track: &TrackMet
     let Some(durations) = existing.get(&song_key(&track.title, &track.artist)) else {
         return false;
     };
-    durations.iter().any(|d| same_song(*d, track.duration))
+    durations
+        .iter()
+        .any(|d| duration_matches(*d, track.duration))
+}
+
+fn duration_matches(existing: f64, wanted: Option<f64>) -> bool {
+    wanted.is_some_and(|wanted| {
+        existing.is_finite()
+            && existing > 0.0
+            && wanted.is_finite()
+            && wanted > 0.0
+            && same_song(existing, Some(wanted))
+    })
 }
 
 pub(super) fn deduplicate_tracks(
@@ -119,21 +131,24 @@ pub(super) fn deduplicate_tracks(
     app_handle: &tauri::AppHandle,
     existing: &HashMap<String, Vec<f64>>,
 ) -> (Vec<TrackMeta>, usize) {
-    let mut seen_keys: HashSet<String> = HashSet::new();
+    let mut seen_urls: HashSet<String> = HashSet::new();
+    let mut seen_without_url: Vec<&TrackMeta> = Vec::new();
     let mut deduped: Vec<TrackMeta> = Vec::new();
     let mut skipped = 0;
     for track in tracks {
         let source_key = normalize(&track.url);
-        let key = if !source_key.is_empty() {
-            format!("url||{}", source_key)
+        let duplicate = if source_key.is_empty() {
+            let duplicate = seen_without_url
+                .iter()
+                .any(|seen| same_track_without_url(seen, track));
+            if !duplicate {
+                seen_without_url.push(track);
+            }
+            duplicate
         } else {
-            format!(
-                "song||{}||{}",
-                normalize(&track.title),
-                normalize(&track.artist)
-            )
+            !seen_urls.insert(source_key)
         };
-        if !seen_keys.insert(key) {
+        if duplicate {
             emit_track(
                 app_handle,
                 track,
@@ -158,6 +173,31 @@ pub(super) fn deduplicate_tracks(
         deduped.push(track.clone());
     }
     (deduped, skipped)
+}
+
+fn same_track_without_url(a: &TrackMeta, b: &TrackMeta) -> bool {
+    let title = normalize(&a.title);
+    let artist = normalize(&a.artist);
+    if title.is_empty() || artist.is_empty() {
+        return !a.id.is_empty() && a.id == b.id;
+    }
+    if title != normalize(&b.title) || artist != normalize(&b.artist) {
+        return false;
+    }
+
+    let album = normalize(&a.album);
+    let other_album = normalize(&b.album);
+    if !album.is_empty() && !other_album.is_empty() && album != other_album {
+        return false;
+    }
+
+    let duration = a.duration.filter(|d| d.is_finite() && *d > 0.0);
+    let other_duration = b.duration.filter(|d| d.is_finite() && *d > 0.0);
+    match (duration, other_duration) {
+        (Some(duration), Some(other_duration)) => same_song(duration, Some(other_duration)),
+        (None, None) => !album.is_empty() && album == other_album,
+        _ => false,
+    }
 }
 
 pub fn final_output_path(track: &TrackMeta, settings: &Settings) -> PathBuf {
@@ -191,7 +231,7 @@ pub fn get_done_track_ids(
             let lookup = history::HistoryLookup::load(user_data_dir);
             for track in &collection.tracks {
                 let path = final_output_path(track, s);
-                if path.exists() || lookup.has_downloaded_same_song(&track.title, &track.artist) {
+                if path.exists() || lookup.has_downloaded_same_track(track) {
                     done.insert(track.id.clone());
                 }
             }

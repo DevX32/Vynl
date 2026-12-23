@@ -99,7 +99,7 @@ pub(super) async fn add_to_playlist(
         if !path.is_file()
             && !path.with_extension("mp3").is_file()
             && crate::services::local::history::HistoryLookup::load(user_data)
-                .has_downloaded_same_song(&meta.title, &meta.artist)
+                .has_downloaded_same_track(&meta)
         {
             acquisition::download_collection_queued(
                 collection,
