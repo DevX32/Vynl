@@ -95,6 +95,10 @@ class PlayerController(
 
     private val window = 3
 
+    init {
+        scope.launch { connect() }
+    }
+
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
@@ -227,7 +231,25 @@ class PlayerController(
         }
         controller = built
         built.addListener(listener)
+        if (playlist.isEmpty() && built.mediaItemCount > 0) {
+            playlist = (0 until built.mediaItemCount).map { index ->
+                val item = built.getMediaItemAt(index)
+                val metadata = item.mediaMetadata
+                CatalogueTrack(
+                    id = item.mediaId,
+                    title = metadata.title?.toString() ?: "Unknown",
+                    artist = metadata.artist?.toString() ?: "Unknown",
+                    album = metadata.albumTitle?.toString(),
+                    duration = 0.0,
+                    cover = metadata.artworkUri?.toString(),
+                    explicit = false,
+                )
+            }
+            queueStart = 0
+            bumpQueueVersion()
+        }
         _state.value = _state.value.copy(connected = true)
+        update()
         poll = scope.launch {
             while (true) {
                 update()

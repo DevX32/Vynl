@@ -120,7 +120,7 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          [ -n "${KEYSTORE_B64:-}" ] || { echo "::warning::ANDROID_KEYSTORE_BASE64 not set - using debug signing"; exit 0; }
+          [ -n "${KEYSTORE_B64:-}" ] || { echo "::error::ANDROID_KEYSTORE_BASE64 not set"; exit 1; }
           [ -n "${STORE_PASS:-}" ] && [ -n "${KEY_ALIAS:-}" ] && [ -n "${KEY_PASS:-}" ] || { echo "::error::Missing Android signing secrets"; exit 1; }
           mkdir -p "$RUNNER_TEMP/keystore"
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/keystore/release.jks"

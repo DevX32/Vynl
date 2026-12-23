@@ -38,8 +38,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -97,6 +98,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     var detailLoading by mutableStateOf(false)
         private set
+
+    var detailError by mutableStateOf<String?>(null)
+        private set
+
+    var detailContinuation by mutableStateOf<String?>(null)
+        private set
+
+    private var detailGeneration = 0
+    private var detailKind: String? = null
+    private var detailId: String? = null
 
     private val _library = MutableStateFlow<List<LocalTrack>>(emptyList())
     val library: StateFlow<List<LocalTrack>> = _library.asStateFlow()
@@ -191,6 +202,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val downloadedSize: StateFlow<String> = _downloadedSize.asStateFlow()
 
     private val cachingTracks = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val offlineDownloadsMutex = Mutex()
+    @Volatile private var clearingDownloads = false
+    @Volatile private var offlineDownloadGeneration = 0
 
     init {
         if (settings.accentSet) {
@@ -213,11 +227,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
         safeLaunch {
             runCatching { refreshStore() }
-        }
-        safeLaunch {
-            player.state
-                .distinctUntilChanged { old, new -> old.track?.id == new.track?.id }
-                .collect { state -> state.track?.let(::cacheTrackForOffline) }
         }
     }
 
@@ -348,7 +357,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val catalog = desktop.catalog()
                 desktopOnline = true
                 val manifest = desktop.syncManifest().associateBy { it.id }
-                val playlists = runCatching { desktop.playlists() }.getOrDefault(emptyList())
+                val playlistsResult = runCatching { desktop.playlists() }
+                val playlists = playlistsResult.getOrDefault(emptyList())
                 val existing = withContext(Dispatchers.IO) {
                     store.tracks().associateBy { it.id }
                 }
@@ -365,6 +375,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     val changed = trackKnown && (!localHasMtime || trackMtime != localMtime)
                     missing || changed
                 }
+                val fetchIds = toFetch.map { it.id }.toSet()
 
                 syncStage = "Updating tracks"
                 var updated = 0
@@ -404,7 +415,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                     explicit = false,
                                 ),
                                 ext = ext,
-                                mtime = track.mtime,
+                                mtime = if (track.id in fetchIds) null else track.mtime,
                                 lyrics = lyrics,
                             )
                         }
@@ -441,7 +452,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 existing[track.id]?.audioPath
                                     ?.takeIf { it.isNotEmpty() && it != audioDest.absolutePath }
                                     ?.let { java.io.File(it).delete() }
-                                store.setAudioPath(track.id, audioDest.absolutePath, m.mtime)
+                                store.setAudioPath(track.id, audioDest.absolutePath, track.mtime)
                             }
                             done += 1
                         } else {
@@ -542,12 +553,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
 
-                val hadLocalLiked = withContext(Dispatchers.IO) {
-                    store.playlist("liked") != null
-                }
                 val protected = if (likedFailed) setOf("liked") else emptySet()
                 withContext(Dispatchers.IO) {
-                    store.replaceDesktopPlaylists(syncLists, protected)
+                    store.replaceDesktopPlaylists(
+                        syncLists,
+                        protected,
+                        removeMissing = playlistsResult.isSuccess,
+                    )
                     for (pl in playlists) {
                         if (!pl.hasCover) continue
                         val dest = store.coverFile("playlist-${pl.id}", "jpg")
@@ -631,38 +643,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun clearDownloads() {
+        if (clearingDownloads) return
+        clearingDownloads = true
+        offlineDownloadGeneration += 1
         safeLaunch {
-            withContext(Dispatchers.IO) {
-                store.clearAudio()
-                store.clearCovers()
-            }
-            val (freed, failedDeletes) = withContext(Dispatchers.IO) {
-                val root = getApplication<Application>().filesDir
-                val music = java.io.File(root, "music")
-                var total = 0L
-                var failed = 0
-                for (folder in listOf("audio", "covers")) {
-                    val dir = java.io.File(music, folder)
-                    dir.listFiles()?.forEach { file ->
-                        val length = file.length()
-                        if (file.delete()) {
-                            total += length
-                        } else {
-                            failed += 1
+            try {
+                val (freed, failedDeletes) = offlineDownloadsMutex.withLock {
+                    withContext(Dispatchers.IO) {
+                        store.clearAudio()
+                        store.clearCovers()
+                        val music = java.io.File(getApplication<Application>().filesDir, "music")
+                        var total = 0L
+                        var failed = 0
+                        for (folder in listOf("audio", "covers")) {
+                            java.io.File(music, folder).listFiles()?.forEach { file ->
+                                val length = file.length()
+                                if (file.delete()) total += length else failed += 1
+                            }
                         }
+                        total to failed
                     }
                 }
-                total to failed
-            }
-            measureDownloads()
-            refreshStore()
-            val megabytes = freed / (1024.0 * 1024.0)
-            notice = if (failedDeletes > 0) {
-                "Downloads removed ($failedDeletes file(s) could not be deleted)"
-            } else if (megabytes >= 1.0) {
-                String.format("Downloads removed — freed %.1f MB", megabytes)
-            } else {
-                "Downloads removed"
+                measureDownloads()
+                refreshStore()
+                val megabytes = freed / (1024.0 * 1024.0)
+                notice = if (failedDeletes > 0) {
+                    "Downloads removed ($failedDeletes file(s) could not be deleted)"
+                } else if (megabytes >= 1.0) {
+                    String.format("Downloads removed — freed %.1f MB", megabytes)
+                } else {
+                    "Downloads removed"
+                }
+            } finally {
+                clearingDownloads = false
             }
         }
     }
@@ -854,12 +867,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun browse(query: String) {
         browseQuery = query
+        val generation = ++browseGeneration
         if (query.isBlank()) {
             _results.value = null
             browseError = null
+            browseSearching = false
             return
         }
-        val generation = ++browseGeneration
         safeLaunch {
             browseSearching = true
             browseError = null
@@ -876,60 +890,118 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun openAlbum(id: String) {
+    private fun beginDetail(kind: String, id: String, title: String, subtitle: String?, cover: String?): Int {
+        detailKind = kind
+        detailId = id
+        detailTitle = title
+        detailSubtitle = subtitle ?: "Loading…"
+        detailCover = cover
+        detailTracks = emptyList()
+        detailContinuation = null
+        detailError = null
+        detailLoading = true
+        return ++detailGeneration
+    }
+
+    fun openAlbum(id: String, title: String = "Album", artist: String? = null, cover: String? = null) {
+        val generation = beginDetail("album", id, title, artist, cover)
         safeLaunch {
-            detailLoading = true
             try {
                 val detail: CatalogueAlbumDetail = repository.album(id)
+                if (generation != detailGeneration) return@safeLaunch
                 detailTitle = detail.album.title
                 detailSubtitle = detail.album.artist
                 detailCover = detail.album.cover
                 detailTracks = detail.tracks
             } catch (error: Exception) {
-                browseError = friendly(error)
+                if (generation == detailGeneration) detailError = friendly(error)
             } finally {
-                detailLoading = false
+                if (generation == detailGeneration) detailLoading = false
             }
         }
     }
 
-    fun openArtist(id: String) {
+    fun openArtist(id: String, name: String = "Artist", cover: String? = null) {
+        val generation = beginDetail("artist", id, name, null, cover)
         safeLaunch {
-            detailLoading = true
             try {
                 val detail: CatalogueArtistDetail = repository.artist(id)
+                if (generation != detailGeneration) return@safeLaunch
                 detailTitle = detail.name
                 detailSubtitle = "${detail.topTracks.size} songs"
                 detailCover = detail.cover
                 detailTracks = detail.topTracks
             } catch (error: Exception) {
-                browseError = friendly(error)
+                if (generation == detailGeneration) detailError = friendly(error)
             } finally {
-                detailLoading = false
+                if (generation == detailGeneration) detailLoading = false
             }
         }
     }
 
-    fun openPlaylist(id: String) {
+    fun openPlaylist(id: String, title: String = "Playlist", author: String? = null, cover: String? = null) {
+        val generation = beginDetail("playlist", id, title, author, cover)
         safeLaunch {
-            detailLoading = true
             try {
                 val detail: CataloguePlaylistDetail = repository.playlist(id)
+                if (generation != detailGeneration) return@safeLaunch
                 detailTitle = detail.playlist.title
                 detailSubtitle = detail.playlist.author ?: "Playlist"
                 detailCover = detail.playlist.cover
                 detailTracks = detail.tracks
+                detailContinuation = detail.continuation
             } catch (error: Exception) {
-                browseError = friendly(error)
+                if (generation == detailGeneration) detailError = friendly(error)
             } finally {
-                detailLoading = false
+                if (generation == detailGeneration) detailLoading = false
             }
         }
     }
 
+    fun loadMorePlaylist() {
+        val generation = detailGeneration
+        val token = detailContinuation ?: return
+        if (detailLoading || detailKind != "playlist") return
+        detailLoading = true
+        detailError = null
+        safeLaunch {
+            try {
+                val page = repository.playlistPage(token)
+                if (generation != detailGeneration) return@safeLaunch
+                detailTracks = detailTracks + page.tracks
+                detailContinuation = page.continuation
+            } catch (error: Exception) {
+                if (generation == detailGeneration) detailError = friendly(error)
+            } finally {
+                if (generation == detailGeneration) detailLoading = false
+            }
+        }
+    }
+
+    fun retryDetail() {
+        if (detailContinuation != null) {
+            loadMorePlaylist()
+            return
+        }
+        val id = detailId ?: return
+        when (detailKind) {
+            "album" -> openAlbum(id, detailTitle ?: "Album", detailSubtitle, detailCover)
+            "artist" -> openArtist(id, detailTitle ?: "Artist", detailCover)
+            "playlist" -> openPlaylist(id, detailTitle ?: "Playlist", detailSubtitle, detailCover)
+        }
+    }
+
     fun closeDetail() {
+        detailGeneration += 1
+        detailKind = null
+        detailId = null
         detailTitle = null
+        detailSubtitle = null
+        detailCover = null
         detailTracks = emptyList()
+        detailContinuation = null
+        detailError = null
+        detailLoading = false
     }
 
     fun refreshStore() {
@@ -984,34 +1056,39 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun cacheTrackForOffline(track: CatalogueTrack, notify: Boolean = false) {
+        if (clearingDownloads) return
+        val generation = offlineDownloadGeneration
         if (!cachingTracks.add(track.id)) {
             if (notify) notice = "Already downloading ${track.title}"
             return
         }
         safeLaunch {
-            try {
-                val existing = withContext(Dispatchers.IO) { store.findPrivateTrack(track.id) }
-                val cached = existing?.audioPath?.takeIf { it.isNotEmpty() }
-                val hasFile = cached != null &&
-                    withContext(Dispatchers.IO) { java.io.File(cached).exists() }
-                if (hasFile) {
-                    if (notify) notice = "Already downloaded"
-                    return@safeLaunch
+            offlineDownloadsMutex.withLock {
+                try {
+                    if (clearingDownloads || generation != offlineDownloadGeneration) return@withLock
+                    val existing = withContext(Dispatchers.IO) { store.findPrivateTrack(track.id) }
+                    val cached = existing?.audioPath?.takeIf { it.isNotEmpty() }
+                    val hasFile = cached != null &&
+                        withContext(Dispatchers.IO) { java.io.File(cached).exists() }
+                    if (hasFile) {
+                        if (notify) notice = "Already downloaded"
+                        return@withLock
+                    }
+                    val audio = downloader.audio(track) { }
+                    val cover = downloader.cover(track)
+                    withContext(Dispatchers.IO) {
+                        store.addTrack(track)
+                        store.setAudioPath(track.id, audio)
+                        if (cover != null) store.setCoverPath(track.id, cover)
+                    }
+                    refreshStore()
+                    measureDownloads()
+                    if (notify) notice = "Downloaded ${track.title}"
+                } catch (error: Exception) {
+                    notice = "Could not download ${track.title}"
+                } finally {
+                    cachingTracks.remove(track.id)
                 }
-                val audio = downloader.audio(track) { }
-                val cover = downloader.cover(track)
-                withContext(Dispatchers.IO) {
-                    store.addTrack(track)
-                    store.setAudioPath(track.id, audio)
-                    if (cover != null) store.setCoverPath(track.id, cover)
-                }
-                refreshStore()
-                measureDownloads()
-                if (notify) notice = "Downloaded ${track.title}"
-            } catch (error: Exception) {
-                notice = "Could not download ${track.title}"
-            } finally {
-                cachingTracks.remove(track.id)
             }
         }
     }

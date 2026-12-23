@@ -90,8 +90,17 @@ pub struct CataloguePlaylistPage {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct CatalogueArtistResult {
+    pub id: String,
+    pub name: String,
+    pub cover: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CatalogueSearchResults {
     pub songs: Vec<CatalogueTrack>,
     pub albums: Vec<CatalogueAlbum>,
     pub playlists: Vec<CataloguePlaylist>,
+    pub artists: Vec<CatalogueArtistResult>,
 }

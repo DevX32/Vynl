@@ -170,6 +170,7 @@ val buildCatalogueLibrary by tasks.registering(Exec::class) {
         "--release",
     )
     inputs.dir(file("../rust/src"))
+    inputs.files(catalogueRoot.resolve("Cargo.toml"), catalogueRoot.resolve("Cargo.lock"))
     outputs.dir(jniLibsDir)
     doLast {
         catalogueTargets.forEach { (abi, target) ->

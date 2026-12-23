@@ -610,7 +610,11 @@ class Store(context: Context) {
     }
 
     @Synchronized
-    fun replaceDesktopPlaylists(lists: List<DesktopPlaylist>, protect: Set<String> = emptySet()) {
+    fun replaceDesktopPlaylists(
+        lists: List<DesktopPlaylist>,
+        protect: Set<String> = emptySet(),
+        removeMissing: Boolean = true,
+    ) {
         dbCall {
         val db = writableDb()
         db.beginTransaction()
@@ -623,12 +627,13 @@ class Store(context: Context) {
                 while (cursor.moveToNext()) owned += cursor.getString(0)
             }
             val incoming = lists.map { it.id }.toSet()
-            for (id in owned) {
-                val stale = id.startsWith("dt-") || id !in incoming
-                if (!stale || id in protect) continue
-                deletePlaylist(id, db)
+            if (removeMissing) {
+                for (id in owned) {
+                    if (id in incoming || id in protect) continue
+                    deletePlaylist(id, db)
+                }
+                db.delete("desktop_playlists", null, null)
             }
-            db.delete("desktop_playlists", null, null)
 
             val now = System.currentTimeMillis()
             for (list in lists) {

@@ -30,10 +30,17 @@ data class CataloguePlaylist(
     val cover: String?,
 )
 
+data class CatalogueArtistResult(
+    val id: String,
+    val name: String,
+    val cover: String?,
+)
+
 data class CatalogueResults(
     val songs: List<CatalogueTrack>,
     val albums: List<CatalogueAlbum>,
     val playlists: List<CataloguePlaylist>,
+    val artists: List<CatalogueArtistResult> = emptyList(),
 )
 
 data class CatalogueAlbumDetail(
@@ -54,6 +61,12 @@ data class CatalogueArtistDetail(
 data class CataloguePlaylistDetail(
     val playlist: CataloguePlaylist,
     val tracks: List<CatalogueTrack>,
+    val continuation: String? = null,
+)
+
+data class CataloguePlaylistPage(
+    val tracks: List<CatalogueTrack>,
+    val continuation: String?,
 )
 
 data class StreamAddress(
@@ -180,6 +193,20 @@ internal fun parsePlaylists(value: JSONArray?): List<CataloguePlaylist> {
         for (index in 0 until value.length()) {
             val entry = value.optJSONObject(index) ?: continue
             add(parsePlaylist(entry))
+        }
+    }
+}
+
+internal fun parseArtistResults(value: JSONArray?): List<CatalogueArtistResult> {
+    if (value == null) return emptyList()
+    return buildList {
+        for (index in 0 until value.length()) {
+            val entry = value.optJSONObject(index) ?: continue
+            add(CatalogueArtistResult(
+                id = entry.optString("id", ""),
+                name = entry.optString("name", "Unknown"),
+                cover = entry.optStringOrNull("cover"),
+            ))
         }
     }
 }

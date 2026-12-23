@@ -86,6 +86,7 @@ enum Ask {
     Album,
     Artist,
     Playlist,
+    PlaylistPage,
     Stream,
     Taste,
     Lyrics,
@@ -116,6 +117,10 @@ fn ask<'local>(env: &mut jni::Env<'local>, query: &str, kind: Ask) -> jstring {
                     .map(|value| serde_json::to_value(value).unwrap_or_default()),
                 Ask::Playlist => client
                     .playlist(&query)
+                    .await
+                    .map(|value| serde_json::to_value(value).unwrap_or_default()),
+                Ask::PlaylistPage => client
+                    .playlist_page(&query)
                     .await
                     .map(|value| serde_json::to_value(value).unwrap_or_default()),
                 Ask::Stream => client.stream(&query).await.map(|stream| {
@@ -215,6 +220,12 @@ bridge!(
     Java_com_vynl_mobile_CatalogueBridge_nativePlaylist,
     Java_com_vynl_mobile_CatalogueBridge_nativePlaylist__Ljava_lang_String_2,
     Ask::Playlist
+);
+
+bridge!(
+    Java_com_vynl_mobile_CatalogueBridge_nativePlaylistPage,
+    Java_com_vynl_mobile_CatalogueBridge_nativePlaylistPage__Ljava_lang_String_2,
+    Ask::PlaylistPage
 );
 
 bridge!(

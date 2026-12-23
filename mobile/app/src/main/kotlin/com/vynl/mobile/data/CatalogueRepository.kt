@@ -27,6 +27,7 @@ class CatalogueRepository {
             songs = parseTracks(body.optJSONArray("songs")),
             albums = parseAlbums(body.optJSONArray("albums")),
             playlists = parsePlaylists(body.optJSONArray("playlists")),
+            artists = parseArtistResults(body.optJSONArray("artists")),
         )
     }
 
@@ -61,6 +62,16 @@ class CatalogueRepository {
         CataloguePlaylistDetail(
             playlist = parsePlaylist(playlist),
             tracks = parseTracks(body.optJSONArray("tracks")),
+            continuation = body.optStringOrNull("continuation"),
+        )
+    }
+
+    suspend fun playlistPage(token: String): CataloguePlaylistPage = withContext(Dispatchers.IO) {
+        val body = JSONObject(nativeCall { CatalogueBridge.nativePlaylistPage(token) })
+        body.requireOk()
+        CataloguePlaylistPage(
+            tracks = parseTracks(body.optJSONArray("tracks")),
+            continuation = body.optStringOrNull("continuation"),
         )
     }
 

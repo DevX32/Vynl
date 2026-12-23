@@ -5,8 +5,8 @@ use vynlmusic::{Album, AlbumKind, Playlist as YtPlaylist, Track, YtMusic};
 
 use crate::types::{
     CatalogueAlbum, CatalogueAlbumDetail, CatalogueAlbumRef, CatalogueArtist, CatalogueArtistRef,
-    CataloguePlaylist, CataloguePlaylistDetail, CataloguePlaylistPage, CatalogueSearchResults,
-    CatalogueTrack,
+    CatalogueArtistResult, CataloguePlaylist, CataloguePlaylistDetail, CataloguePlaylistPage,
+    CatalogueSearchResults, CatalogueTrack,
 };
 
 pub const SEARCH_LIMIT: usize = 20;
@@ -31,6 +31,17 @@ pub fn catalogue_error(context: &str, error: impl std::fmt::Display) -> String {
     format!("{context} failed: {detail}")
 }
 
+fn ensure_search_categories_available(errors: [Option<String>; 3]) -> Result<(), String> {
+    let errors: Vec<_> = errors.into_iter().flatten().collect();
+    if errors.len() == 3 {
+        return Err(format!("catalogue search failed: {}", errors.join("; ")));
+    }
+    for error in errors {
+        eprintln!("catalogue search partial failure: {error}");
+    }
+    Ok(())
+}
+
 pub struct CatalogueClient {
     vynlmusic: Arc<YtMusic>,
 }
@@ -53,20 +64,45 @@ impl CatalogueClient {
                 songs: Vec::new(),
                 albums: Vec::new(),
                 playlists: Vec::new(),
+                artists: Vec::new(),
             });
         }
 
-        let songs = self.vynlmusic.search_songs(query).await;
+        let (songs, albums, playlists) = tokio::join!(
+            self.vynlmusic.search_songs(query),
+            self.vynlmusic.search_albums(query),
+            self.vynlmusic.search_playlists(query),
+        );
+        let songs = songs.map_err(|e| catalogue_error("song search", e));
+        let albums = albums.map_err(|e| catalogue_error("album search", e));
+        let playlists = playlists.map_err(|e| catalogue_error("playlist search", e));
+        ensure_search_categories_available([
+            songs.as_ref().err().cloned(),
+            albums.as_ref().err().cloned(),
+            playlists.as_ref().err().cloned(),
+        ])?;
 
+        let song_tracks = songs.unwrap_or_default();
+        let artists = artist_results(&song_tracks);
         Ok(CatalogueSearchResults {
-            songs: songs
-                .map_err(|e| catalogue_error("song search", e))?
+            songs: song_tracks
                 .iter()
                 .filter_map(track_dto)
                 .take(SEARCH_LIMIT)
                 .collect(),
-            albums: Vec::new(),
-            playlists: Vec::new(),
+            albums: albums
+                .unwrap_or_default()
+                .into_iter()
+                .take(SEARCH_LIMIT)
+                .map(|album| album_dto(&album))
+                .collect(),
+            playlists: playlists
+                .unwrap_or_default()
+                .into_iter()
+                .take(SEARCH_LIMIT)
+                .map(|playlist| playlist_dto(&playlist))
+                .collect(),
+            artists,
         })
     }
 
@@ -199,6 +235,29 @@ impl CatalogueClient {
         }
         Ok(songs)
     }
+}
+
+fn artist_results(tracks: &[Track]) -> Vec<CatalogueArtistResult> {
+    let mut seen = HashSet::new();
+    let mut results = Vec::new();
+    for track in tracks {
+        for artist in &track.artists {
+            let Some(id) = artist.id.as_deref().filter(|_| !artist.channel) else {
+                continue;
+            };
+            if seen.insert(id.to_string()) {
+                results.push(CatalogueArtistResult {
+                    id: id.to_string(),
+                    name: artist.name.clone(),
+                    cover: cover_of(&track.thumbnails),
+                });
+                if results.len() == SEARCH_LIMIT {
+                    return results;
+                }
+            }
+        }
+    }
+    results
 }
 
 impl Default for CatalogueClient {
