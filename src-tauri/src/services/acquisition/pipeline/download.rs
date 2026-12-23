@@ -72,7 +72,7 @@ pub(crate) async fn download_track(
             track,
             TrackStatus::Downloading,
             0.0,
-            Some("downloading stream…"),
+            Some("downloading stream"),
         );
 
         let _ = std::fs::remove_file(&stream_path);
@@ -141,9 +141,9 @@ pub(crate) async fn download_track(
             TrackStatus::Processing,
             100.0,
             Some(if keep_native(&settings.format) {
-                "packaging original audio…"
+                "packaging original audio"
             } else {
-                "encoding audio…"
+                "encoding audio"
             }),
         );
 
@@ -207,7 +207,7 @@ pub(crate) async fn download_track(
                     track,
                     TrackStatus::Processing,
                     100.0,
-                    Some("verifying length…"),
+                    Some("verifying length"),
                 );
                 if let Some(err_msg) = verify_track_duration(&raw_path, track).await {
                     let _ = std::fs::remove_file(&raw_path);

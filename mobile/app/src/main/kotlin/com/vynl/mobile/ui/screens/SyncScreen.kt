@@ -274,7 +274,7 @@ private fun SyncStatusCard(
         syncing -> stage
         online == true -> "Connected on your local network."
         online == false -> "Can't reach the desktop — make sure Vynl is open."
-        else -> "Checking the connection…"
+        else -> "Checking the connection"
     }
     val statusColor = when {
         !paired || online == null || syncing -> VynlColors.dim

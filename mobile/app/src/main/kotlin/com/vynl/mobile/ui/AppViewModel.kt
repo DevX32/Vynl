@@ -894,7 +894,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         detailKind = kind
         detailId = id
         detailTitle = title
-        detailSubtitle = subtitle ?: "Loading…"
+        detailSubtitle = subtitle ?: "Loading"
         detailCover = cover
         detailTracks = emptyList()
         detailContinuation = null

@@ -30,7 +30,9 @@ fn lan_request(req: &Request) -> bool {
 
 async fn pair_global_allowed(state: &SharedState) -> bool {
     let mut global = state.global_pair_failures.lock().await;
-    if global.1 >= MAX_PAIR_FAILURES_GLOBAL && now_secs().saturating_sub(global.0) >= GLOBAL_PAIR_WINDOW_SECS {
+    if global.1 >= MAX_PAIR_FAILURES_GLOBAL
+        && now_secs().saturating_sub(global.0) >= GLOBAL_PAIR_WINDOW_SECS
+    {
         *global = (0, 0);
     }
     global.1 < MAX_PAIR_FAILURES_GLOBAL

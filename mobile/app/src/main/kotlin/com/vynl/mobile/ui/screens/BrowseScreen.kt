@@ -380,7 +380,7 @@ fun BrowseScreen(viewModel: AppViewModel) {
                                 color = VynlColors.accent,
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("Loading details…", color = VynlColors.dim, fontFamily = VynlFonts.display)
+                            Text("Loading details", color = VynlColors.dim, fontFamily = VynlFonts.display)
                         }
                     }
                 }
