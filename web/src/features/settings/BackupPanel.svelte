@@ -7,7 +7,8 @@
   import { setNotchProgress, clearNotchProgress } from "@lib/ui/notchProgress";
   import { refreshLibrary } from "@state/library.svelte";
   import { refreshPlaylists } from "@state/playlists.svelte";
-  import { getCurrentSettings, patchSettings } from "@state/settings.svelte";
+  import { reloadSettings, getCurrentSettings, patchSettings } from "@state/settings.svelte";
+  import { flushTasteSaves, reloadTaste } from "@state/taste.svelte";
   import Button from "@components/Button.svelte";
   import Switch from "@components/Switch.svelte";
   import Select from "@components/Select.svelte";
@@ -27,7 +28,6 @@
     tracks: true,
     stats: true,
     taste: true,
-    nowPlaying: false,
   });
 
   const exportHint = $derived.by(() => {
@@ -144,7 +144,6 @@
         tracks: true,
         stats: p.hasStats,
         taste: p.hasTaste,
-        nowPlaying: false,
       };
     } catch (e) {
       toasts.error(
@@ -158,6 +157,7 @@
     if (!preview || importing) return;
     importing = true;
     setNotchProgress({ active: true, mode: "import", done: 0, total: 0 });
+    const options = { ...restoreOpts };
     const off = vynl.onDownloadEvent((e) => {
       if (e.type === "summary" && e.payload.total > 0) {
         setNotchProgress({
@@ -167,8 +167,9 @@
       }
     });
     try {
-      const result = await vynl.restoreBackup(preview.path, restoreOpts);
-      if (result.stats && restoreOpts.stats) {
+      if (options.taste) await flushTasteSaves();
+      const result = await vynl.restoreBackup(preview.path, options);
+      if (result.stats && options.stats) {
         try {
           localStorage.setItem("vynl.stats.v1", JSON.stringify(result.stats));
         } catch {}
@@ -177,7 +178,14 @@
         } catch {}
       }
       preview = null;
-      await Promise.all([loadLibrary(), refreshLibrary(), refreshPlaylists(), loadStatus()]);
+      await Promise.all([
+        loadLibrary(),
+        refreshLibrary(),
+        refreshPlaylists(),
+        loadStatus(),
+        ...(options.settings ? [reloadSettings()] : []),
+        ...(options.taste ? [reloadTaste()] : []),
+      ]);
       toasts.success(
         result.queued > 0
           ? t("backup.restored", { tracks: result.queued })

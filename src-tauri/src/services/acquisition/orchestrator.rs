@@ -12,7 +12,7 @@ use super::finalize::emit_final_summary;
 use super::fs::{cleanup_tmp_dir, deduplicate_tracks, existing_songs};
 use super::media::start_cover_prefetch;
 use super::paths::tmp_dir;
-use super::process::{CANCELLED_DOWNLOAD, QUEUED_CANCELLED};
+use super::process::{CANCELLED_DOWNLOAD, QUEUED_CANCELLED, resolve_tool};
 use super::{BUSY, GENERATION, run_pass};
 
 pub async fn download_collection(
@@ -136,7 +136,7 @@ async fn download_collection_inner(
     let first_queue: VecDeque<usize> = (0..collection.tracks.len()).collect();
     let first_queue = Arc::new(Mutex::new(first_queue));
 
-    let ytdlp = String::new();
+    let ytdlp = resolve_tool("yt-dlp", user_data_dir).unwrap_or_default();
     run_pass(
         first_queue,
         &collection,

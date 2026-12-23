@@ -493,6 +493,9 @@ pub(super) async fn search_and_rank_candidates(
             None => filter_and_rank_candidates(cands.clone(), track),
         };
     }
-    let raw = resolve_candidates(Some(ytdlp), track, user_data_dir).await;
+    let raw = resolve_candidates((!ytdlp.is_empty()).then_some(ytdlp), track, user_data_dir).await;
+    if picked.is_some() {
+        return raw;
+    }
     filter_and_rank_candidates(raw, track)
 }

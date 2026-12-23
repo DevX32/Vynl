@@ -21,11 +21,8 @@ pub struct ImportSummary {
     pub settings_restored: bool,
     pub stats_restored: bool,
     pub taste_restored: bool,
-    pub now_playing_restored: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stats: Option<serde_json::Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub now_playing: Option<NowPlayingState>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -51,7 +48,6 @@ pub struct BackupPreview {
     pub has_settings: bool,
     pub has_stats: bool,
     pub has_taste: bool,
-    pub has_now_playing: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -67,9 +63,6 @@ pub struct RestoreOptions {
     pub stats: bool,
     #[serde(default = "default_true")]
     pub taste: bool,
-    #[serde(default = "default_true")]
-    #[allow(dead_code)]
-    pub now_playing: bool,
 }
 
 fn default_true() -> bool {
@@ -314,7 +307,6 @@ pub async fn inspect_backup(app: AppHandle) -> Result<Option<BackupPreview>, Str
         has_settings: true,
         has_stats: backup.stats.is_some(),
         has_taste: !backup.taste.is_empty(),
-        has_now_playing: false,
     }))
 }
 
@@ -331,6 +323,7 @@ pub async fn restore_backup(
 
     let user_data = user_data_dir(&app)?;
     let settings = load_settings(&app)?;
+    let output = PathBuf::from(&settings.output_dir);
     let mut settings_restored = false;
     let mut stats_restored = false;
     let mut taste_restored = false;
@@ -342,7 +335,8 @@ pub async fn restore_backup(
         next.hardware_acceleration = settings.hardware_acceleration;
         next.launch_at_startup = settings.launch_at_startup;
         next.global_media_keys = settings.global_media_keys;
-        let _ = crate::services::system::settings::set_settings(&user_data, next.clone());
+        let next = crate::services::system::settings::set_settings(&user_data, next)
+            .map_err(|e| format!("Could not restore settings: {e}"))?;
         {
             let state = app
                 .try_state::<super::AppState>()
@@ -355,6 +349,7 @@ pub async fn restore_backup(
     }
 
     if options.taste && !backup.taste.is_empty() {
+        super::mirror_taste_to_liked(&output, &user_data, &backup.taste, &app)?;
         crate::services::local::taste::save(&user_data, &backup.taste)?;
         taste_restored = true;
     }
@@ -364,7 +359,6 @@ pub async fn restore_backup(
         crate::services::local::stats::save(&user_data, stats)?;
         stats_restored = true;
     }
-    let output = PathBuf::from(&settings.output_dir);
     let mut track_meta_by_file: HashMap<String, &export::ExportedTrack> = HashMap::new();
     for track in &backup.tracks {
         track_meta_by_file.insert(track.file.clone(), track);
@@ -554,20 +548,12 @@ pub async fn restore_backup(
                     streams.push(st);
                 }
             }
-            if paths.is_empty() && streams.is_empty() {
-                continue;
-            }
             let target = match playlists::find_playlist_by_name(&user_data, &exported_playlist.name)
             {
                 Some(found) => found,
                 None => playlists::create_playlist(&user_data, &exported_playlist.name)?,
             };
-            if !paths.is_empty() {
-                playlists::add_to_playlist(&user_data, &target.id, &paths)?;
-            }
-            if !streams.is_empty() {
-                playlists::add_streams_to_playlist(&user_data, &target.id, &streams)?;
-            }
+            playlists::replace_playlist_contents(&user_data, &target.id, &paths, &streams)?;
             restored_playlists += 1;
         }
     }
@@ -578,13 +564,11 @@ pub async fn restore_backup(
         settings_restored,
         stats_restored,
         taste_restored,
-        now_playing_restored: false,
         stats: if stats_restored {
             backup.stats.clone()
         } else {
             None
         },
-        now_playing: None,
     })
 }
 

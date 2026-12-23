@@ -235,7 +235,7 @@ async fn do_import(
         return Err("None of the tracks could be matched to a streamable source.".into());
     }
 
-    let mut matched = (picked.len() + existing_local_tracks.len()) as u64;
+    let mut matched = picked.len() as u64;
     let total = collection.tracks.len() as u64;
 
     crate::services::common::progress::emit("save", 1, 3);

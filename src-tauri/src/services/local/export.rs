@@ -66,8 +66,6 @@ pub struct LibraryBackup {
     pub stats: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub taste: Vec<crate::services::local::taste::TasteEntry>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub now_playing: Option<crate::commands::types::NowPlayingState>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -116,7 +114,7 @@ fn exported_stream_track(track: &crate::catalogue::types::CatalogueTrack) -> Exp
         track_number: None,
         duration: round_secs(track.duration.unwrap_or(0.0)),
         format: "stream".to_string(),
-        file: format!("catalogue://{id}"),
+        file: format!("{}{}", playlists::CATALOGUE_PREFIX, id),
         source_url: Some(format!("https://music.youtube.com/watch?v={id}")),
         cover: track.cover.clone(),
         added_at: None,
@@ -167,7 +165,7 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
                 .iter()
                 .map(|s| {
                     (
-                        format!("catalogue://{}", s.id.trim()),
+                        format!("{}{}", playlists::CATALOGUE_PREFIX, s.id.trim()),
                         exported_stream_track(s),
                     )
                 })
@@ -232,7 +230,6 @@ pub fn build_backup(settings: &Settings, user_data_dir: &Path) -> LibraryBackup 
         missing,
         stats,
         taste,
-        now_playing: None,
     }
 }
 
@@ -258,12 +255,7 @@ fn iso_stamp(ms: i64) -> String {
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
 
-    let hour12 = match hour {
-        0 => 12,
-        1..=12 => hour,
-        _ => hour - 12,
-    };
-    format!("{y:04}-{m:02}-{d:02}_{hour12:02}-{minute:02}")
+    format!("{y:04}-{m:02}-{d:02}_{hour:02}-{minute:02}")
 }
 
 pub fn render(backup: &LibraryBackup) -> Result<String, String> {

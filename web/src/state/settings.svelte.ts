@@ -147,6 +147,14 @@ export async function patchSettings(patch: Partial<Settings>): Promise<void> {
   return job;
 }
 
+export async function reloadSettings(): Promise<void> {
+  await _settingsQueue.catch(() => {});
+  const loaded = normalizeSettings(await vynl.getSettings());
+  _settings = loaded;
+  applyTheme(loaded.theme);
+  applyAccentColor(loaded.accentColor, false);
+}
+
 let _dynamicStop: (() => void) | null = null;
 let _extractGen = 0;
 const _vibrantCache = new Map<string, string>();

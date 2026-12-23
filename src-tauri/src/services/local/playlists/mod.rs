@@ -10,7 +10,7 @@ crate::declare_file_mutex!();
 
 pub const LIKED_PLAYLIST_ID: &str = "liked";
 
-pub(super) const CATALOGUE_PREFIX: &str = "ytm:";
+pub(crate) const CATALOGUE_PREFIX: &str = "ytm:";
 
 pub fn validate_id(id: &str) -> bool {
     !id.is_empty()
@@ -38,5 +38,5 @@ pub(crate) use tracks::record_marks;
 pub use tracks::{
     add_local_replacing_stream, add_local_replacing_streams, add_stream_to_playlist,
     add_streams_to_playlist, add_to_playlist, move_in_playlist, remove_from_playlist,
-    remove_paths_from_all,
+    remove_paths_from_all, replace_playlist_contents,
 };

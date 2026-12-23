@@ -257,6 +257,73 @@ pub fn add_streams_to_playlist(
     Ok(out)
 }
 
+pub fn replace_playlist_contents(
+    user_data_dir: &std::path::Path,
+    id: &str,
+    paths: &[String],
+    streams: &[CatalogueTrack],
+) -> Result<Playlist, String> {
+    if !validate_id(id) {
+        return Err("invalid playlist id".into());
+    }
+    let _lock = file_mutex().lock().map_err(|e| e.to_string())?;
+    let mut store = read_store(user_data_dir);
+    let pl = store
+        .items
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or("playlist not found")?;
+    let key = |p: &str| -> String {
+        if p.starts_with(CATALOGUE_PREFIX) {
+            p.to_string()
+        } else {
+            util::norm_path_key(p)
+        }
+    };
+    let old_paths = pl.paths.clone();
+    let old_keys: HashSet<String> = old_paths.iter().map(|p| key(p)).collect();
+    let mut next_paths: Vec<String> = Vec::with_capacity(paths.len() + streams.len());
+    let mut seen_paths = HashSet::new();
+    for path in paths
+        .iter()
+        .cloned()
+        .chain(streams.iter().filter_map(|track| {
+            let id = track.id.trim();
+            (!id.is_empty()).then(|| format!("{CATALOGUE_PREFIX}{id}"))
+        }))
+    {
+        if !path.is_empty() && seen_paths.insert(key(&path)) {
+            next_paths.push(path);
+        }
+    }
+    let new_keys: HashSet<String> = next_paths.iter().map(|p| key(p)).collect();
+    let added: Vec<String> = next_paths
+        .iter()
+        .filter(|p| !old_keys.contains(&key(p)))
+        .cloned()
+        .collect();
+    let removed: Vec<String> = old_paths
+        .iter()
+        .filter(|p| !new_keys.contains(&key(p)))
+        .cloned()
+        .collect();
+    let mut seen_streams = HashSet::new();
+    pl.paths = next_paths;
+    pl.streams = streams
+        .iter()
+        .filter(|track| {
+            let id = track.id.trim();
+            !id.is_empty() && seen_streams.insert(id.to_string())
+        })
+        .cloned()
+        .collect();
+    record_marks(pl, &added, &removed);
+    touch(pl);
+    let out = pl.clone();
+    write_store(user_data_dir, &store)?;
+    Ok(out)
+}
+
 pub fn remove_from_playlist(
     user_data_dir: &std::path::Path,
     id: &str,

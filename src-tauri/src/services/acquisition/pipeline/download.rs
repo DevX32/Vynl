@@ -34,8 +34,10 @@ pub(crate) async fn download_track(
         let _ = std::fs::remove_file(f);
     }
 
-    let start = picked.unwrap_or(0);
-    let attempts: Vec<&SearchCandidate> = candidates.iter().skip(start).collect();
+    let attempts: Vec<&SearchCandidate> = match picked {
+        Some(index) => candidates.get(index).into_iter().collect(),
+        None => candidates.iter().collect(),
+    };
     if attempts.is_empty() {
         return ProcessResult {
             ok: false,

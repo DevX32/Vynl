@@ -468,9 +468,7 @@ export interface ImportSummary {
   settingsRestored: boolean;
   statsRestored: boolean;
   tasteRestored: boolean;
-  nowPlayingRestored: boolean;
   stats?: unknown | null;
-  nowPlaying?: NowPlayingState | null;
 }
 
 export interface BackupStatus {
@@ -492,7 +490,6 @@ export interface BackupPreview {
   hasSettings: boolean;
   hasStats: boolean;
   hasTaste: boolean;
-  hasNowPlaying: boolean;
 }
 
 export interface RestoreOptions {
@@ -501,7 +498,6 @@ export interface RestoreOptions {
   tracks: boolean;
   stats: boolean;
   taste: boolean;
-  nowPlaying: boolean;
 }
 
 export interface MediaUpdate {

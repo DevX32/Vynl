@@ -87,7 +87,7 @@ pub(crate) async fn process_track(
 
     let picked = opts_picks
         .and_then(|p| p.get(&track.id))
-        .map(|&i| i as usize);
+        .and_then(|&i| usize::try_from(i).ok());
 
     let candidates =
         search_and_rank_candidates(ytdlp, track, opts_matches, picked, user_data_dir).await;

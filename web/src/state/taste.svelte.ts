@@ -232,6 +232,26 @@ export function hydrateTaste(): Promise<void> {
   return task;
 }
 
+export function flushTasteSaves(): Promise<void> {
+  if (tasteSaveTimer) {
+    clearTimeout(tasteSaveTimer);
+    tasteSaveTimer = null;
+  }
+  persistLocalNow();
+  return saveChain.catch(() => {});
+}
+
+export async function reloadTaste(): Promise<void> {
+  await saveChain.catch(() => {});
+  const stored = await vynl.tasteLoad();
+  if (tasteSaveTimer) {
+    clearTimeout(tasteSaveTimer);
+    tasteSaveTimer = null;
+  }
+  _entries = trim(stored);
+  persistLocalNow();
+}
+
 function undismiss(id: string): void {
   if (!id || !_dismissed.has(id)) return;
   const next = new Set(_dismissed);
