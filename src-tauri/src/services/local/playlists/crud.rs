@@ -232,8 +232,8 @@ pub(crate) fn delete_playlist_locked(
     let before = store.items.len();
     store.items.retain(|p| p.id != id);
     store.order.retain(|x| x != id);
-    if store.items.len() != before || before == 0 {
-        let _ = write_store(user_data_dir, &store);
+    if store.items.len() != before {
+        write_store(user_data_dir, &store)?;
     }
     remove_playlist_covers(user_data_dir, id);
     Ok(())

@@ -117,6 +117,14 @@ pub fn save_imported_cover(
     let filename = format!("pl-{id}.{stamp}.{ext}");
     let dest = covers.join(&filename);
     fs::write(&dest, &data).map_err(|e| e.to_string())?;
+    let cover = dest.to_string_lossy().into_owned();
+    let out = match set_playlist_cover(user_data_dir, id, Some(cover)) {
+        Ok(out) => out,
+        Err(e) => {
+            let _ = fs::remove_file(&dest);
+            return Err(e);
+        }
+    };
     let prefix = format!("pl-{id}.");
     if let Ok(entries) = fs::read_dir(&covers) {
         for entry in entries.flatten() {
@@ -126,7 +134,7 @@ pub fn save_imported_cover(
             }
         }
     }
-    set_playlist_cover(user_data_dir, id, Some(dest.to_string_lossy().into_owned()))
+    Ok(out)
 }
 
 pub fn validate_cover_ext(ext: &str) -> bool {

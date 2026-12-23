@@ -98,7 +98,7 @@ fn existing(dir: &Path, digest: &str) -> Option<PathBuf> {
     ["jpg", "png", "webp", "gif", "avif"]
         .iter()
         .map(|ext| dir.join(format!("{digest}.{ext}")))
-        .find(|path| path.is_file())
+        .find(|path| path.is_file() && std::fs::metadata(path).is_ok_and(|m| m.len() > 0))
 }
 
 fn ytimg_fallback(url: &str) -> Option<String> {
@@ -213,6 +213,11 @@ pub async fn cache_cover(user_data: &Path, url: &str) -> Result<String, String> 
         .await
         .map_err(|e| format!("cover cache write: {e}"))?;
     drop(file);
+
+    if written == 0 {
+        let _ = std::fs::remove_file(&tmp);
+        return Err("cover download was empty".into());
+    }
 
     if let Err(error) = std::fs::rename(&tmp, &dest) {
         let _ = std::fs::remove_file(&tmp);

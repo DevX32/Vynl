@@ -11,6 +11,8 @@ use super::helpers::{
     MAX_PAIR_FAILURES_GLOBAL, PairBody, PairResponse, SharedState, now_secs, secret_eq,
 };
 
+const GLOBAL_PAIR_WINDOW_SECS: u64 = 15 * 60;
+
 fn is_lan_ip(ip: std::net::IpAddr) -> bool {
     use std::net::IpAddr;
     match ip {
@@ -27,16 +29,25 @@ fn lan_request(req: &Request) -> bool {
 }
 
 async fn pair_global_allowed(state: &SharedState) -> bool {
-    state.global_pair_failures.lock().await.1 < MAX_PAIR_FAILURES_GLOBAL
+    let mut global = state.global_pair_failures.lock().await;
+    if global.1 >= MAX_PAIR_FAILURES_GLOBAL && now_secs().saturating_sub(global.0) >= GLOBAL_PAIR_WINDOW_SECS {
+        *global = (0, 0);
+    }
+    global.1 < MAX_PAIR_FAILURES_GLOBAL
 }
 
 async fn record_global_failure(state: &SharedState) {
     let mut global = state.global_pair_failures.lock().await;
+    let now = now_secs();
+    if now.saturating_sub(global.0) >= GLOBAL_PAIR_WINDOW_SECS {
+        *global = (now, 0);
+    }
+    global.0 = now;
     global.1 = global.1.saturating_add(1);
 }
 
 async fn clear_global_failures(state: &SharedState) {
-    state.global_pair_failures.lock().await.1 = 0;
+    *state.global_pair_failures.lock().await = (0, 0);
 }
 
 pub(super) async fn auth_middleware(

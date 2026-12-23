@@ -340,6 +340,10 @@ pub(super) fn decode_loop(
             Ok(Some(packet)) => packet,
             Ok(None) => break,
             Err(error) => {
+                if control.is_cancelled() {
+                    buffer.close();
+                    return;
+                }
                 buffer.fail(format!("stream read failed: {error}"));
                 abandon_cache(&store, &cache, &video_id, &file_name);
                 return;

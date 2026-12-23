@@ -368,9 +368,7 @@ impl StreamCache {
             state
                 .last_coverage_save
                 .insert(video_id.to_string(), std::time::Instant::now());
-            let bytes = Self::take_dirty_bytes(&mut state);
-            drop(state);
-            if let Some(bytes) = bytes {
+            if let Some(bytes) = Self::take_dirty_bytes(&mut state) {
                 self.write_index_bytes(bytes);
             }
         }
