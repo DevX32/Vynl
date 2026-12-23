@@ -64,7 +64,7 @@
     let text = title.replace(/\([^)]*\)|\[[^\]]*\]/g, " ");
     text = text.replace(new RegExp(`[-–—]\\s*(${LANGUAGES})\\b`, "gi"), " ");
     text = text.replace(/\s{2,}/g, " ");
-    text = text.replace(/(?:\s*[-–—·⌁:]\s*)+$/g, "").trim();
+    text = text.replace(/(?:\s*[-–—·•:]\s*)+$/g, "").trim();
     return text || title.trim();
   }
 
@@ -237,7 +237,7 @@
               {#each albumGroups as group (group.key)}
                 {@const multi = group.items.length > 1}
                 {@const subtitle = multi
-                  ? `${group.year ? `${group.year} ⌁ ` : ""}${t("catalogue.editionCount", { n: group.items.length })}`
+                  ? `${group.year ? `${group.year} • ` : ""}${t("catalogue.editionCount", { n: group.items.length })}`
                   : group.year
                     ? String(group.year)
                     : ""}
@@ -264,7 +264,7 @@
               {#each singleGroups as group (group.key)}
                 {@const multi = group.items.length > 1}
                 {@const subtitle = multi
-                  ? `${group.year ? `${group.year} ⌁ ` : ""}${t("catalogue.editionCount", { n: group.items.length })}`
+                  ? `${group.year ? `${group.year} • ` : ""}${t("catalogue.editionCount", { n: group.items.length })}`
                   : group.year
                     ? String(group.year)
                     : ""}

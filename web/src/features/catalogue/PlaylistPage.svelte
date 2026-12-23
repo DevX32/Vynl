@@ -112,7 +112,7 @@
           {playlist.trackCount ?? tracks.length}
           {(playlist.trackCount ?? tracks.length) === 1 ? t("common.trackLc") : t("common.tracks")}
           {#if totalDur > 0}
-            ⌁ {fmtTotalDuration(totalDur)}{/if}
+            • {fmtTotalDuration(totalDur)}{/if}
         </div>
       </div>
 

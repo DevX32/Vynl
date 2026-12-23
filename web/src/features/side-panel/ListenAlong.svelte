@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import {
     createJam,
     joinJam,
@@ -70,7 +70,7 @@
       {#if !host}
         <p class="hint following">
           {t("listenAlong.followingHost")}{#if control}
-            ⌁ {t("listenAlong.guestControlHint")}{/if}
+            • {t("listenAlong.guestControlHint")}{/if}
         </p>
       {/if}
     </div>

@@ -354,6 +354,7 @@ export interface LrcSearchResult {
   plainLyrics: string | null;
   syncedLyrics: string | null;
   translation?: string | null;
+  source?: string | null;
 }
 
 export type DownloadEvent =

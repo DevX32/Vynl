@@ -26,8 +26,7 @@ const STAMP_RE = /\[[ \t]*(\d{1,3}):(\d{1,2})(?::(\d{1,4}))?(?:[.,](\d{1,4}))?[ 
 export const HAS_STAMP_RE = /\[[ \t]*\d{1,3}:\d{1,2}(?::\d{1,4})?(?:[.,]\d{1,4})?[ \t]*\]/;
 const WORD_TAG_RE = /<[ \t]*(\d{1,3}):(\d{1,2})(?::(\d{1,4}))?(?:[.,](\d{1,4}))?[ \t]*>/g;
 const WORD_TAG_STRIP_RE = /<[ \t]*\d{1,3}:\d{1,2}(?::\d{1,4})?(?:[.,]\d{1,4})?[ \t]*>/g;
-const METADATA_TAG_RE =
-  /^\[(ar|ti|al|au|by|offset|re|ve|length|created|tool|version|application):/i;
+const METADATA_TAG_RE = /^\[[a-z][\w-]*:/i;
 const OFFSET_TAG_RE = /^\[offset:\s*([+-]?\d+)\s*\]/i;
 const TITLE_TAG_RE = /^\[ti:\s*(.*?)\s*\]/i;
 const ARTIST_TAG_RE = /^\[ar:\s*(.*?)\s*\]/i;
@@ -100,7 +99,7 @@ function cleanLineText(text: string): string {
 }
 
 export function plainLine(line: string): string {
-  return cleanLineText(line.replace(STAMP_RE, ""));
+  return cleanLineText(line.replace(STAMP_RE, "").replace(/^\s*\[[a-z][\w-]*:[^\]]*\]\s*/i, ""));
 }
 
 function parseEnhancedWords(body: string, offset = 0, lineStart = 0): Word[] | null {

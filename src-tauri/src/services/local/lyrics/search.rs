@@ -54,7 +54,14 @@ pub async fn search_lyrics(
                 .json::<Vec<crate::commands::types::LrcSearchResult>>()
                 .await
             {
-                Ok(results) => results,
+                Ok(mut results) => {
+                    for r in &mut results {
+                        if r.source.is_none() {
+                            r.source = Some("LRCLIB".to_string());
+                        }
+                    }
+                    results
+                }
                 Err(err) => {
                     log::warn!("LRCLIB search response could not be parsed: {err}");
                     Vec::new()
@@ -161,6 +168,7 @@ async fn search_lrcred(
             plain_lyrics: if synced { None } else { Some(text.clone()) },
             synced_lyrics: if synced { Some(text) } else { None },
             translation: None,
+            source: Some("LRCRED".to_string()),
         });
     }
     out

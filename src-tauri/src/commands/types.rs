@@ -481,6 +481,8 @@ pub struct LrcSearchResult {
     pub synced_lyrics: Option<String>,
     #[serde(default)]
     pub translation: Option<String>,
+    #[serde(default)]
+    pub source: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -81,7 +81,7 @@
     <div class="hero-sub mono">
       {#if trackCount > 0}
         {trackCount}
-        {trackCount === 1 ? t("library.song") : t("common.songs")} ⌁
+        {trackCount === 1 ? t("library.song") : t("common.songs")} •
         {t("common.about")}
         {fmtTotalDuration(totalDur)}
       {:else}

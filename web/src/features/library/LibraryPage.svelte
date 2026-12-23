@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { untrack, onMount } from "svelte";
   import TrackTableHead from "@components/TrackTableHead.svelte";
   import { fade } from "svelte/transition";
@@ -305,7 +305,7 @@
         <div class="sub mono">
           {#if hits.length > 0}
             {hits.length}
-            {hits.length === 1 ? t("library.song") : t("common.songs")} ⌁
+            {hits.length === 1 ? t("library.song") : t("common.songs")} •
             {t("common.about")}
             {fmtTotalDuration(totalDur)}
           {:else}

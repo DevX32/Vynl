@@ -105,14 +105,14 @@
           {/each}
         </div>
         <div class="hero-sub mono">
-          {#if album.year}{album.year} ⌁
+          {#if album.year}{album.year} •
           {/if}
           {tracks.length}
           {tracks.length === 1 ? t("common.trackLc") : t("common.tracks")}
           {#if totalDur > 0}
-            ⌁ {fmtTotalDuration(totalDur)}
+            • {fmtTotalDuration(totalDur)}
           {:else if detail.durationText}
-            ⌁ {detail.durationText}
+            • {detail.durationText}
           {/if}
         </div>
       </div>

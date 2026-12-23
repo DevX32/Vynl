@@ -1,4 +1,4 @@
-﻿<script lang="ts">
+<script lang="ts">
   import { onMount } from "svelte";
   import { RefreshCw } from "lucide-svelte";
   import { t } from "@lib/i18n";
@@ -93,9 +93,7 @@
   async function loadStatus(): Promise<void> {
     try {
       status = await vynl.getBackupStatus();
-    } catch {
-      /* ignore */
-    }
+    } catch {}
   }
   onMount(() => {
     void loadLibrary();
@@ -215,7 +213,7 @@
       <p class="last mono">
         {t("backup.lastAuto")}: {status?.lastAutoPath
           ? fmtDate(status.lastAutoAt)
-          : t("backup.never")}{status?.lastAutoBytes ? ` ⌁ ${fmtBytes(status.lastAutoBytes)}` : ""}
+          : t("backup.never")}{status?.lastAutoBytes ? ` • ${fmtBytes(status.lastAutoBytes)}` : ""}
       </p>
       {#if status?.dir}
         <div class="folder-row">
@@ -296,7 +294,7 @@
         <div class="meta mono">
           <div>{t("backup.exportedAt")}: {fmtDate(preview.exportedAt)}</div>
           <div>
-            {t("backup.tracks")}: {preview.trackCount} ⌁ {t("backup.playlists")}: {preview.playlistCount}
+            {t("backup.tracks")}: {preview.trackCount} • {t("backup.playlists")}: {preview.playlistCount}
           </div>
           <div>{t("backup.appVersion")}: {preview.appVersion}</div>
         </div>

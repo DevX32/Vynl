@@ -96,6 +96,7 @@ pub(super) async fn search_netease(
             } else {
                 Some(tlyric)
             },
+            source: Some("NetEase".to_string()),
         });
     }
     out
@@ -198,6 +199,7 @@ pub(super) async fn search_kugou(
             plain_lyrics: if synced { None } else { Some(text.clone()) },
             synced_lyrics: if synced { Some(text) } else { None },
             translation: None,
+            source: Some("Kugou".to_string()),
         });
     }
     out
@@ -298,6 +300,7 @@ pub(super) async fn search_apple(
             plain_lyrics,
             synced_lyrics,
             translation,
+            source: Some("Apple Music".to_string()),
         });
     }
     out
