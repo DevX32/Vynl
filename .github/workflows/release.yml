@@ -103,7 +103,7 @@ jobs:
         with:
           packages: "platform-tools"
       - run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0" "ndk;28.2.13676358"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
