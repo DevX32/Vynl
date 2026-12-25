@@ -501,7 +501,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 syncStage = "Updating liked songs"
-                _syncProgress.value = 0.96f
+                _syncProgress.value = 0.94f
                 val tasteResult = runCatching { desktop.taste() }
                 var likedFailed = tasteResult.isFailure
                 val liked = tasteResult.getOrNull().orEmpty()
@@ -518,6 +518,30 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 explicit = false,
                             ),
                         )
+                    }
+                }
+
+                val streamedIds = linkedSetOf<String>()
+                for (playlist in playlists) for (s in playlist.streamed) if (s.id.isNotBlank()) streamedIds += s.id
+                for (track in liked) if (track.id.isNotBlank()) streamedIds += track.id
+                val localAfter = withContext(Dispatchers.IO) { store.localAudioPaths().filterValues { p -> java.io.File(p).exists() } }
+                val missingStreamed = streamedIds.filter { it !in localAfter }
+                var streamedDone = 0
+                var streamedFailed = 0
+                for ((index, id) in missingStreamed.withIndex()) {
+                    syncStage = "Downloading streamed ${index + 1} of ${missingStreamed.size}"
+                    _syncProgress.value = 0.94f + 0.04f * (index / missingStreamed.size.coerceAtLeast(1).toFloat())
+                    try {
+                        val dest = store.audioFile(id, "m4a")
+                        val written = desktop.downloadStreamAudio(id, dest) { }
+                        if (written != null && written > 0L) {
+                            withContext(Dispatchers.IO) { store.setAudioPath(id, dest.absolutePath, null) }
+                            streamedDone++
+                        } else {
+                            streamedFailed++
+                        }
+                    } catch (_: Exception) {
+                        streamedFailed++
                     }
                 }
 
@@ -571,11 +595,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 refreshStore()
                 val likedNote = if (liked.isNotEmpty()) " and liked songs" else ""
                 val playlistNote = if (syncLists.isNotEmpty()) ", ${syncLists.size} playlists" else ""
+                val streamedNote = when {
+                    streamedDone > 0 && streamedFailed > 0 -> ", $streamedDone streamed saved ($streamedFailed failed)"
+                    streamedDone > 0 -> ", $streamedDone streamed saved"
+                    streamedFailed > 0 -> ", $streamedFailed streamed failed"
+                    else -> ""
+                }
                 notice = when {
-                    catalog.isEmpty() && syncLists.isEmpty() -> "The desktop has nothing to share"
-                    toFetch.isEmpty() -> "Already up to date — ${catalog.size} songs$playlistNote$likedNote"
-                    failed > 0 -> "$done of ${toFetch.size} songs came over, $failed failed — tap Sync to retry$playlistNote$likedNote"
-                    else -> "$done new songs came over$playlistNote$likedNote"
+                    catalog.isEmpty() && syncLists.isEmpty() && missingStreamed.isEmpty() -> "The desktop has nothing to share"
+                    toFetch.isEmpty() && missingStreamed.isEmpty() -> "Already up to date — ${catalog.size} songs$playlistNote$likedNote"
+                    toFetch.isEmpty() -> "Synced $streamedDone streamed tracks$playlistNote$likedNote$streamedNote"
+                    failed > 0 -> "$done of ${toFetch.size} songs came over, $failed failed — tap Sync to retry$playlistNote$likedNote$streamedNote"
+                    else -> "$done new songs came over$playlistNote$likedNote$streamedNote"
                 }
             } catch (error: Exception) {
                 if (desktopAuthFailure(error)) {
@@ -834,7 +865,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             mixError = null
             try {
                 val previous = _mix.value
-                val seeds = repository.search(DISCOVERY_QUERY).songs.take(6).map { it.id }
+                val seeds = _library.value.shuffled().take(6).map { it.id }
                 val fresh = repository.taste(seeds)
                 if (generation != mixGeneration) return@safeLaunch
                 val kept = previous.shuffled().take(30)
@@ -1245,7 +1276,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
     companion object {
-        private const val DISCOVERY_QUERY = "daft punk"
         private const val MIX_REFRESH_MS = 10 * 60_000
     }
 }

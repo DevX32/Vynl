@@ -105,43 +105,193 @@ fn save_config(user_data_dir: &Path, cfg: &MobileSyncConfig) -> Result<(), Strin
 }
 
 pub fn list_lan_addresses() -> Vec<String> {
-    let mut out = Vec::new();
-    if let Ok(ifaces) = local_addrs() {
-        for ip in ifaces {
-            if ip.is_loopback() {
-                continue;
-            }
-            match ip {
-                IpAddr::V4(v4) if !v4.is_link_local() => out.push(v4.to_string()),
-                IpAddr::V6(_) => {}
-                _ => {}
-            }
-        }
-    }
-    out.sort();
-    out.dedup();
-    out
-}
+    let mut preferred: Vec<String> = Vec::new();
+    let mut others: Vec<String> = Vec::new();
+    let mut link_local: Vec<String> = Vec::new();
 
-fn local_addrs() -> Result<Vec<IpAddr>, String> {
-    use std::net::UdpSocket;
-    let mut addrs = Vec::new();
-    if let Ok(socket) = UdpSocket::bind("0.0.0.0:0")
+    if let Ok(socket) = std::net::UdpSocket::bind("0.0.0.0:0")
         && socket.connect("8.8.8.8:80").is_ok()
         && let Ok(local) = socket.local_addr()
+        && let IpAddr::V4(v4) = local.ip()
+        && !v4.is_loopback()
     {
-        addrs.push(local.ip());
+        preferred.push(v4.to_string());
     }
+
+    for ip in interface_ipv4s() {
+        let s = ip.to_string();
+        if preferred.contains(&s) || others.contains(&s) || link_local.contains(&s) {
+            continue;
+        }
+        if ip.is_link_local() {
+            link_local.push(s);
+        } else {
+            others.push(s);
+        }
+    }
+
     if let Ok(host) = hostname()
         && let Ok(iter) = dns_lookup(&host)
     {
         for ip in iter {
-            if !addrs.contains(&ip) {
-                addrs.push(ip);
+            if let IpAddr::V4(v4) = ip {
+                let s = v4.to_string();
+                if v4.is_loopback() || preferred.contains(&s) || others.contains(&s) || link_local.contains(&s) {
+                    continue;
+                }
+                if v4.is_link_local() {
+                    link_local.push(s);
+                } else {
+                    others.push(s);
+                }
             }
         }
     }
-    Ok(addrs)
+
+    others.sort();
+    link_local.sort();
+    preferred.extend(others);
+    preferred.extend(link_local);
+    preferred
+}
+
+fn interface_ipv4s() -> Vec<std::net::Ipv4Addr> {
+    #[cfg(windows)]
+    {
+        windows_interface_ipv4s()
+    }
+    #[cfg(not(windows))]
+    {
+        unix_interface_ipv4s()
+    }
+}
+
+#[cfg(windows)]
+fn windows_interface_ipv4s() -> Vec<std::net::Ipv4Addr> {
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    struct SOCKET_ADDRESS {
+        lpSockaddr: *mut SOCKADDR,
+        iSockaddrLength: i32,
+    }
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    struct SOCKADDR {
+        sa_family: u16,
+        sa_data: [u8; 14],
+    }
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    struct IP_ADAPTER_UNICAST_ADDRESS {
+        Length: u32,
+        Flags: u32,
+        Next: *mut IP_ADAPTER_UNICAST_ADDRESS,
+        Address: SOCKET_ADDRESS,
+    }
+    #[repr(C)]
+    #[allow(non_snake_case)]
+    struct IP_ADAPTER_ADDRESSES {
+        Length: u32,
+        IfIndex: u32,
+        Next: *mut IP_ADAPTER_ADDRESSES,
+        AdapterName: *mut i8,
+        FirstUnicastAddress: *mut IP_ADAPTER_UNICAST_ADDRESS,
+    }
+    unsafe extern "system" {
+        fn GetAdaptersAddresses(
+            Family: u32,
+            Flags: u32,
+            Reserved: *mut std::ffi::c_void,
+            AdapterAddresses: *mut IP_ADAPTER_ADDRESSES,
+            SizePointer: *mut u32,
+        ) -> u32;
+    }
+
+    const AF_UNSPEC: u32 = 0;
+    const AF_INET: u16 = 2;
+    const GAA_FLAG_SKIP_ANYCAST: u32 = 0x0002;
+    const GAA_FLAG_SKIP_MULTICAST: u32 = 0x0004;
+    const GAA_FLAG_SKIP_DNS_SERVER: u32 = 0x0008;
+    const ERROR_BUFFER_OVERFLOW: u32 = 111;
+
+    let flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST | GAA_FLAG_SKIP_DNS_SERVER;
+    let mut size: u32 = 16 * 1024;
+    let mut buf: Vec<u8> = vec![0; size as usize];
+    let mut ret = unsafe {
+        GetAdaptersAddresses(
+            AF_UNSPEC,
+            flags,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES,
+            &mut size,
+        )
+    };
+    if ret == ERROR_BUFFER_OVERFLOW {
+        buf = vec![0; size as usize];
+        ret = unsafe {
+            GetAdaptersAddresses(
+                AF_UNSPEC,
+                flags,
+                std::ptr::null_mut(),
+                buf.as_mut_ptr() as *mut IP_ADAPTER_ADDRESSES,
+                &mut size,
+            )
+        };
+    }
+    if ret != 0 {
+        return Vec::new();
+    }
+
+    let mut out = Vec::new();
+    let mut cur = buf.as_ptr() as *const IP_ADAPTER_ADDRESSES;
+    unsafe {
+        while !cur.is_null() {
+            let adapter = &*cur;
+            let mut ua = adapter.FirstUnicastAddress;
+            while !ua.is_null() {
+                let addr = &*ua;
+                let sa = addr.Address.lpSockaddr;
+                if !sa.is_null() && (*sa).sa_family == AF_INET && addr.Address.iSockaddrLength >= 8 {
+                    let bytes = (*sa).sa_data;
+                    let ip = std::net::Ipv4Addr::new(bytes[2], bytes[3], bytes[4], bytes[5]);
+                    if !ip.is_loopback() && !ip.is_unspecified() {
+                        out.push(ip);
+                    }
+                }
+                ua = addr.Next;
+            }
+            cur = adapter.Next;
+        }
+    }
+    out
+}
+
+#[cfg(not(windows))]
+fn unix_interface_ipv4s() -> Vec<std::net::Ipv4Addr> {
+    let mut out = Vec::new();
+    unsafe {
+        let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
+        if libc::getifaddrs(&mut ifap) != 0 {
+            return out;
+        }
+        let mut cur = ifap;
+        while !cur.is_null() {
+            let ifa = &*cur;
+            if !ifa.ifa_addr.is_null() {
+                let family = (*ifa.ifa_addr).sa_family as i32;
+                if family == libc::AF_INET {
+                    let sa = &*(ifa.ifa_addr as *const libc::sockaddr_in);
+                    let ip = std::net::Ipv4Addr::from(u32::from_be(sa.sin_addr.s_addr));
+                    if !ip.is_loopback() && !ip.is_unspecified() {
+                        out.push(ip);
+                    }
+                }
+            }
+            cur = ifa.ifa_next;
+        }
+        libc::freeifaddrs(ifap);
+    }
+    out
 }
 
 fn hostname() -> Result<String, String> {

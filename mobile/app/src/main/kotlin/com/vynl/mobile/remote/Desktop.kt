@@ -129,6 +129,12 @@ class Desktop(context: Context) {
             .build()
     }
 
+    private val downloadHttp: OkHttpClient = http.newBuilder()
+        .connectTimeout(5_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .readTimeout(30_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .writeTimeout(10_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+        .build()
+
     var address: String
         get() = SecurePrefs.getString(prefs, KEY_ADDRESS, "") ?: ""
         set(value) {
@@ -300,6 +306,11 @@ class Desktop(context: Context) {
             downloadInto("/v1/tracks/${encPath(trackId)}/audio", dest) { onProgress(it) }
         }
 
+    suspend fun downloadStreamAudio(trackId: String, dest: File, onProgress: (Float) -> Unit): Long? =
+        withContext(Dispatchers.IO) {
+            downloadInto("/v1/stream/${encPath(trackId)}/audio", dest) { onProgress(it) }
+        }
+
     suspend fun downloadCover(trackId: String, dest: File): Boolean? = withContext(Dispatchers.IO) {
         val written = downloadInto("/v1/tracks/${encPath(trackId)}/cover", dest) { }
         written != null && dest.isFile && dest.length() > 0
@@ -343,7 +354,7 @@ class Desktop(context: Context) {
             "${dest.name}.${System.nanoTime()}.part",
         )
         try {
-            http.newCall(request).execute().use httpUse@{ response ->
+            downloadHttp.newCall(request).execute().use httpUse@{ response ->
                 if (!response.isSuccessful) {
                     response.close()
                     tmp.delete()

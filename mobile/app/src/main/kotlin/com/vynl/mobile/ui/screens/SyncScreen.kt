@@ -168,7 +168,7 @@ fun SyncScreen(viewModel: AppViewModel, onClose: () -> Unit) {
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = "Keep Vynl open on your desktop and both devices on the same Wi-Fi. Songs, covers, lyrics and playlists sync directly over your local network.",
+                    text = "Keep Vynl open on your desktop and both devices on the same local network (Wi-Fi, Ethernet, etc.). Songs, covers, lyrics and playlists sync directly over your local network.",
                     color = VynlColors.dim,
                     fontSize = 11.5.sp,
                     lineHeight = 18.sp,

@@ -67,6 +67,7 @@
       untrack(() => {
         if (q !== "") q = "";
         detailTab = "tracks";
+        adding = false;
       });
     }
     const streams = pl?.streams;
