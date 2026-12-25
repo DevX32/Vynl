@@ -96,7 +96,12 @@
       .replace(/&quot;/g, '"')
       .replace(/&#39;|&apos;/g, "'")
       .split(/\r?\n/)
-      .map((line) => line.replace(/^\[[^\]]+\]\s*/g, "").replace(/\s+/g, " ").trim())
+      .map((line) =>
+        line
+          .replace(/^\[[^\]]+\]\s*/g, "")
+          .replace(/\s+/g, " ")
+          .trim(),
+      )
       .filter(Boolean)
       .slice(0, 8)
       .join("\n");
@@ -174,7 +179,8 @@
                   {item.trackName || t("common.unknownArtist")}
                 </div>
                 <div class="result-meta mono">
-                  {item.artistName || t("common.unknownArtist")}{#if item.albumName} • {item.albumName}{/if}
+                  {item.artistName || t("common.unknownArtist")}{#if item.albumName}
+                    • {item.albumName}{/if}
                 </div>
               </div>
               <div class="result-tags mono">
@@ -195,7 +201,12 @@
                   <p class="preview-empty mono">{t("lyrics.instrumental")}</p>
                 {/if}
                 <div class="preview-actions">
-                  <Button variant="primary" size="sm" onclick={() => apply(item)} disabled={!text && !item.instrumental}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onclick={() => apply(item)}
+                    disabled={!text && !item.instrumental}
+                  >
                     {t("lyrics.apply")}
                   </Button>
                 </div>

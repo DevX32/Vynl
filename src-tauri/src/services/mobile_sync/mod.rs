@@ -136,7 +136,11 @@ pub fn list_lan_addresses() -> Vec<String> {
         for ip in iter {
             if let IpAddr::V4(v4) = ip {
                 let s = v4.to_string();
-                if v4.is_loopback() || preferred.contains(&s) || others.contains(&s) || link_local.contains(&s) {
+                if v4.is_loopback()
+                    || preferred.contains(&s)
+                    || others.contains(&s)
+                    || link_local.contains(&s)
+                {
                     continue;
                 }
                 if v4.is_link_local() {
@@ -175,7 +179,7 @@ fn windows_interface_ipv4s() -> Vec<std::net::Ipv4Addr> {
         iSockaddrLength: i32,
     }
     #[repr(C)]
-    #[allow(non_snake_case)]
+    #[allow(non_snake_case, clippy::upper_case_acronyms)]
     struct SOCKADDR {
         sa_family: u16,
         sa_data: [u8; 14],
@@ -251,7 +255,8 @@ fn windows_interface_ipv4s() -> Vec<std::net::Ipv4Addr> {
             while !ua.is_null() {
                 let addr = &*ua;
                 let sa = addr.Address.lpSockaddr;
-                if !sa.is_null() && (*sa).sa_family == AF_INET && addr.Address.iSockaddrLength >= 8 {
+                if !sa.is_null() && (*sa).sa_family == AF_INET && addr.Address.iSockaddrLength >= 8
+                {
                     let bytes = (*sa).sa_data;
                     let ip = std::net::Ipv4Addr::new(bytes[2], bytes[3], bytes[4], bytes[5]);
                     if !ip.is_loopback() && !ip.is_unspecified() {

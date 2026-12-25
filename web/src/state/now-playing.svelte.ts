@@ -460,7 +460,11 @@ export function setNowPlaying(t: NowPlaying, opts: { skipTaste?: boolean } = {})
   _currentTime = t.time;
   _playToken += 1;
   const shouldCount = !sameTrack && !opts.skipTaste && t.playing && t.time < 1;
-  _statWatch = shouldCount ? { id: t.id, at: Date.now(), seconds: 0, last: t.time } : sameTrack ? _statWatch : null;
+  _statWatch = shouldCount
+    ? { id: t.id, at: Date.now(), seconds: 0, last: t.time }
+    : sameTrack
+      ? _statWatch
+      : null;
   if (shouldCount) {
     const catalogueId = catalogueIdFromPath(t.path);
     if (catalogueId) {
