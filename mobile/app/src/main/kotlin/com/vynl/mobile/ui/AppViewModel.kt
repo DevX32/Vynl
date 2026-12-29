@@ -532,10 +532,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     syncStage = "Downloading streamed ${index + 1} of ${missingStreamed.size}"
                     _syncProgress.value = 0.94f + 0.04f * (index / missingStreamed.size.coerceAtLeast(1).toFloat())
                     try {
-                        val dest = store.audioFile(id, "m4a")
-                        val written = desktop.downloadStreamAudio(id, dest) { }
-                        if (written != null && written > 0L) {
-                            withContext(Dispatchers.IO) { store.setAudioPath(id, dest.absolutePath, null) }
+                        val file = desktop.downloadStreamAudio(id, store.audioDir(), store.audioName(id)) { }
+                        if (file != null && file.length() > 0L) {
+                            withContext(Dispatchers.IO) { store.setAudioPath(id, file.absolutePath, null) }
                             streamedDone++
                         } else {
                             streamedFailed++

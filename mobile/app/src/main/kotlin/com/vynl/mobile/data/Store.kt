@@ -18,10 +18,13 @@ class Store(context: Context) {
         return File(folder, "${safeName(trackId)}.${ext}")
     }
 
+    fun audioDir(): File = File(files, "audio").apply { mkdirs() }
+
+    fun audioName(trackId: String): String = safeName(trackId)
+
     fun audioFile(trackId: String, ext: String): File {
-        val folder = File(files, "audio").apply { mkdirs() }
         val safeExt = ext.lowercase().ifBlank { "m4a" }.replace(Regex("[^a-z0-9]"), "")
-        return File(folder, "${safeName(trackId)}.$safeExt")
+        return File(audioDir(), "${audioName(trackId)}.$safeExt")
     }
 
     private fun resolveCoverPath(raw: String?): String? {

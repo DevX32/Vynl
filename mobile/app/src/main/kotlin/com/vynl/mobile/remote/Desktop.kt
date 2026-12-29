@@ -192,10 +192,16 @@ class Desktop(context: Context) {
             .build()
         runCatching {
             http.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@use "That pin was not accepted"
+                if (!response.isSuccessful) {
+                    return@use when (response.code) {
+                        403 -> "Wrong PIN or pairing not allowed."
+                        429 -> "Too many attempts. Try again in a moment."
+                        else -> "Pairing failed (${response.code})."
+                    }
+                }
                 val json = JSONObject(response.body?.string().orEmpty())
                 val newToken = json.optString("token", "")
-                if (newToken.isEmpty()) return@use "That pin was not accepted"
+                if (newToken.isEmpty()) return@use "Desktop did not return a pairing token."
                 token = newToken
                 null
             }
@@ -301,14 +307,31 @@ class Desktop(context: Context) {
         }.getOrNull()
     }
 
+    private data class Downloaded(val bytes: Long, val contentType: String?)
+
     suspend fun downloadAudio(trackId: String, dest: File, onProgress: (Float) -> Unit): Long? =
         withContext(Dispatchers.IO) {
-            downloadInto("/v1/tracks/${encPath(trackId)}/audio", dest) { onProgress(it) }
+            downloadInto("/v1/tracks/${encPath(trackId)}/audio", dest) { onProgress(it) }?.bytes
         }
 
-    suspend fun downloadStreamAudio(trackId: String, dest: File, onProgress: (Float) -> Unit): Long? =
+    suspend fun downloadStreamAudio(trackId: String, destDir: File, name: String, onProgress: (Float) -> Unit): File? =
         withContext(Dispatchers.IO) {
-            downloadInto("/v1/stream/${encPath(trackId)}/audio", dest) { onProgress(it) }
+            val tmp = File(destDir, "$name.download")
+            val result = downloadInto("/v1/stream/${encPath(trackId)}/audio", tmp) { onProgress(it) } ?: return@withContext null
+            val ext = when {
+                result.contentType?.contains("webm", ignoreCase = true) == true -> "webm"
+                result.contentType?.contains("mpeg", ignoreCase = true) == true -> "mp3"
+                result.contentType?.contains("mp4", ignoreCase = true) == true || result.contentType?.contains("m4a", ignoreCase = true) == true -> "m4a"
+                result.contentType?.contains("ogg", ignoreCase = true) == true -> "ogg"
+                else -> "m4a"
+            }
+            val dest = File(destDir, "$name.$ext")
+            if (dest.exists()) dest.delete()
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+            dest
         }
 
     suspend fun downloadCover(trackId: String, dest: File): Boolean? = withContext(Dispatchers.IO) {
@@ -347,7 +370,7 @@ class Desktop(context: Context) {
         path: String,
         dest: File,
         crossinline onProgress: (Float) -> Unit,
-    ): Long? = withContext(Dispatchers.IO) {
+    ): Downloaded? = withContext(Dispatchers.IO) {
         val request = request(path).build()
         val tmp = File(
             dest.parentFile ?: dest.absoluteFile.parentFile,
@@ -361,6 +384,7 @@ class Desktop(context: Context) {
                     return@httpUse null
                 }
                 val total = response.body?.contentLength() ?: -1L
+                val contentType = response.header("Content-Type")
                 FileOutputStream(tmp).use { out ->
                     var read = 0L
                     val buf = ByteArray(64 * 1024)
@@ -397,7 +421,7 @@ class Desktop(context: Context) {
                         staged.delete()
                     }
                 }
-                dest.length()
+                Downloaded(dest.length(), contentType)
             }
         } catch (e: Exception) {
             tmp.delete()
