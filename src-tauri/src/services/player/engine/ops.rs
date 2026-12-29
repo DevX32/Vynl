@@ -115,12 +115,8 @@ pub(super) fn install_source(
     let old_playing = sink
         .as_ref()
         .is_some_and(|t| !t.sink.empty() && !t.sink.is_paused());
-    let fade = if !preserve_pause && old_playing {
-        SWITCH_FADE_SECS
-    } else {
-        0.0
-    };
-    let (track, total) = TrackSink::open(handle, input, fade, offset)?;
+    let fade_in = if preserve_pause { 0.0 } else { SWITCH_FADE_SECS };
+    let (track, total) = TrackSink::open(handle, input, fade_in, offset)?;
     track
         .sink
         .set_volume(scale_volume(VOLUME.load(Ordering::Relaxed)));
@@ -128,15 +124,18 @@ pub(super) fn install_source(
         track.sink.stop();
         return Err(e);
     }
-    if fade > 0.0 {
+    if old_playing && !preserve_pause {
         let replaced = sink.replace(track);
         if let Some(outgoing) = replaced {
             let volume = scale_volume(VOLUME.load(Ordering::Relaxed));
             outgoing.sink.set_volume(volume);
-            outgoing
-                .fade
-                .ramp_to(0.0, fade, outgoing.sample_rate, outgoing.channels);
-            let until = outgoing.sink.get_pos() + Duration::from_secs_f64(fade);
+            outgoing.fade.ramp_to(
+                0.0,
+                SWITCH_FADE_SECS,
+                outgoing.sample_rate,
+                outgoing.channels,
+            );
+            let until = outgoing.sink.get_pos() + Duration::from_secs_f64(SWITCH_FADE_SECS);
             stop_fading_out(fading);
             *fading = Some(FadingOut { track: outgoing, until });
             PAUSED.store(false, Ordering::Relaxed);
@@ -144,7 +143,6 @@ pub(super) fn install_source(
             PAUSED.store(false, Ordering::Relaxed);
         }
     } else {
-        stop_fading_out(fading);
         if let Some(old) = sink.take() {
             old.sink.stop();
         }
