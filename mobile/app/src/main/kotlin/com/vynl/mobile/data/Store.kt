@@ -260,7 +260,7 @@ class Store(context: Context) {
             "tracks",
             ContentValues().apply {
                 put("audio_path", path)
-                if (mtime != null) put("mtime", mtime)
+                put("mtime", mtime ?: System.currentTimeMillis())
             },
             "id = ?",
             arrayOf(trackId),

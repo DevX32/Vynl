@@ -105,7 +105,7 @@ fun HomeScreen(viewModel: AppViewModel) {
 
     val now = remember(clock) { Calendar.getInstance().apply { timeInMillis = clock } }
     val downloaded = remember(library) { library.filter { it.isDownloaded } }
-    val recent = remember(downloaded) { downloaded.take(6) }
+    val recent = remember(library) { library.sortedByDescending { it.mtime ?: 0L }.take(6) }
     val featured = remember(downloaded) {
         if (downloaded.isEmpty()) {
             null
@@ -174,33 +174,33 @@ fun HomeScreen(viewModel: AppViewModel) {
                     )
                 }
             }
-            if (recent.isNotEmpty()) {
-                item {
-                    SectionHeader(
-                        title = "RECENTLY ADDED",
-                        trailing = {
-                            Text(
-                                text = "View all",
-                                color = VynlColors.faint,
-                                fontSize = 11.5.sp,
-                                fontFamily = VynlFonts.display,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(VynlRadius.control))
-                                    .clickable { viewModel.selectTab(1) }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                            )
-                        },
-                    )
-                }
-                item {
-                    RecentGrid(
-                        tracks = recent,
-                        activeId = playback.track?.id,
-                        onTap = { track ->
-                            viewModel.playLocal(downloaded, downloaded.indexOf(track))
-                        },
-                    )
-                }
+        }
+        if (recent.isNotEmpty()) {
+            item {
+                SectionHeader(
+                    title = "RECENTLY ADDED",
+                    trailing = {
+                        Text(
+                            text = "View all",
+                            color = VynlColors.faint,
+                            fontSize = 11.5.sp,
+                            fontFamily = VynlFonts.display,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(VynlRadius.control))
+                                .clickable { viewModel.selectTab(1) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                        )
+                    },
+                )
+            }
+            item {
+                RecentGrid(
+                    tracks = recent,
+                    activeId = playback.track?.id,
+                    onTap = { track ->
+                        viewModel.playLocal(library, library.indexOf(track))
+                    },
+                )
             }
         }
 

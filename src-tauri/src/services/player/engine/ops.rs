@@ -115,7 +115,11 @@ pub(super) fn install_source(
     let old_playing = sink
         .as_ref()
         .is_some_and(|t| !t.sink.empty() && !t.sink.is_paused());
-    let fade_in = if preserve_pause { 0.0 } else { SWITCH_FADE_SECS };
+    let fade_in = if preserve_pause {
+        0.0
+    } else {
+        SWITCH_FADE_SECS
+    };
     let (track, total) = TrackSink::open(handle, input, fade_in, offset)?;
     track
         .sink
@@ -137,7 +141,10 @@ pub(super) fn install_source(
             );
             let until = outgoing.sink.get_pos() + Duration::from_secs_f64(SWITCH_FADE_SECS);
             stop_fading_out(fading);
-            *fading = Some(FadingOut { track: outgoing, until });
+            *fading = Some(FadingOut {
+                track: outgoing,
+                until,
+            });
             PAUSED.store(false, Ordering::Relaxed);
         } else {
             PAUSED.store(false, Ordering::Relaxed);

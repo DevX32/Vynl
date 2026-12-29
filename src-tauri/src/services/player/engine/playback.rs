@@ -5,11 +5,15 @@ use std::time::Duration;
 
 use rodio::DeviceSinkBuilder;
 
-use crate::services::player::track::{FadingOut, TrackInput, apply_pending_pause, open_track, seek_sink};
+use crate::services::player::track::{
+    FadingOut, TrackInput, apply_pending_pause, open_track, seek_sink,
+};
 use crate::services::player::{PAUSED, VOLUME, scale_volume};
 
 use super::CmdOutcome;
-use super::ops::{SWITCH_FADE_SECS, begin_crossfade, install_source, seek_floor_for, stop_fading_out};
+use super::ops::{
+    SWITCH_FADE_SECS, begin_crossfade, install_source, seek_floor_for, stop_fading_out,
+};
 use super::thread::EngineState;
 use super::{PlayStreamRequest, PlayerResp};
 
@@ -78,10 +82,12 @@ pub(super) fn play(
                         outgoing.sample_rate,
                         outgoing.channels,
                     );
-                    let until =
-                        outgoing.sink.get_pos() + Duration::from_secs_f64(SWITCH_FADE_SECS);
+                    let until = outgoing.sink.get_pos() + Duration::from_secs_f64(SWITCH_FADE_SECS);
                     stop_fading_out(&mut state.fading);
-                    state.fading = Some(FadingOut { track: outgoing, until });
+                    state.fading = Some(FadingOut {
+                        track: outgoing,
+                        until,
+                    });
                     PAUSED.store(false, Ordering::Relaxed);
                 } else {
                     PAUSED.store(false, Ordering::Relaxed);

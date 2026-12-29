@@ -149,9 +149,19 @@ fn fade_to_cmd(state: &mut EngineState, generation: u64, to: f32, secs: f64) -> 
     let Some(track) = state.sink.as_ref() else {
         return CmdOutcome::Reply(PlayerResp::Ok);
     };
-    let secs = if secs.is_finite() && secs > 0.0 { secs.min(1.0) } else { 0.12 };
-    let to = if to.is_finite() { to.clamp(0.0, 1.0) } else { 1.0 };
-    track.fade.ramp_to(to, secs, track.sample_rate, track.channels);
+    let secs = if secs.is_finite() && secs > 0.0 {
+        secs.min(1.0)
+    } else {
+        0.12
+    };
+    let to = if to.is_finite() {
+        to.clamp(0.0, 1.0)
+    } else {
+        1.0
+    };
+    track
+        .fade
+        .ramp_to(to, secs, track.sample_rate, track.channels);
     CmdOutcome::Reply(PlayerResp::Ok)
 }
 
