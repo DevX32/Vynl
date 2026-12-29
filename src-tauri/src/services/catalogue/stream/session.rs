@@ -459,7 +459,7 @@ pub async fn prepare(
             return Err(error);
         }
         if session.is_ready() {
-            if session.buffered_secs() >= 0.02 || session.is_finished() {
+            if session.buffered_secs() >= 0.1 || session.is_finished() {
                 break;
             }
             let duration = session.duration.unwrap_or(0.0);
