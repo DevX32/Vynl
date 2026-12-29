@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,12 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.vynl.mobile.R
 import com.vynl.mobile.ui.theme.VynlColors
-import com.vynl.mobile.ui.theme.VynlFonts
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -37,8 +33,6 @@ fun SplashScreen(onExited: () -> Unit) {
     val alpha = remember { Animatable(0f) }
     val scale = remember { Animatable(0.5f) }
     val turn = remember { Animatable(-10f) }
-    val textAlpha = remember { Animatable(0f) }
-    val textRise = remember { Animatable(10f) }
     val exit = remember { Animatable(0f) }
     var exiting by remember { mutableStateOf(false) }
 
@@ -46,8 +40,6 @@ fun SplashScreen(onExited: () -> Unit) {
         launch { alpha.animateTo(1f, tween(900, delayMillis = 120, easing = enterEasing)) }
         launch { scale.animateTo(1f, tween(900, delayMillis = 120, easing = enterEasing)) }
         launch { turn.animateTo(0f, tween(900, delayMillis = 120, easing = enterEasing)) }
-        launch { textAlpha.animateTo(1f, tween(700, delayMillis = 700, easing = enterEasing)) }
-        launch { textRise.animateTo(0f, tween(700, delayMillis = 700, easing = enterEasing)) }
         delay(1_520)
         exiting = true
         exit.animateTo(1f, tween(400, easing = exitEasing))
@@ -74,18 +66,6 @@ fun SplashScreen(onExited: () -> Unit) {
                     scaleY = scale.value * grow
                     rotationZ = turn.value
                 },
-        )
-        Text(
-            text = "VYNL",
-            color = VynlColors.text.copy(alpha = 0.72f),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 10.sp,
-            fontFamily = VynlFonts.display,
-            modifier = Modifier.graphicsLayer {
-                this.alpha = textAlpha.value * (1f - exit.value)
-                translationY = textRise.value
-            },
         )
     }
 }

@@ -278,15 +278,16 @@ class PlayerController(
             bumpQueueVersion()
             val expectedEpoch = listEpoch
             val c = controller ?: return@launch
-            val items = resolve(queueStart)
+            val first = resolveOne(queueStart)
             if (expectedEpoch != listEpoch) return@launch
-            if (items.isEmpty()) {
+            if (first == null) {
                 _state.value = _state.value.copy(error = "could not play that track")
                 return@launch
             }
-            c.setMediaItems(items, 0, 0L)
+            c.setMediaItems(listOf(first), 0, 0L)
             c.prepare()
             c.play()
+            fillAhead()
         }
     }
 
@@ -338,6 +339,19 @@ class PlayerController(
 
     fun clearError() {
         _state.value = _state.value.copy(error = null)
+    }
+
+    private suspend fun resolveOne(index: Int): MediaItem? {
+        val snapshot = playlist
+        val track = snapshot.getOrNull(index) ?: return null
+        val local = localFiles[track.id]
+        if (local != null) {
+            return mediaItem(track, android.net.Uri.fromFile(java.io.File(local)).toString())
+        }
+        val url = cachedUrl(index) ?: runCatching {
+            repository.stream(track.id).url
+        }.getOrNull()?.takeIf { it.isNotBlank() }?.also { cacheUrl(index, it) }
+        return url?.let { mediaItem(track, it) }
     }
 
     private suspend fun resolve(from: Int): List<MediaItem> = coroutineScope {
