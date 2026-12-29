@@ -116,6 +116,10 @@ fun isLanHost(value: String): Boolean {
     if (v6.startsWith("fe8") || v6.startsWith("fe9") || v6.startsWith("fea") || v6.startsWith("feb")) return true
     if (v6.startsWith("fc") || v6.startsWith("fd")) return true
     if (host.matches(Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"))) return true
+    if (host.endsWith(".local", ignoreCase = true)) {
+        val name = host.dropLast(6)
+        if (name.matches(Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$"))) return true
+    }
 
     val parts = host.split('.')
     if (parts.size != 4) return false

@@ -201,6 +201,7 @@ fn windows_interface_ipv4s() -> Vec<std::net::Ipv4Addr> {
         AdapterName: *mut i8,
         FirstUnicastAddress: *mut IP_ADAPTER_UNICAST_ADDRESS,
     }
+    #[link(name = "iphlpapi")]
     unsafe extern "system" {
         fn GetAdaptersAddresses(
             Family: u32,
@@ -435,7 +436,7 @@ pub fn status(user_data_dir: &Path, running: bool) -> MobileSyncStatus {
     let hostname = mdns_hostname();
     let mut hosts: Vec<String> = Vec::new();
     if let Some(mdns) = &hostname {
-        hosts.push(mdns.trim_end_matches(".local").to_string());
+        hosts.push(mdns.clone());
     }
     for address in &addresses {
         if !hosts.contains(address) {
