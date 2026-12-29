@@ -10,6 +10,8 @@ use crate::services::player::{
     MAX_CROSSFADE_SECS, PAUSED, STREAM_OFFSET_CAP_SECS, VOLUME, scale_volume, valid_seek_time,
 };
 
+pub(super) const SWITCH_FADE_SECS: f64 = 0.12;
+
 pub(super) fn default_output_device_name() -> Option<String> {
     use rodio::cpal::traits::{DeviceTrait, HostTrait};
     let host = rodio::cpal::default_host();
@@ -110,7 +112,15 @@ pub(super) fn install_source(
     } else {
         Duration::ZERO
     };
-    let (track, total) = TrackSink::open(handle, input, 0.0, offset)?;
+    let old_playing = sink
+        .as_ref()
+        .is_some_and(|t| !t.sink.empty() && !t.sink.is_paused());
+    let fade = if !preserve_pause && old_playing {
+        SWITCH_FADE_SECS
+    } else {
+        0.0
+    };
+    let (track, total) = TrackSink::open(handle, input, fade, offset)?;
     track
         .sink
         .set_volume(scale_volume(VOLUME.load(Ordering::Relaxed)));
@@ -118,17 +128,34 @@ pub(super) fn install_source(
         track.sink.stop();
         return Err(e);
     }
-    stop_fading_out(fading);
-    if let Some(old) = sink.take() {
-        old.sink.stop();
-    }
-    if preserve_pause && paused_before {
-        track.sink.pause();
-        PAUSED.store(true, Ordering::Relaxed);
+    if fade > 0.0 {
+        let replaced = sink.replace(track);
+        if let Some(outgoing) = replaced {
+            let volume = scale_volume(VOLUME.load(Ordering::Relaxed));
+            outgoing.sink.set_volume(volume);
+            outgoing
+                .fade
+                .ramp_to(0.0, fade, outgoing.sample_rate, outgoing.channels);
+            let until = outgoing.sink.get_pos() + Duration::from_secs_f64(fade);
+            stop_fading_out(fading);
+            *fading = Some(FadingOut { track: outgoing, until });
+            PAUSED.store(false, Ordering::Relaxed);
+        } else {
+            PAUSED.store(false, Ordering::Relaxed);
+        }
     } else {
-        PAUSED.store(false, Ordering::Relaxed);
+        stop_fading_out(fading);
+        if let Some(old) = sink.take() {
+            old.sink.stop();
+        }
+        if preserve_pause && paused_before {
+            track.sink.pause();
+            PAUSED.store(true, Ordering::Relaxed);
+        } else {
+            PAUSED.store(false, Ordering::Relaxed);
+        }
+        *sink = Some(track);
     }
-    *sink = Some(track);
     Ok(total)
 }
 

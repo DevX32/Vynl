@@ -1,14 +1,15 @@
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
+use std::time::Duration;
 
 use rodio::DeviceSinkBuilder;
 
-use crate::services::player::track::{TrackInput, apply_pending_pause, open_track, seek_sink};
+use crate::services::player::track::{FadingOut, TrackInput, apply_pending_pause, open_track, seek_sink};
 use crate::services::player::{PAUSED, VOLUME, scale_volume};
 
 use super::CmdOutcome;
-use super::ops::{begin_crossfade, install_source, seek_floor_for, stop_fading_out};
+use super::ops::{SWITCH_FADE_SECS, begin_crossfade, install_source, seek_floor_for, stop_fading_out};
 use super::thread::EngineState;
 use super::{PlayStreamRequest, PlayerResp};
 
@@ -47,7 +48,12 @@ pub(super) fn play(
         .filter(|(_, queued_generation)| *queued_generation == generation)
         .map(|(time, _)| time);
     let requested_seek = seek_to.or(queued_seek);
-    let opened = open_track(state.handle.as_ref(), &path, 0.0).and_then(|(track, total)| {
+    let old_playing = state
+        .sink
+        .as_ref()
+        .is_some_and(|t| !t.sink.empty() && !t.sink.is_paused());
+    let fade = if old_playing { SWITCH_FADE_SECS } else { 0.0 };
+    let opened = open_track(state.handle.as_ref(), &path, fade).and_then(|(track, total)| {
         track
             .sink
             .set_volume(scale_volume(VOLUME.load(Ordering::Relaxed)));
@@ -61,16 +67,33 @@ pub(super) fn play(
     });
     match opened {
         Ok((track, total)) => {
-            stop_fading_out(&mut state.fading);
-            if let Some(t) = state.sink.take() {
-                t.sink.stop();
+            if fade > 0.0 {
+                let replaced = state.sink.replace(track);
+                if let Some(outgoing) = replaced {
+                    let volume = scale_volume(VOLUME.load(Ordering::Relaxed));
+                    outgoing.sink.set_volume(volume);
+                    outgoing
+                        .fade
+                        .ramp_to(0.0, fade, outgoing.sample_rate, outgoing.channels);
+                    let until = outgoing.sink.get_pos() + Duration::from_secs_f64(fade);
+                    stop_fading_out(&mut state.fading);
+                    state.fading = Some(FadingOut { track: outgoing, until });
+                    PAUSED.store(false, Ordering::Relaxed);
+                } else {
+                    PAUSED.store(false, Ordering::Relaxed);
+                }
+            } else {
+                stop_fading_out(&mut state.fading);
+                if let Some(t) = state.sink.take() {
+                    t.sink.stop();
+                }
+                state.sink = Some(track);
+                PAUSED.store(false, Ordering::Relaxed);
             }
             state.current_path = Some(path.clone());
-            state.sink = Some(track);
             state.duration_secs = total;
             state.active_generation = generation;
             state.seek_floor = requested_seek.and_then(seek_floor_for);
-            PAUSED.store(false, Ordering::Relaxed);
             apply_pending_pause(
                 &mut state.sink,
                 &mut state.fading,
