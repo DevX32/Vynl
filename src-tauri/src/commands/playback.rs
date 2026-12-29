@@ -59,10 +59,12 @@ pub async fn player_pause(generation: u64) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn player_fade_out(generation: u64, secs: Option<f64>) -> Result<(), String> {
-    tokio::task::spawn_blocking(move || crate::services::player::fade_out(generation, secs.unwrap_or(0.12)))
-        .await
-        .map_err(|e| e.to_string())?
+pub async fn player_fade_to(generation: u64, to: f32, secs: Option<f64>) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || {
+        crate::services::player::fade_to(generation, to, secs.unwrap_or(0.12))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]

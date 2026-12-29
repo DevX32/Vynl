@@ -141,6 +141,7 @@ pub struct StreamSource {
     sample_rate: u32,
     duration: Option<Duration>,
     underrun_ms: Arc<std::sync::atomic::AtomicU64>,
+    stall_since: Option<std::time::Instant>,
 }
 
 impl StreamSource {
@@ -158,6 +159,7 @@ impl StreamSource {
                 .filter(|d| d.is_finite() && *d > 0.0)
                 .and_then(|d| Duration::try_from_secs_f64(d).ok()),
             underrun_ms: session.underrun_ms.clone(),
+            stall_since: None,
         }
     }
 }
@@ -168,9 +170,17 @@ impl Iterator for StreamSource {
     fn next(&mut self) -> Option<f32> {
         loop {
             match self.buffer.pop() {
-                Pop::Sample(sample) => return Some(sample),
+                Pop::Sample(sample) => {
+                    self.stall_since = None;
+                    return Some(sample);
+                }
                 Pop::Closed => return None,
                 Pop::Underrun => {
+                    let now = std::time::Instant::now();
+                    let since = self.stall_since.get_or_insert(now);
+                    if now.duration_since(*since) > Duration::from_secs(15) {
+                        return None;
+                    }
                     self.underrun_ms.store(
                         crate::services::common::util::now_ms().max(0) as u64,
                         std::sync::atomic::Ordering::Relaxed,

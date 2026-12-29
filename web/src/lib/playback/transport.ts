@@ -102,10 +102,15 @@ async function playNative(
   const videoId = catalogueIdOf(path);
   if (videoId) {
     const np = getCurrentTrack();
-    void vynl.playerFadeOut(generation, 0.12).catch(() => {});
-    const info = await vynl.catalogueStream(videoId, normalizedSeek, np?.duration, generation);
-    if (normalizedSeek === undefined) prebufferState.delete(videoId);
-    return info;
+    void vynl.playerFadeTo(generation, 0, 0.12).catch(() => {});
+    try {
+      const info = await vynl.catalogueStream(videoId, normalizedSeek, np?.duration, generation);
+      if (normalizedSeek === undefined) prebufferState.delete(videoId);
+      return info;
+    } catch (e) {
+      void vynl.playerFadeTo(generation, 1, 0.08).catch(() => {});
+      throw e;
+    }
   }
   try {
     await vynl.playerPlay(path, normalizedSeek, generation);

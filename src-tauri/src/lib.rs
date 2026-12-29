@@ -607,7 +607,7 @@ pub fn run() {
             commands::player_crossfade,
             commands::player_stop,
             commands::player_pause,
-            commands::player_fade_out,
+            commands::player_fade_to,
             commands::player_resume,
             commands::player_seek,
             commands::player_set_volume,

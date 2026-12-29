@@ -289,8 +289,8 @@ pub fn pause(generation: u64) -> Result<(), String> {
     to_result(send(PlayerCmd::Pause(generation)))
 }
 
-pub fn fade_out(generation: u64, secs: f64) -> Result<(), String> {
-    to_result(send(PlayerCmd::FadeOut(generation, secs)))
+pub fn fade_to(generation: u64, to: f32, secs: f64) -> Result<(), String> {
+    to_result(send(PlayerCmd::FadeTo(generation, to, secs)))
 }
 
 pub fn resume(generation: u64) -> Result<bool, String> {
