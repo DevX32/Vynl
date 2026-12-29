@@ -391,11 +391,18 @@ where
         self.frame = self.frame.wrapping_add(1);
 
         if self.ramp == 0 && self.wet == 0.0 {
-            return Some(sample);
+            return Some(if sample.is_finite() { sample } else { 0.0 });
         }
         let Some(chain) = self.bands.get_mut(channel) else {
-            return Some(sample);
+            return Some(if sample.is_finite() { sample } else { 0.0 });
         };
+
+        if !sample.is_finite() {
+            for band in chain.iter_mut() {
+                band.clear_history();
+            }
+            return Some(0.0);
+        }
 
         if self.ramp > 0 {
             self.ramp -= 1;
@@ -419,7 +426,15 @@ where
             filtered = band.process(filtered);
         }
 
-        Some(soft_limit(sample + self.wet * (filtered - sample)))
+        let out = soft_limit(sample + self.wet * (filtered - sample));
+        if out.is_finite() {
+            Some(out)
+        } else {
+            for band in chain.iter_mut() {
+                band.clear_history();
+            }
+            Some(0.0)
+        }
     }
 }
 

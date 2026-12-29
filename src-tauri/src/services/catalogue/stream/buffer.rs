@@ -95,6 +95,17 @@ impl StreamBuffer {
         }
     }
 
+    fn wait_for_data(&self, timeout: Duration) {
+        let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if !state.queue.is_empty() || state.closed || state.error.is_some() {
+            return;
+        }
+        let (_guard, _) = self
+            .cv
+            .wait_timeout(state, timeout)
+            .unwrap_or_else(|e| e.into_inner());
+    }
+
     pub(super) fn buffered_secs(&self) -> f64 {
         let state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let (rate, channels) = state.format.unwrap_or((DEFAULT_RATE, DEFAULT_CHANNELS));
@@ -155,16 +166,18 @@ impl Iterator for StreamSource {
     type Item = f32;
 
     fn next(&mut self) -> Option<f32> {
-        match self.buffer.pop() {
-            Pop::Sample(sample) => Some(sample),
-            Pop::Underrun => {
-                self.underrun_ms.store(
-                    crate::services::common::util::now_ms().max(0) as u64,
-                    std::sync::atomic::Ordering::Relaxed,
-                );
-                Some(0.0)
+        loop {
+            match self.buffer.pop() {
+                Pop::Sample(sample) => return Some(sample),
+                Pop::Closed => return None,
+                Pop::Underrun => {
+                    self.underrun_ms.store(
+                        crate::services::common::util::now_ms().max(0) as u64,
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
+                    self.buffer.wait_for_data(Duration::from_millis(20));
+                }
             }
-            Pop::Closed => None,
         }
     }
 }
