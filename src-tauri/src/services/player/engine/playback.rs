@@ -47,14 +47,7 @@ pub(super) fn play(
         .filter(|(_, queued_generation)| *queued_generation == generation)
         .map(|(time, _)| time);
     let requested_seek = seek_to.or(queued_seek);
-    stop_fading_out(&mut state.fading);
-    if let Some(t) = state.sink.take() {
-        t.sink.stop();
-    }
-    state.current_path = Some(path.clone());
-    state.active_generation = 0;
-    PAUSED.store(false, Ordering::Relaxed);
-    match open_track(state.handle.as_ref(), &path, 0.0).and_then(|(track, total)| {
+    let opened = open_track(state.handle.as_ref(), &path, 0.0).and_then(|(track, total)| {
         track
             .sink
             .set_volume(scale_volume(VOLUME.load(Ordering::Relaxed)));
@@ -65,8 +58,14 @@ pub(super) fn play(
             Ok(Some(())) | Ok(None) => Ok((track, total)),
             Err(e) => Err(e),
         }
-    }) {
+    });
+    match opened {
         Ok((track, total)) => {
+            stop_fading_out(&mut state.fading);
+            if let Some(t) = state.sink.take() {
+                t.sink.stop();
+            }
+            state.current_path = Some(path.clone());
             state.sink = Some(track);
             state.duration_secs = total;
             state.active_generation = generation;
@@ -80,13 +79,7 @@ pub(super) fn play(
             );
             CmdOutcome::Reply(PlayerResp::Ok)
         }
-        Err(e) => {
-            state.current_path = None;
-            state.duration_secs = None;
-            state.seek_floor = None;
-            PAUSED.store(true, Ordering::Relaxed);
-            CmdOutcome::Reply(PlayerResp::Err(e))
-        }
+        Err(e) => CmdOutcome::Reply(PlayerResp::Err(e)),
     }
 }
 
