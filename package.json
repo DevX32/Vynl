@@ -1,36 +1,36 @@
 {
-    "name":  "vynl",
+    "name": "vynl",
     "version": "2.2.3",
-    "description":  "A minimal music player",
-    "author":  "DevX32",
-    "license":  "GPL-3.0-only",
-    "type":  "module",
-    "scripts":  {
-                    "dev":  "vite",
-                    "build":  "vite build",
-                    "preview":  "vite preview",
-                    "format":  "prettier --write \"web/src/**/*.{ts,svelte,css}\"",
-                    "tauri":  "tauri",
-                    "tauri:dev":  "tauri dev",
-                    "tauri:build":  "tauri build"
-                },
-    "devDependencies":  {
-                            "@sveltejs/vite-plugin-svelte":  "^7.3.3",
-                            "@tauri-apps/cli":  "^2.13.1",
-                            "lightningcss":  "^1.33.0",
-                            "prettier":  "^3.10.3",
-                            "prettier-plugin-svelte":  "^4.2.0",
-                            "svelte":  "^5.61.1",
-                            "typescript":  "^7.0.2",
-                            "vite":  "^8.4.4"
-                        },
-    "dependencies":  {
-                         "@blobatar/svelte":  "^2.7.0",
-                         "@tauri-apps/api":  "^2.13.0",
-                         "@tauri-apps/plugin-clipboard-manager":  "~2.5.0",
-                         "@tauri-apps/plugin-log":  "~2.10.2",
-                         "@tauri-apps/plugin-opener":  "~2.7.3",
-                         "@tauri-apps/plugin-process":  "~2.4.0",
-                         "lucide-svelte":  "^1.0.1"
-                     }
+    "description": "A minimal music player",
+    "author": "DevX32",
+    "license": "GPL-3.0-only",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "preview": "vite preview",
+        "format": "prettier --write \"web/src/**/*.{ts,svelte,css}\"",
+        "tauri": "tauri",
+        "tauri:dev": "tauri dev",
+        "tauri:build": "tauri build"
+    },
+    "devDependencies": {
+        "@sveltejs/vite-plugin-svelte": "^7.4.0",
+        "@tauri-apps/cli": "^2.13.1",
+        "lightningcss": "^1.33.0",
+        "prettier": "^3.10.3",
+        "prettier-plugin-svelte": "^4.2.0",
+        "svelte": "^5.63.0",
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6"
+    },
+    "dependencies": {
+        "@blobatar/svelte": "^2.7.0",
+        "@tauri-apps/api": "^2.13.0",
+        "@tauri-apps/plugin-clipboard-manager": "~2.5.0",
+        "@tauri-apps/plugin-log": "~2.10.2",
+        "@tauri-apps/plugin-opener": "~2.7.3",
+        "@tauri-apps/plugin-process": "~2.4.0",
+        "lucide-svelte": "^1.0.1"
+    }
 }
