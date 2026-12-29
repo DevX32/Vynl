@@ -244,6 +244,9 @@ export const vynl = {
   playerPause: (generation?: number): Promise<void> =>
     cmd("player_pause", { generation: generation ?? 0 }),
 
+  playerFadeOut: (generation?: number, secs?: number): Promise<void> =>
+    cmd("player_fade_out", { generation: generation ?? 0, secs }),
+
   playerResume: (generation?: number): Promise<boolean> =>
     cmd("player_resume", { generation: generation ?? 0 }),
 

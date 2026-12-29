@@ -52,30 +52,34 @@ pub(super) fn play(
         .sink
         .as_ref()
         .is_some_and(|t| !t.sink.empty() && !t.sink.is_paused());
-    let fade = if old_playing { SWITCH_FADE_SECS } else { 0.0 };
-    let opened = open_track(state.handle.as_ref(), &path, fade).and_then(|(track, total)| {
-        track
-            .sink
-            .set_volume(scale_volume(VOLUME.load(Ordering::Relaxed)));
-        let seek_result = requested_seek
-            .map(|seek| seek_sink(&track.sink, seek))
-            .transpose();
-        match seek_result {
-            Ok(Some(())) | Ok(None) => Ok((track, total)),
-            Err(e) => Err(e),
-        }
-    });
+    let opened =
+        open_track(state.handle.as_ref(), &path, SWITCH_FADE_SECS).and_then(|(track, total)| {
+            track
+                .sink
+                .set_volume(scale_volume(VOLUME.load(Ordering::Relaxed)));
+            let seek_result = requested_seek
+                .map(|seek| seek_sink(&track.sink, seek))
+                .transpose();
+            match seek_result {
+                Ok(Some(())) | Ok(None) => Ok((track, total)),
+                Err(e) => Err(e),
+            }
+        });
     match opened {
         Ok((track, total)) => {
-            if fade > 0.0 {
+            if old_playing {
                 let replaced = state.sink.replace(track);
                 if let Some(outgoing) = replaced {
                     let volume = scale_volume(VOLUME.load(Ordering::Relaxed));
                     outgoing.sink.set_volume(volume);
-                    outgoing
-                        .fade
-                        .ramp_to(0.0, fade, outgoing.sample_rate, outgoing.channels);
-                    let until = outgoing.sink.get_pos() + Duration::from_secs_f64(fade);
+                    outgoing.fade.ramp_to(
+                        0.0,
+                        SWITCH_FADE_SECS,
+                        outgoing.sample_rate,
+                        outgoing.channels,
+                    );
+                    let until =
+                        outgoing.sink.get_pos() + Duration::from_secs_f64(SWITCH_FADE_SECS);
                     stop_fading_out(&mut state.fading);
                     state.fading = Some(FadingOut { track: outgoing, until });
                     PAUSED.store(false, Ordering::Relaxed);
@@ -83,7 +87,6 @@ pub(super) fn play(
                     PAUSED.store(false, Ordering::Relaxed);
                 }
             } else {
-                stop_fading_out(&mut state.fading);
                 if let Some(t) = state.sink.take() {
                     t.sink.stop();
                 }

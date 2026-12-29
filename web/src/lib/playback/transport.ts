@@ -102,6 +102,7 @@ async function playNative(
   const videoId = catalogueIdOf(path);
   if (videoId) {
     const np = getCurrentTrack();
+    void vynl.playerFadeOut(generation, 0.12).catch(() => {});
     const info = await vynl.catalogueStream(videoId, normalizedSeek, np?.duration, generation);
     if (normalizedSeek === undefined) prebufferState.delete(videoId);
     return info;

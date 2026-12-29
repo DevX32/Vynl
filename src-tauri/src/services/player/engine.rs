@@ -47,6 +47,7 @@ pub(crate) enum PlayerCmd {
     Volume(u32),
     Speed(f32),
     ReplayGain(bool),
+    FadeOut(u64, f64),
     GetPosition(u64),
     IsPlaying(u64),
 }
@@ -136,8 +137,34 @@ pub(super) fn handle_cmd(
             prepared,
         } => finish_device_change_cmd(state, token, generation, path, position, prepared),
         PlayerCmd::Stop(generation) => stop_cmd(state, generation),
+        PlayerCmd::FadeOut(generation, secs) => fade_out_cmd(state, generation, secs),
         cmd => controls::handle_control(state, cmd),
     }
+}
+
+fn fade_out_cmd(state: &mut EngineState, generation: u64, secs: f64) -> CmdOutcome {
+    if generation < state.playback_generation || generation != state.active_generation {
+        return CmdOutcome::Reply(PlayerResp::Ok);
+    }
+    let Some(outgoing) = state.sink.take() else {
+        return CmdOutcome::Reply(PlayerResp::Ok);
+    };
+    let secs = if secs.is_finite() && secs > 0.0 {
+        secs.min(1.0)
+    } else {
+        0.12
+    };
+    outgoing
+        .fade
+        .ramp_to(0.0, secs, outgoing.sample_rate, outgoing.channels);
+    let until = outgoing.sink.get_pos() + Duration::from_secs_f64(secs);
+    stop_fading_out(&mut state.fading);
+    state.fading = Some(super::track::FadingOut {
+        track: outgoing,
+        until,
+    });
+    state.active_generation = 0;
+    CmdOutcome::Reply(PlayerResp::Ok)
 }
 
 fn finish_device_change_cmd(
